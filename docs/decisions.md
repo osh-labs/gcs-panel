@@ -1,0 +1,29 @@
+# Project decisions log
+
+Append-only. One line per row. A supersession is a new row; the old row gets an italic "(Superseded YYYY-MM-DD: ...)" note.
+
+| Date | Decision | Source |
+|------|----------|--------|
+| 2026-12-26 | Scope: a companion panel to QGroundControl. No map, mission planning, parameter editing, arming, or flight commands. | Owner (handoff) |
+| 2026-12-26 | M1 is a read-only link monitor. Work stops for owner review at the end of M1. | Owner (handoff) |
+| 2026-12-26 | The nine rules in PRD section 5 bind every milestone. | Owner (handoff) |
+| 2026-12-26 | Channel allowlist is `[165]`. Only the bench power preset (index 1) ships until the owner sets a flight index. | Owner (handoff) |
+| 2026-12-26 | WFB-ng is used over its socket only. Its code is not copied or imported. | Owner (handoff) |
+| 2026-12-27 | Where the handoff and the desktop-app blueprint differ, the handoff wins. | Owner (handoff) |
+| 2026-12-27 | Blueprint deviation: a recovery override exists in the GUI (rule 3), against the blueprint's "no override in the GUI" rule, because a dead link leaves the vehicle state unknown. | Owner (handoff); coding agent (record) |
+| 2026-12-27 | Blueprint deviation: evidence tags are CONFIRMED, SOURCE, PROPOSED as in the handoff. | coding agent (owner to confirm) |
+| 2026-12-27 | Blueprint deviation: no output gate in M1 (no consequential output). In M3 and M4 the equivalent is helper-side validation plus mandatory read-back. | coding agent (owner to confirm) |
+| 2026-12-27 | Blueprint deviation: single Linux target; install by git checkout and `uv sync --locked`, no PyInstaller bundle. | coding agent (owner to confirm) |
+| 2026-12-27 | Stack: `uv`-managed Python 3.12 (the OS ships 3.14); `PySide6-Essentials` 6.12.x; Qt Widgets; pyqtgraph behind an adapter. | coding agent (owner to confirm) |
+| 2026-12-27 | The mockup is the visual target. Each region ships with its milestone; a control with no backing feature is omitted. | coding agent (owner to confirm) |
+| 2026-12-27 | The repository is public. No hostnames, addresses, secrets, private documents, or unsanitized captures are committed. The handoff and mockup are kept out of the repository. Rule recorded in `CLAUDE.md`. | Owner |
+| 2026-12-27 | Open: the repository carries a GPL-3.0 license file; the earlier default was proprietary. Owner to confirm the license before code lands. | coding agent (owner to decide) |
+| 2026-12-27 | Plan reviewed independently; findings R-01 to R-15 applied to the PRD and build plan (`docs/reviews/2026-12-27-plan-review.md`). | coding agent |
+| 2026-12-27 | Sequence change: the aircraft is not operational during the build, so no build milestone expects a hardware test. M1 to M4 are accepted against simulators. Hardware validation is one final staged milestone (M5) before a release candidate. Earlier per-milestone hardware gates are superseded. | Owner |
+| 2026-12-27 | Later-scope items (embedded video, thermal stream, installer scripts) move from M5 to M6. | coding agent (follows from the sequence change) |
+| 2026-12-27 | Validation lock: link-affecting feature groups are disabled in tracked defaults and enabled only by local configuration after their M5 stage passes. | coding agent (owner to confirm) |
+| 2026-12-27 | M1 delivers CI: one workflow, one Ubuntu runner, two jobs (`core` without PySide6, `gui` offscreen), one entry point `tools/check.sh`, a 3-minute budget, no matrix, no packaging, no coverage service, no scheduled runs. | Owner (request); coding agent (design, owner to confirm) |
+| 2026-12-27 | Blueprint deviation: hardware feedback is last, not early. Mitigated by simulators per milestone, the validation lock, and staged M5. | Owner |
+| 2026-12-27 | License is GPL-3.0. The earlier proprietary default is superseded. WFB-ng is still used over its socket only. | Owner |
+| 2026-12-27 | PRD recommendations accepted: mockup differences D1 to D10; two pages in M1; no sleep inhibit in M1; full screen on its own virtual desktop; M3 interlock matrix, override rules, and the stated helper limitation; three staleness cases; pymavlink for M2; validation lock. | Owner |
+| 2026-12-27 | Builds use the multi-agent workflow v1.2 (planner, orchestrator, slice agents, integrator) with its testing policy and review tiers, as recorded in `CLAUDE.md`. | Owner |
