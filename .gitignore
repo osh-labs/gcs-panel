@@ -1,0 +1,19 @@
+# Private inputs. This repository is public: see CLAUDE.md, "Public repository".
+docs/private/
+docs/handoff/
+*.local.toml
+.denylist.local
+wfb_capture*.jsonl
+captures/
+sessions/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+*.egg-info/

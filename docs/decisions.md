@@ -1,0 +1,21 @@
+# Project decisions log
+
+Append-only. One line per row. A supersession is a new row; the old row gets an italic "(Superseded YYYY-MM-DD: ...)" note.
+
+| Date | Decision | Source |
+|------|----------|--------|
+| 2026-12-26 | Scope: a companion panel to QGroundControl. No map, mission planning, parameter editing, arming, or flight commands. | Owner (handoff) |
+| 2026-12-26 | M1 is a read-only link monitor. Work stops for owner review at the end of M1. | Owner (handoff) |
+| 2026-12-26 | The nine rules in PRD section 5 bind every milestone. | Owner (handoff) |
+| 2026-12-26 | Channel allowlist is `[165]`. Only the bench power preset (index 1) ships until the owner sets a flight index. | Owner (handoff) |
+| 2026-12-26 | WFB-ng is used over its socket only. Its code is not copied or imported. | Owner (handoff) |
+| 2026-12-27 | Where the handoff and the desktop-app blueprint differ, the handoff wins. | Owner (handoff) |
+| 2026-12-27 | Blueprint deviation: a recovery override exists in the GUI (rule 3), against the blueprint's "no override in the GUI" rule, because a dead link leaves the vehicle state unknown. | Owner (handoff); coding agent (record) |
+| 2026-12-27 | Blueprint deviation: evidence tags are CONFIRMED, SOURCE, PROPOSED as in the handoff. | coding agent (owner to confirm) |
+| 2026-12-27 | Blueprint deviation: no output gate in M1 (no consequential output). In M3 and M4 the equivalent is helper-side validation plus mandatory read-back. | coding agent (owner to confirm) |
+| 2026-12-27 | Blueprint deviation: single Linux target; install by git checkout and `uv sync --locked`, no PyInstaller bundle. | coding agent (owner to confirm) |
+| 2026-12-27 | Stack: `uv`-managed Python 3.12 (the OS ships 3.14); `PySide6-Essentials` 6.12.x; Qt Widgets; pyqtgraph behind an adapter. | coding agent (owner to confirm) |
+| 2026-12-27 | The mockup is the visual target. Each region ships with its milestone; a control with no backing feature is omitted. | coding agent (owner to confirm) |
+| 2026-12-27 | The repository is public. No hostnames, addresses, secrets, private documents, or unsanitized captures are committed. The handoff and mockup are kept out of the repository. Rule recorded in `CLAUDE.md`. | Owner |
+| 2026-12-27 | Open: the repository carries a GPL-3.0 license file; the earlier default was proprietary. Owner to confirm the license before code lands. | coding agent (owner to decide) |
+| 2026-12-27 | Plan reviewed independently; findings R-01 to R-15 applied to the PRD and build plan (`docs/reviews/2026-12-27-plan-review.md`). | coding agent |
