@@ -1,6 +1,6 @@
 # GCS Panel: product requirements
 
-Status: draft for owner review, 2026-12-27. Revised after independent review R-01 to R-15 (`docs/reviews/2026-12-27-plan-review.md`) and for the owner's change of sequence (hardware validation last). No code exists yet.
+Status: accepted by the owner, 2026-12-27 (license and recommendations; see section 10). Revised after independent review R-01 to R-15 (`docs/reviews/2026-12-27-plan-review.md`) and for the owner's change of sequence (hardware validation last). No code exists yet.
 
 ## Bottom line
 
@@ -319,11 +319,13 @@ From upstream source at `release-26.11` [SOURCE]:
 | Privilege (M3) | One root-owned helper. Launch method undecided: `pkexec` with a polkit action, or a sudoers rule on the single helper path [PROPOSED] | Chosen after checking what the target system provides (G10). |
 | Install | Git checkout, `uv sync --locked`, `.desktop` launcher | One machine; the lockfile keeps it reproducible. |
 | WFB-ng | Socket only | Owner's instruction: its code is not copied or imported without an owner decision. |
-| License | GPL-3.0, as the repository's `LICENSE` file states | Owner to confirm (Q1). |
+| License | GPL-3.0 | Owner's decision, 2026-12-27. |
 
 ## 10. Owner decisions
 
-Defaults are used unless the row blocks.
+Owner answers, 2026-12-27: Q1 confirmed, GPL-3.0 is intended. Q2 to Q8 and Q11 accepted as recommended. Q9, Q10, and Q12 stay open; none blocks the build.
+
+The table is kept as the record of what was asked.
 
 | # | Question | Recommended | Blocks |
 |---|---|---|---|

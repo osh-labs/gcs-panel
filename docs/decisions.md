@@ -24,3 +24,6 @@ Append-only. One line per row. A supersession is a new row; the old row gets an 
 | 2026-12-27 | Validation lock: link-affecting feature groups are disabled in tracked defaults and enabled only by local configuration after their M5 stage passes. | coding agent (owner to confirm) |
 | 2026-12-27 | M1 delivers CI: one workflow, one Ubuntu runner, two jobs (`core` without PySide6, `gui` offscreen), one entry point `tools/check.sh`, a 3-minute budget, no matrix, no packaging, no coverage service, no scheduled runs. | Owner (request); coding agent (design, owner to confirm) |
 | 2026-12-27 | Blueprint deviation: hardware feedback is last, not early. Mitigated by simulators per milestone, the validation lock, and staged M5. | Owner |
+| 2026-12-27 | License is GPL-3.0. The earlier proprietary default is superseded. WFB-ng is still used over its socket only. | Owner |
+| 2026-12-27 | PRD recommendations accepted: mockup differences D1 to D10; two pages in M1; no sleep inhibit in M1; full screen on its own virtual desktop; M3 interlock matrix, override rules, and the stated helper limitation; three staleness cases; pymavlink for M2; validation lock. | Owner |
+| 2026-12-27 | Builds use the multi-agent workflow v1.2 (planner, orchestrator, slice agents, integrator) with its testing policy and review tiers, as recorded in `CLAUDE.md`. | Owner |

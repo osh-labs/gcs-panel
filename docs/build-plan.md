@@ -1,6 +1,6 @@
 # GCS Panel build plan
 
-Status: draft for owner review, 2026-12-27. Revised after independent review R-01 to R-15, and re-sequenced at the owner's direction: no hardware test before the final milestone. No code exists yet.
+Status: accepted by the owner, 2026-12-27. Revised after independent review R-01 to R-15, and re-sequenced at the owner's direction: no hardware test before the final milestone. No code exists yet.
 
 ## Bottom line
 
@@ -26,7 +26,7 @@ A closed gap is annotated here with its evidence, not deleted. Gaps that need ha
 | ID | Gap | Assumption until closed | How to close | Closes at |
 |---|---|---|---|---|
 | G1 | No live capture from the installed WFB-ng; installed package version unconfirmed | Output matches the `release-26.11` source reading; parser is tolerant | Capture, 6.1 | M5 stage 0 |
-| G2 | License: the repository carries GPL-3.0; the earlier default was proprietary | None | Owner decision (PRD Q1) | First code commit |
+| G2 | License: the repository carries GPL-3.0; the earlier default was proprietary | None | **Closed 2026-12-27:** owner confirmed GPL-3.0 | Closed |
 | G3 | pyqtgraph 0.14.0 not verified on PySide6 6.12 | Works; a plot adapter allows a custom-widget fallback | Smoke test | M1.0 |
 | G4 | Touch behavior of wheel-bundled Qt Widgets on Plasma Wayland (scrolling, on-screen keyboard, display scale, logical resolution) | Design needs no text entry, no scrolling, no hover in M1; large fixed targets | Touch check on the ground station | M5 stage 1 (earlier if 6.6 is possible) |
 | G5 | Content of the `settings` record is untested | Stored through an allowlist regardless | Inspect key names | M5 stage 0 |
@@ -40,7 +40,7 @@ A closed gap is annotated here with its evidence, not deleted. Gaps that need ha
 | G13 | Air unit SSH authentication and host key | Key authentication, pinned host key, from local configuration | Owner sets it up | M5 stage 4 |
 | G14 | Automatic suspend setting on the target | Unknown; preflight shows it | Owner confirms | M5 stage 1 |
 | G15 | Whether an idle low-rate stream reports `all` = 0 | Only the primary stream drives the status strip | Capture | M5 stage 0 |
-| G16 | Intended screen arrangement with QGC and the minimum window size | Full screen on its own virtual desktop | Owner answer (PRD Q5) | M1.6 |
+| G16 | Intended screen arrangement with QGC and the minimum window size | Full screen on its own virtual desktop | **Closed 2026-12-27:** owner accepted full screen on its own virtual desktop. The minimum logical size is still to be measured (G4) | Closed |
 
 ## 3. Architecture
 
@@ -64,7 +64,8 @@ src/gcspanel_app/          PySide6 shell
   pages/                   link, preflight (M1); telemetry, controls, bench (later)
   widgets/                 Plot adapter, tiles
 helper/                    M3
-tests/<area>/              One directory per slice area
+tests/core/<area>/         Core tests, run without PySide6
+tests/gui/<area>/          Offscreen GUI tests
 docs/
 ```
 
@@ -133,7 +134,7 @@ A stand-in is only as good as its source. Each one states its evidence tag, and 
 
 ### 5.1 Slices
 
-Sizes are relative (S, M, L), not durations. Slices in the same wave can run in parallel. Each slice owns its files and `tests/<area>/`. `pyproject.toml`, `tools/check.sh`, and the configuration schema belong to M1.0, which defines the whole M1 schema up front; later slices change them only through the integrator.
+Sizes are relative (S, M, L), not durations. Slices in the same wave can run in parallel. Each slice owns its files and its test directory (`tests/core/<area>/` or `tests/gui/<area>/`). `pyproject.toml`, `tools/check.sh`, and the configuration schema belong to M1.0, which defines the whole M1 schema up front; later slices change them only through the integrator.
 
 | Slice | Wave | Owns | Depends on | Size |
 |---|---|---|---|---|
@@ -315,4 +316,6 @@ None of these is assumed or required. Each would retire a risk early.
 
 ## 8. Open questions
 
-See PRD section 10. Q1 gates the first code commit. Q2, Q3, and Q5 gate the GUI slices (M1.6 onward) but not waves 0 to 3. No question depends on hardware.
+See PRD section 10. The owner answered every blocking question on 2026-12-27, so M1 can start. The open ones (Q9, Q10, Q12) do not block the build.
+
+M1 is executed with the multi-agent workflow described in `CLAUDE.md`. The slice table in 5.1 is the outline; the executable plan is written to `docs/plans/` in that workflow's format before any slice is dispatched.
