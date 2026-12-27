@@ -1,10 +1,10 @@
 # GCS Panel: product requirements
 
-Status: draft for owner review, 2026-12-27. Revised after independent review R-01 to R-15 (`docs/reviews/2026-12-27-plan-review.md`). No code exists yet.
+Status: draft for owner review, 2026-12-27. Revised after independent review R-01 to R-15 (`docs/reviews/2026-12-27-plan-review.md`) and for the owner's change of sequence (hardware validation last). No code exists yet.
 
 ## Bottom line
 
-GCS Panel is a touch-first desktop panel for a Surface Pro 6 ground control station. It runs beside QGroundControl (QGC) and covers what QGC does not: WFB-ng link health, raw MAVLink inspection, and the small set of routine link operations now done at the command line. The first release (M1) is a read-only link monitor whose job is to find the cause of an occasional bench video flicker. Controls that can affect the link arrive only in M3 and M4, behind an armed-state interlock and a root helper with a fixed command list. The owner's mockup shows M1 through M4 on one screen; this document assigns each region to its milestone.
+GCS Panel is a touch-first desktop panel for a Surface Pro 6 ground control station. It runs beside QGroundControl (QGC) and covers what QGC does not: WFB-ng link health, raw MAVLink inspection, and the small set of routine link operations now done at the command line. The first release (M1) is a read-only link monitor whose job is to find the cause of an occasional bench video flicker. Controls that can affect the link arrive only in M3 and M4, behind an armed-state interlock and a root helper with a fixed command list. The aircraft is not operational during the build, so M1 to M4 are built and accepted against simulators only. All hardware validation happens in one final milestone (M5) before a release candidate is cut, and link-affecting controls stay locked until their validation stage passes. The owner's mockup shows M1 through M4 on one screen; this document assigns each region to its milestone.
 
 Sources: the owner's handoff and mockup (private, not in this repository; the handoff is the authority where documents differ) and `docs/research/2026-12-27-findings.md`.
 
@@ -37,6 +37,7 @@ P1, P2, P4, and P5 are stated by the owner (handoff and runbook).
 2. Record every session so an event can be examined afterward.
 3. Replace the read-only command-line checks with one preflight page.
 4. Later: inspect raw MAVLink (M2), perform a fixed set of ground link operations safely (M3), and manage the air unit's bench configuration over Ethernet (M4).
+5. Reach a release candidate through one staged hardware validation (M5) of everything built before it.
 
 ### Non-goals
 
@@ -45,7 +46,7 @@ P1, P2, P4, and P5 are stated by the owner (handoff and runbook).
 - No change to the RC link, to the air unit's RC channel monitoring setting, or to key files.
 - No advice on radio operating rules in the UI.
 - No channel other than the allowlisted one and no flight power preset until the owner decides.
-- No embedded video before M5.
+- No embedded video before the release candidate (it is M6 scope).
 
 ## 4. Mockup mapping
 
@@ -125,7 +126,8 @@ Priority uses MoSCoW: M (must), S (should), C (could).
 | F-118 | Tile summaries: current, min, max, and average over the window; peak loss before and after FEC. | S |
 | F-119 | Marker note: optional short label chosen from preset buttons after a press (no keyboard). | C |
 | F-120 | M1 changes no system state and needs no root access. It runs no subprocess outside a fixed list of read-only commands, writes only under its data directory, and opens no listening socket (the simulator is the one exception and is a separate command). | M |
-| F-121 | Settings view: read-only display of the active configuration and its file paths. | S |
+| F-121 | Settings view: read-only display of the active configuration and its file paths. It also shows the validation status of the build (F-501). | S |
+| F-122 | A small CI suite runs on every pull request, as specified in `docs/build-plan.md` section 5.4. | M |
 
 ### 6.2 Stream state
 
@@ -169,7 +171,7 @@ DISCONNECTED and STALE both satisfy the acceptance requirement that a lost sourc
 | Sleep setting | Show whether automatic suspend is enabled; WARN if it is | Desktop power settings (UNKNOWN if unreadable) |
 | Antennas | Manual tick box; resets each session; logged | Operator |
 
-These reads are expected to work without root [PROPOSED; to be observed on the Surface].
+These reads are expected to work without root [PROPOSED; observed in M5 stage 1].
 
 ### 6.4 Antenna data
 
@@ -196,7 +198,9 @@ Rules follow the upstream source reading in the research file [SOURCE].
 | F-207 | MAVLink traffic added to the session log. Position fields are a privacy concern for any log that leaves the machine (see `CLAUDE.md`). | M |
 | F-208 | The panel never sends MAVLink. | M |
 
-Gate: the owner adds the mirror line to the WFB-ng configuration and QGC still works.
+| F-209 | MAVLink simulator: sends heartbeats (disarmed, armed, silent), several frames per datagram, sequence gaps, and the injected `RADIO_STATUS`, with synthetic position values. | M |
+
+Built and accepted against the simulator. Hardware check in M5 stage 2: the owner adds the mirror line to the WFB-ng configuration and QGC still works.
 
 ### 6.6 M3: ground controls
 
@@ -230,7 +234,10 @@ Override rules [PROPOSED]:
 
 Known limitation: arming happens over the separate RC link, so a last-known DISARMED state can be out of date when the telemetry link is down. The override therefore depends on the operator's confirmation. The helper cannot see armed state, so the interlock is enforced in the unprivileged application only; the helper enforces the command list, the allowlist, and the adapter check.
 
-Gate: M2 armed state proven on hardware.
+| F-311 | The helper has a test backend: the system commands it would run are replaced by a recorded fake, so every command, refusal, and read-back path is tested without root and without hardware. | M |
+| F-312 | Ground controls are locked by default (F-501). | M |
+
+Built and accepted against the simulator and the fake backend. The runtime power command has never been run on the target hardware (gap G7); it is tagged [SOURCE] until M5 stage 3.
 
 ### 6.7 M4: air unit bench page
 
@@ -243,9 +250,23 @@ Gate: M2 armed state proven on hardware.
 | F-405 | Never write the RC channel monitoring setting, never overwrite factory backups, never read or move key files. | M |
 | F-406 | Available only on the bench: the operator confirms props off, and the page is blocked if a vehicle heartbeat reports ARMED. A bench air unit with no flight controller has no heartbeat, so UNKNOWN is permitted here with the confirmation. | M |
 
-Gate: owner present; props off.
+| F-407 | Tested against a fake air unit: an SSH server in a container or a fake transport holding copies of the two configuration files in synthetic form. | M |
+| F-408 | The bench page is locked by default (F-501). | M |
 
-### 6.8 M5: later
+Built and accepted against the fake air unit. Hardware check in M5 stage 4, owner present, props off.
+
+### 6.8 M5: hardware validation and release candidate
+
+| ID | Requirement | Pri |
+|---|---|---|
+| F-501 | Validation lock: each link-affecting feature group (ground controls, air unit page) is disabled in the tracked default configuration and is enabled only by a local configuration entry that names the validation stage it passed. A locked feature is not shown as a usable control. | M |
+| F-502 | The Settings view states, per feature group, "tested against simulator" or the date its hardware stage passed. | M |
+| F-503 | Staged validation protocol with an operator sheet and a log per stage, in the order given in `docs/build-plan.md` section 6. A failed step is a finding to fix at the desk, then the stage is rerun. | M |
+| F-504 | A release candidate is tagged only after every stage has passed and its log is saved. | M |
+
+Until M5, every statement about behavior on the target hardware is tagged [SOURCE] or [PROPOSED], and software acceptance is reported as "tested against simulator".
+
+### 6.9 M6: after the release candidate
 
 Embedded video, a second (thermal) stream, and installer scripts. Owner decision required before any of it is planned.
 
@@ -314,12 +335,14 @@ Defaults are used unless the row blocks.
 | Q6 | Accept the M3 interlock matrix, override rules, and the stated limitation that the helper cannot enforce the interlock? | Yes; alternatively require an interactive authorization prompt per helper call | M3 |
 | Q7 | In "unplugging the source shows STALE within 3 s", is the source the air unit, the USB adapter, or the statistics socket? | Treat all three as cases, as in 6.2 | No |
 | Q8 | Accept pymavlink (LGPL-3) as an M2 dependency? | Yes | M2 |
-| Q9 | Live capture and installed package version. | Provide when convenient; work proceeds on the simulator | M1 hardware acceptance |
+| Q9 | Live capture and installed package version. The ground station alone can produce a useful partial capture (the `settings` record, transmit records, and no-signal receive records) without the aircraft. | Optional before M5; required at M5 stage 0 | No |
+| Q11 | Accept the validation lock (F-501): controls built in M3 and M4 stay disabled until their M5 stage passes? | Yes | M3 |
+| Q12 | Is the ground station itself available during the build for checks that need no aircraft (touch behavior, preflight reads, partial capture)? | Not assumed. If it is, an optional early check is listed in the build plan, section 6.6 | No |
 | Q10 | Earlier open decisions: missing routine commands, flight power index, operating rules, GCS-loss failsafe. | Unchanged | As previously stated |
 
 ## 11. Acceptance
 
-M1 acceptance is the owner's eight-item checklist, restated with planned evidence in `docs/build-plan.md` section 5.3. Six items are software checks. Two are owner checks on the Surface and stay open until the owner runs them.
+M1 acceptance is the owner's eight-item checklist, restated with planned evidence in `docs/build-plan.md` section 5.3. Six items are software checks and close M1. The two owner checks on the ground station move to M5 stage 1 and do not hold up M2.
 
 ## 12. What M1 should answer
 
