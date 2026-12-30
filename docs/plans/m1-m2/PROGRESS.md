@@ -7,7 +7,7 @@ Current wave: 4 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S8, S16, S18 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 merged, R2 review running. S8, S18, S19 running. S23 built, merges last.
 
 ## Slices
 
@@ -28,10 +28,10 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S13 | Preflight page | 5 | opus | R0 | todo | | | | | |
 | S14 | Shell and application | 6 | opus | R1 | todo | | | | | |
 | S15 | CLI | 6 | opus | R1 | todo | | | | | |
-| S16 | Armed-state tracker (M2) | 6 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S16 | | | | |
+| S16 | Armed-state tracker (M2) | 6 | opus | R2 | merged | claude/keen-euler-5zjpqh--S16 | b4aef48 | b4aef48 | pass | Failed save retried only after 10 s or on next change; file can hold DISARMED while armed until then (under R2) |
 | S17 | M1 integration pieces | 7 | opus | R0 | todo | | | | | Merge first in wave 7; its merge is the M1 checkpoint |
 | S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S18 | | | | |
-| S19 | Telemetry page (M2) | 7 | opus | R1 | todo | | | | | |
+| S19 | Telemetry page (M2) | 7 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S19 | | | | |
 | S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | todo | | | | | |
 | S21 | Telemetry in the shell (M2) | 8 | opus | R1 | todo | | | | | |
 | S22 | M2 acceptance tests and documents | 9 | opus | R1 | todo | | | | | |
