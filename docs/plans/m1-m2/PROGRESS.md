@@ -63,14 +63,14 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - D1 (owner question, before M3): any well-formed `stage<N>:date` validation value unlocks a group; N is not matched to the group (Ref C.1 does not require it)
 - D2 (known limit): the scanner does not flag a MAC directly joined to another two-digit hex group (for example grep -n output)
-- D4 (minor, apply in final integration): wfb/client.py lets UnicodeError escape poll for a malformed wfb.host; connect_timeout_s does not bound DNS lookup (document or require a numeric host)
-- D5 (apply before the soak or in final integration): mavlink/decoder.py keeps consumed bytes when every feed ends mid-frame, so the buffer grows without bound on a chunked sender; drop the consumed prefix and add a test
+- D4 (applied, 6891c34): wfb/client.py lets UnicodeError escape poll for a malformed wfb.host; connect_timeout_s does not bound DNS lookup (document or require a numeric host)
+- D5 (applied, 6891c34): mavlink/decoder.py keeps consumed bytes when every feed ends mid-frame, so the buffer grows without bound on a chunked sender; drop the consumed prefix and add a test
 - D6 (owner decision before M3): if saving a DISARMED to ARMED change fails and the panel restarts before a good save with no heartbeat, the old file loads as DISARMED. Suggested: retry every heartbeat and truncate the old file; block the override while store_error is set
-- D7 (apply in final integration): mavlink/listener.py creates the socket outside the try in _bind, so an OSError can escape poll; _fail must accept None
+- D7 (applied, 6891c34): mavlink/listener.py creates the socket outside the try in _bind, so an OSError can escape poll; _fail must accept None
 - D8 (applied, 86bf286): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
 - D9 (applied, 86bf286): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
 - D10 (apply after S20, same file): cli.py export --session . raises a traceback (move with_suffix into the try); monitor piped to a closed stdout raises BrokenPipeError
-- D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
+- D3 (applied, 6891c34): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
 
@@ -83,6 +83,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Integrator log
 
 - INT-2 (merged 86bf286, 158 passed): D8 and D9 applied. Side effect of D9: an old UNKNOWN record with nonzero loss now shows a dash
+- INT-1 (merged 6891c34, 135 passed): D3, D4, D5, D7 applied. D4 DNS limit is documented only, numeric host not enforced
 
 ## Decisions
 
