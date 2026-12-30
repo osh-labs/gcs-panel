@@ -319,3 +319,5 @@ None of these is assumed or required. Each would retire a risk early.
 See PRD section 10. The owner answered every blocking question on 2026-12-27, so M1 can start. The open ones (Q9, Q10, Q12) do not block the build.
 
 M1 is executed with the multi-agent workflow described in `CLAUDE.md`. The slice table in 5.1 is the outline; the executable plan is written to `docs/plans/` in that workflow's format before any slice is dispatched.
+
+The executable plan for M1 and M2 together is `docs/plans/m1-m2/PLAN.md` (owner instruction, 2026-12-27: one build session for both). It supersedes the slice table in 5.1 where the two differ and replaces the separate `docs/m2-plan.md` named in section 4.

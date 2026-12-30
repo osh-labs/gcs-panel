@@ -1,0 +1,81 @@
+# PROGRESS: m1-m2
+
+Plan: docs/plans/m1-m2/PLAN.md
+Integration branch: <the build session's assigned branch>   Base: main
+Updated: 2026-12-27 by planner (skeleton; the orchestrator owns this file from the first dispatch)
+Current wave: 0 of 9   Max parallel: 3
+
+## Next step
+
+Wait for the plan pull request to merge. Then run preconditions P0 to P2 (PLAN.md 1.1) and dispatch S1 (wave 1).
+
+## Slices
+
+| ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
+|----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
+| S1 | Foundation, configuration, check script | 1 | opus | R1 | todo | | | | | |
+| S2 | WFB model | 2 | opus | R2 | todo | | | | | |
+| S3 | WFB simulator | 2 | opus | R1 | todo | | | | | |
+| S4 | System checks | 2 | opus | R1 | todo | | | | | |
+| S5 | Recorder and export | 3 | opus | R1 | todo | | | | | |
+| S6 | Statistics client | 3 | opus | R1 | todo | | | | | |
+| S7 | History buffers | 3 | opus | R1 | todo | | | | | |
+| S8 | Monitor and engine | 4 | opus | R2 | todo | | | | | |
+| S9 | Theme and widgets | 4 | opus | R1 | todo | | | | | |
+| S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R1 | todo | | | | | |
+| S11 | Session object | 5 | opus | R1 | todo | | | | | |
+| S12 | Link page | 5 | opus | R1 | todo | | | | | |
+| S13 | Preflight page | 5 | opus | R0 | todo | | | | | |
+| S14 | Shell and application | 6 | opus | R1 | todo | | | | | |
+| S15 | CLI | 6 | opus | R1 | todo | | | | | |
+| S16 | Armed-state tracker (M2) | 6 | opus | R2 | todo | | | | | |
+| S17 | M1 integration pieces | 7 | opus | R0 | todo | | | | | Merge first in wave 7; its merge is the M1 checkpoint |
+| S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R1 | todo | | | | | |
+| S19 | Telemetry page (M2) | 7 | opus | R1 | todo | | | | | |
+| S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | todo | | | | | |
+| S21 | Telemetry in the shell (M2) | 8 | opus | R1 | todo | | | | | |
+| S22 | M2 acceptance tests and documents | 9 | opus | R1 | todo | | | | | |
+| S23 | CI workflow file | 9 | sonnet | R0 | todo | | | | | Merge last; push alone (PLAN.md I-9) |
+
+Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
+
+## Contract test runs
+
+| Wave end | Command (targets) | SHA | Result |
+|----------|-------------------|-----|--------|
+| 1 | `tests/core/test_config.py tests/core/test_repo_rules.py` | | |
+| 2 | `tests/core/wfb/test_model_contract.py` | | |
+| 4 | `tests/core/test_engine_contract.py tests/core/mavlink/test_types_contract.py` | | |
+| 8 | `tests/core/test_engine_contract.py` | | |
+
+## Integration
+
+- [ ] All slices merged
+- [ ] M1 checkpoint SHA recorded; 60-minute soak started at that SHA
+- [ ] Deferred items applied
+- [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______
+- [ ] M1 soak log collected: slope ______ result ______
+- [ ] M2 informational soak: slope ______
+- [ ] Acceptance documents filled (`docs/m1-acceptance.md`, `docs/m2-acceptance.md`)
+- [ ] Stopped for owner review. Pull request only if the owner asks
+
+## Deferred
+
+- (none)
+
+## Blocked
+
+- (none)
+
+## Flaky
+
+- (none)
+
+## Integrator log
+
+- (none)
+
+## Decisions
+
+- 2026-12-27 M1 and M2 are built in one session; the end-of-M1 stop is a recorded checkpoint, with owner review of both at the end (owner)
+- 2026-12-30 Defaults O2 to O8 in PLAN.md 1.2 confirmed (owner)
