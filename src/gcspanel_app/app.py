@@ -1,10 +1,77 @@
-"""GUI entry point. Stub: prints the version."""
+"""GUI entry point."""
 
 from __future__ import annotations
 
-from gcspanel import __version__
+import argparse
+import os
+import sys
+from collections.abc import Sequence
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+
+from gcspanel.config import LoadedConfig, load_config
+from gcspanel.engine import build_engine
+from gcspanel_app import theme
+from gcspanel_app.pages.link import LinkPage
+from gcspanel_app.pages.preflight import PreflightPage
+from gcspanel_app.session import Session
+from gcspanel_app.shell import MainWindow, PageSpec
 
 
-def main() -> int:
-    print(f"gcspanel-gui {__version__}")
-    return 0
+def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
+    """Create the pages and the window, and connect them to the session."""
+    link = LinkPage(cfg.config)
+    preflight = PreflightPage(cfg.config)
+    window = MainWindow(cfg, session, (PageSpec("Link", link), PageSpec("Preflight", preflight)))
+
+    link.markRequested.connect(session.mark)
+    link.noteChosen.connect(session.set_note)
+    link.windowChanged.connect(session.set_window)
+    link.exportRequested.connect(window.open_export)
+    preflight.manualToggled.connect(session.set_manual)
+    preflight.activeChanged.connect(session.set_preflight_active)
+
+    # The name of the current session file is known from the first snapshot on.
+    link.export_button.setEnabled(False)
+    session.snapshot.connect(window.apply)
+    session.snapshot.connect(lambda _snap: link.export_button.setEnabled(True))
+    session.failed.connect(window.show_failure)
+    return window
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="gcspanel-gui", description="Ground station link panel")
+    parser.add_argument("--windowed", action="store_true", help="do not use the full screen")
+    parser.add_argument(
+        "--exit-after", type=float, metavar="SECONDS", help="close the window after this time"
+    )
+    args = parser.parse_args(argv)
+    if os.geteuid() == 0:
+        print("gcspanel-gui: refusing to run as root", file=sys.stderr)
+        return 2
+
+    loaded = load_config()
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        app = QApplication(sys.argv[:1])
+    theme.apply_theme(app)
+    try:
+        engine = build_engine(loaded.config)
+    except OSError as error:
+        reason = error.strerror or type(error).__name__
+        print(f"gcspanel-gui: cannot create the session log: {reason}", file=sys.stderr)
+        return 1
+    session = Session(engine, loaded.config)
+    try:
+        window = build_window(loaded, session)
+        session.start()
+        if args.windowed:
+            window.show()
+        else:
+            window.showFullScreen()
+        if args.exit_after is not None:
+            QTimer.singleShot(round(max(0.0, args.exit_after) * 1000), window.close)
+        return app.exec()
+    finally:
+        session.stop()
