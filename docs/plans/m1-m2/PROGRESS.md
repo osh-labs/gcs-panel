@@ -7,7 +7,7 @@ Current wave: 4 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 merged, R2 review running. S8, S10, S23 running (S23 merges last).
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S8, S10, S23 running (S23 merges last).
 
 ## Slices
 
@@ -21,7 +21,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S6 | Statistics client | 3 | opus | R2 | verified | claude/keen-euler-5zjpqh--S6 | 723c015 | 723c015 | pass | Raised to R2: diff over 400 lines. For S8: failed connect gives no event; pass poll a small timeout with a fake clock |
 | S7 | History buffers | 3 | opus | R1 | verified | claude/keen-euler-5zjpqh--S7 | 27482d0 | 27482d0 | pass | WindowStats.current is None during a gap |
 | S8 | Monitor and engine | 4 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S8 | | | | |
-| S9 | Theme and widgets | 4 | opus | R2 | merged | claude/keen-euler-5zjpqh--S9 | 0647e9c | 0647e9c | pass | Raised to R2: diff over 400 lines. S12/S13/S19: Tile.add_widget, set_value(None), BarMeter.text exist; series labels cover newest data |
+| S9 | Theme and widgets | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S9 | 0647e9c | 0647e9c | pass | Raised to R2: diff over 400 lines. S12/S13/S19: Tile.add_widget, set_value(None), BarMeter.text exist; series labels cover newest data; a stopped series keeps its label; pages pass dim=True for stale |
 | S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S10 | | | | |
 | S11 | Session object | 5 | opus | R1 | todo | | | | | |
 | S12 | Link page | 5 | opus | R1 | todo | | | | | |
