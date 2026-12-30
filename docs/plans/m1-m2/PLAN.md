@@ -1,6 +1,6 @@
 # PLAN: M1 link monitor and M2 telemetry, one build session
 
-Status: written 2026-12-27 by the planner. Awaiting owner review before dispatch. No code exists yet.
+Status: written 2026-12-27 by the planner. Defaults in section 1.2 confirmed by the owner, 2026-12-30. Under owner review as a pull request; dispatch follows the merge. No code exists yet.
 
 Requirements: `docs/prd.md` (F-101 to F-122, F-201 to F-209). Outline: `docs/build-plan.md` section 5. This file is the executable plan; where it is more specific than the build plan, this file governs.
 
@@ -31,15 +31,15 @@ P0 is not saved in an environment setup script. If the build session runs in a n
 | # | Item | Default used | Tag |
 |---|---|---|---|
 | O1 | M1 and M2 in one session; the stop for review at the end of M1 becomes a recorded checkpoint | As instructed | Owner, 2026-12-27 |
-| O2 | Minimum logical window size (N-10) | 1280 x 800, from configuration | [PROPOSED] |
-| O3 | Preflight re-run interval and stale threshold | Re-run 2.0 s, stale 3.0 s (rule 5 read literally). CPU cost is measured in the soak; both are configuration values | [PROPOSED] |
-| O4 | MAVLink position fields in the session log | Replaced by their type name at write time unless `mavlink.log_position = true` in local configuration | [PROPOSED] |
-| O5 | Unreadable or corrupt last-known-armed file | Treated as last known ARMED (fail-safe for the M3 interlock) | [PROPOSED] |
-| O6 | MAVLink simulator destination | Loopback only; refuses port 14550 so that it cannot inject into QGC | [PROPOSED] |
-| O7 | Driver name seen in sysfs and the power-index parameter name | `rtl88xxau_wfb` and `rtw_tx_pwr_idx_override`, both configuration values | [PROPOSED]; not in the research file; closes at M5 stage 1 (G6) |
+| O2 | Minimum logical window size (N-10) | 1280 x 800, from configuration | Owner confirmed, 2026-12-30 |
+| O3 | Preflight re-run interval and stale threshold | Re-run 2.0 s, stale 3.0 s (rule 5 read literally). CPU cost is measured in the soak; both are configuration values | Owner confirmed, 2026-12-30 |
+| O4 | MAVLink position fields in the session log | Replaced by their type name at write time unless `mavlink.log_position = true` in local configuration | Owner confirmed, 2026-12-30 |
+| O5 | Unreadable or corrupt last-known-armed file | Treated as last known ARMED (fail-safe for the M3 interlock) | Owner confirmed, 2026-12-30 |
+| O6 | MAVLink simulator destination | Loopback only; refuses port 14550 so that it cannot inject into QGC | Owner confirmed, 2026-12-30 |
+| O7 | Driver name seen in sysfs and the power-index parameter name | `rtl88xxau_wfb` and `rtw_tx_pwr_idx_override`, both configuration values | Default confirmed by owner, 2026-12-30; the names are not in the research file and stay unverified on hardware until M5 stage 1 (G6) |
 | O8 | CPU budget N-5 | Measured in the build container for information only; the target-machine figure stays with M5 stage 1 | Follows from the sequence decision |
 
-None of these blocks dispatch. A different answer changes a configuration default or one function, not the slice structure.
+The owner confirmed defaults O2 to O8 on 2026-12-30. Confirmation of a default is not a hardware observation: O3 and O7 are still checked at M5 stage 1.
 
 ### 1.3 Things a slice must not do
 

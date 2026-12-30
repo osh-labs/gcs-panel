@@ -7,7 +7,7 @@ Current wave: 0 of 9   Max parallel: 3
 
 ## Next step
 
-Wait for the owner to approve PLAN.md. Then run preconditions P0 to P2 (PLAN.md 1.1) and dispatch S1 (wave 1).
+Wait for the plan pull request to merge. Then run preconditions P0 to P2 (PLAN.md 1.1) and dispatch S1 (wave 1).
 
 ## Slices
 
@@ -78,4 +78,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Decisions
 
 - 2026-12-27 M1 and M2 are built in one session; the end-of-M1 stop is a recorded checkpoint, with owner review of both at the end (owner)
-- 2026-12-27 Defaults O2 to O8 in PLAN.md 1.2 are proposals pending owner confirmation (planner)
+- 2026-12-30 Defaults O2 to O8 in PLAN.md 1.2 confirmed (owner)
