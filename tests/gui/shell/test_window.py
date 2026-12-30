@@ -294,18 +294,60 @@ def test_engine_failure_before_the_first_snapshot(window: MainWindow, session: S
     assert window.strip.badge.state_text() == "UNKNOWN"
 
 
-def test_a_silent_engine_makes_the_display_stale_until_it_answers(
-    window: MainWindow, snap: MakeSnapshot
+class SilentFor:
+    """Stands in for the timer that measures the time since the last snapshot."""
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+
+    def start(self) -> None:
+        self.seconds = 0.0
+
+    def elapsed(self) -> int:
+        return round(self.seconds * 1000)
+
+
+def test_values_age_while_the_engine_is_silent(
+    window: MainWindow, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    window.apply(snap())
-    window.check_feed()
+    """The limit applies to the age of a value, not to the time since the last snapshot."""
+    window._feed_timer.stop()
+    silent = SilentFor(0.0)
+    monkeypatch.setattr(window, "_since_snapshot", silent)
+    preflight = window.stack.widget(1)
+    assert isinstance(preflight, PreflightPage)
+    streams = (stream("video rx", age_s=2.9), stream("tunnel rx", age_s=1.0))
+    checks = (replace(check("kernel"), age_s=2.9), replace(check("disk"), age_s=1.0))
+    live = replace(snap(age_s=2.9, streams=streams), preflight=checks)
+
+    def states() -> list[str]:
+        window.check_feed()
+        return [
+            window.strip.badge.state_text(),
+            *(state for _, state in stream_texts(window)),
+            preflight.rows["kernel"].badge.state_text(),
+            preflight.rows["disk"].badge.state_text(),
+        ]
+
+    window.apply(live)
+    silent.seconds = 0.05
+    assert states() == ["OK", "OK", "OK", "PASS", "PASS"]
+    silent.seconds = 0.2
+    assert states() == ["STALE", "STALE", "OK", "STALE", "PASS"]
+    assert window.footer.updated_label.text() == "updated 3 s ago"
+    silent.seconds = 2.1
+    assert states() == ["STALE"] * 5
+    window.apply(live)
+    assert states() == ["OK", "OK", "OK", "PASS", "PASS"]
+
+
+def test_the_window_notices_a_silent_engine_by_itself(
+    qtbot: QtBot, window: MainWindow, snap: MakeSnapshot
+) -> None:
+    assert window._feed_timer.isActive() and window._feed_timer.interval() <= 200
+    window.apply(snap(age_s=2.9))
     assert window.strip.badge.state_text() == "OK"
-    window._stale_after_s = 0.01
-    QTest.qWait(30)
-    window.check_feed()
-    assert window.strip.badge.state_text() == "STALE"
-    window.apply(snap())
-    assert window.strip.badge.state_text() == "OK"
+    qtbot.waitUntil(lambda: window.strip.badge.state_text() == "STALE", timeout=1000)
 
 
 @pytest.mark.parametrize("title", ["Link", "Preflight", "Settings"])
