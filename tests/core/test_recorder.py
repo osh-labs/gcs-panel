@@ -9,11 +9,13 @@ from typing import Any
 import pytest
 
 from gcspanel.clock import FakeClock
+from gcspanel.mavlink.types import MavMessage
 from gcspanel.recorder import (
     CSV_COLUMNS,
     SessionRecorder,
     export_csv,
     list_sessions,
+    redact_position,
     redact_settings,
 )
 from gcspanel.wfb.model import (
@@ -314,3 +316,76 @@ def test_list_sessions_newest_first(tmp_path: Path) -> None:
     assert [s.path for s in found] == [third.path, second.path, first.path, foreign]
     assert [s.started_utc for s in found] == [T + 60, T, T, None]
     assert found[0].size_bytes == third.path.stat().st_size > 0
+
+
+# Telemetry
+
+
+def message(name: str = "ATTITUDE", **fields: object) -> MavMessage:
+    return MavMessage(1000.0, T, sysid=1, compid=1, seq=7, msg_id=30, name=name, fields=fields)
+
+
+def test_position_fields_become_type_names() -> None:
+    fields = {"lat": 123, "lon": -4, "alt": 1.5, "relative_alt": None, "vx": 9}
+    assert redact_position("GLOBAL_POSITION_INT", fields) == {
+        "lat": "int",
+        "lon": "int",
+        "alt": "float",
+        "relative_alt": "NoneType",
+        "vx": 9,
+    }
+    assert redact_position("HOME_POSITION", {"x": 1.0, "q": (1.0, 0.0)}) == {
+        "x": "float",
+        "q": "tuple",
+    }
+
+
+def test_an_unknown_message_holds_no_frame_unless_positions_are_kept(
+    recorder: SessionRecorder,
+) -> None:
+    unknown = message("UNKNOWN_54321", data="fd0102")
+    recorder.write_mavlink(T, unknown, keep_position=False)
+    recorder.write_mavlink(T, unknown, keep_position=True)
+    recorder.close()
+    fields = [line["data"]["fields"] for line in read_lines(recorder.path)]
+    assert fields == [{"data": "str"}, {"data": "fd0102"}]
+
+
+def test_mavlink_lines_are_flushed_at_most_once_per_second(
+    recorder: SessionRecorder, fake_clock: FakeClock
+) -> None:
+    def kinds() -> list[str]:
+        return [line["kind"] for line in read_lines(recorder.path)]
+
+    recorder.write_event(T, "session_start")
+    recorder.write_mavlink(T, message(roll=0.5), keep_position=False)
+    fake_clock.advance(0.9)
+    recorder.flush_if_due()
+    assert kinds() == ["event"]
+    fake_clock.advance(0.2)
+    recorder.flush_if_due()
+    assert kinds() == ["event", "mavlink"]
+    assert read_lines(recorder.path)[1]["data"] == {
+        "sysid": 1,
+        "compid": 1,
+        "seq": 7,
+        "msg_id": 30,
+        "name": "ATTITUDE",
+        "fields": {"roll": 0.5},
+    }
+    recorder.write_mavlink(T, message(), keep_position=False)
+    recorder.write_armed(T, "ARMED", "ARMED")  # every other kind is flushed at once
+    assert kinds() == ["event", "mavlink", "mavlink", "armed"]
+
+
+def test_export_has_armed_rows_and_no_mavlink_rows(
+    recorder: SessionRecorder, tmp_path: Path
+) -> None:
+    recorder.write_mavlink(T, message(), keep_position=False)
+    recorder.write_armed(T, "ARMED", "ARMED")
+    recorder.write_armed(T + 1, "UNKNOWN", "ARMED")
+    recorder.close()
+    result = export_csv(recorder.path, tmp_path / "o.csv", default_interval_ms=1000)
+    rows = [(row["kind"], row["event"]) for row in read_csv(tmp_path / "o.csv")]
+    assert rows == [("armed", "ARMED"), ("armed", "UNKNOWN")]
+    assert (result.rows, result.skipped_lines) == (2, 0)

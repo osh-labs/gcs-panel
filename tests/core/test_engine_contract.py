@@ -6,7 +6,7 @@ import json
 import time
 from collections import deque
 from collections.abc import Mapping
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
@@ -23,6 +23,8 @@ from gcspanel.engine import (
     SetPreflightActive,
     SetWindow,
 )
+from gcspanel.mavlink.listener import MavListener
+from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import LinkSnapshot, Marker, PlotData, StreamView
 from gcspanel.sim.scenarios import settings_line
 from gcspanel.system.checks import CHECK_IDS, CheckResult
@@ -207,3 +209,29 @@ def test_set_preflight_active(engine: Engine) -> None:
     assert {(view.age_s, view.stale) for view in snapshot.preflight} == {(0.0, False)}
     engine.post(SetPreflightActive(False))
     assert not engine.step().preflight_active
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_telemetry(
+    tmp_path: Path, fake_clock: FakeClock, client: ScriptedClient, enabled: bool
+) -> None:
+    cfg = load_config(env={"HOME": str(tmp_path)}, cwd=tmp_path).config
+    cfg = replace(cfg, mavlink=replace(cfg.mavlink, enabled=enabled))
+    engine = Engine(
+        cfg,
+        clock=fake_clock,
+        client=client,
+        recorder=None,
+        readers=NoReaders(),
+        listener=MavListener("127.0.0.1", 0, clock=fake_clock),
+    )
+    telemetry = engine.step().telemetry
+    engine.close()
+    if not enabled:
+        assert telemetry is None
+        return
+    assert isinstance(telemetry, TelemetrySnapshot)
+    assert telemetry.armed.state is ArmedState.UNKNOWN
+    assert telemetry.armed.last_known.state is ArmedState.UNKNOWN
+    assert telemetry.inspector.rows == () and telemetry.inspector.log == ()
+    assert (telemetry.listener_ok, telemetry.datagrams) == (True, 0)
