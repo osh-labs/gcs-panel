@@ -90,10 +90,11 @@ def out_dir() -> Iterator[Path]:
     shutil.rmtree(path)
 
 
-def test_short_run(out_dir: Path) -> None:
+@pytest.mark.parametrize("extra", [[], ["--mavlink"]], ids=["link", "mavlink"])
+def test_short_run(out_dir: Path, extra: list[str]) -> None:
     out = out_dir / "soak.log"
     command = [sys.executable, str(ROOT / "tools" / "soak.py"), "--out", str(out)]
-    command += ["--minutes", "0.2", "--warmup", "0.05", "--interval", "1"]
+    command += ["--minutes", "0.2", "--warmup", "0.05", "--interval", "1", *extra]
     user = UNPRIVILEGED if os.geteuid() == 0 else None
     groups: list[int] | None = [] if user is not None else None
     done = subprocess.run(
@@ -106,12 +107,14 @@ def test_short_run(out_dir: Path) -> None:
         text=True,
         timeout=60,
     )
-    # The slope of such a short run means nothing, so both results are accepted.
+    # The slope of such a short run means nothing, so both results are accepted. A run that gets no
+    # link data, or no heartbeat with --mavlink, exits with 2.
     assert done.returncode in (0, 1), done.stderr
 
     log = out.read_text(encoding="utf-8")
     header, samples, summary = log.split("\n\n")
-    assert "arguments: --minutes 0.2 --warmup 0.05 --interval 1 --scenario clean" in header
+    arguments = ["--minutes 0.2 --warmup 0.05 --interval 1 --scenario clean", *extra]
+    assert f"arguments: {' '.join(arguments)}" in header.splitlines()
     assert re.search(r"^PySide6-Essentials: \d", header, re.MULTILINE)
     assert re.search(r"^git_sha: ([0-9a-f]{40}(-dirty)?|unknown)$", header, re.MULTILINE)
     title, columns, *rows = samples.splitlines()

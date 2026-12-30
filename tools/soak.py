@@ -1,10 +1,14 @@
 """Soak test: run the real panel against the simulator and measure memory growth (PRD N-4).
 
-Usage: uv run python tools/soak.py --minutes 60 --warmup 10 --out PATH [--scenario clean]
+Usage: uv run python tools/soak.py --minutes 60 --warmup 10 --out PATH
+    [--scenario clean] [--mavlink]
 
 The window runs offscreen in this process, with its threaded session, at real rate. The simulator
 runs in a child process, so its memory and CPU time are not measured. Exit codes: 0 for PASS, 1 for
 FAIL, 2 when the run is not valid as a measurement.
+
+Telemetry is off by default. `--mavlink` turns it on and starts a second simulator, which sends the
+`disarmed` MAVLink scenario to a free loopback port.
 
 Like the panel, this tool refuses to run as root. In a container where only root is available, start
 it as an unprivileged user; `docs/validation/README.md` has the command.
@@ -22,12 +26,14 @@ import platform
 import re
 import select
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
 import time
 import traceback
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from importlib import metadata
 from pathlib import Path
@@ -35,6 +41,7 @@ from typing import Any, TextIO
 
 from gcspanel.config import load_config
 from gcspanel.engine import EngineSnapshot, build_engine
+from gcspanel.sim.mavlink_sender import REFUSED_UDP_PORTS
 from gcspanel.sim.scenarios import SCENARIOS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,6 +142,9 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--warmup", type=_positive, default=N4_WARMUP, metavar="MINUTES")
     parser.add_argument("--interval", type=_positive, default=10.0, metavar="SECONDS")
     parser.add_argument("--scenario", choices=SCENARIOS, default="clean")
+    parser.add_argument(
+        "--mavlink", action="store_true", help="also run telemetry, from simulated MAVLink"
+    )
     parser.add_argument("--out", type=Path, required=True, metavar="PATH", help="log file")
     args = parser.parse_args(argv)
     if args.warmup >= args.minutes:
@@ -162,7 +172,8 @@ def _write_header(log: TextIO, args: argparse.Namespace) -> None:
     _line(
         log,
         f"arguments: --minutes {args.minutes:g} --warmup {args.warmup:g}"
-        f" --interval {args.interval:g} --scenario {args.scenario}",
+        f" --interval {args.interval:g} --scenario {args.scenario}"
+        f"{' --mavlink' if args.mavlink else ''}",
     )
     _line(log, f"python: {platform.python_version()}")
     for name in PACKAGES:
@@ -213,27 +224,45 @@ def _git_sha() -> str:
 def _run(log: TextIO, args: argparse.Namespace) -> list[Sample]:
     with tempfile.TemporaryDirectory(prefix="gcspanel-soak-") as name:
         scratch = Path(name)
-        simulator = _start_simulator(args.scenario, scratch)
-        try:
-            return _run_panel(log, args, scratch, simulator, _simulator_port(simulator))
-        finally:
-            simulator.terminate()
-            try:
-                simulator.wait(10)
-            except subprocess.TimeoutExpired:
-                simulator.kill()
-                simulator.wait()
+        with _simulator(scratch, "wfb", "--scenario", args.scenario, "--port", "0") as wfb:
+            port = _simulator_port(wfb)
+            if not args.mavlink:
+                return _run_panel(log, args, scratch, [wfb], port, None)
+            mavlink_port = _free_udp_port()
+            options = ("--scenario", "disarmed", "--port", str(mavlink_port))
+            with _simulator(scratch, "mavlink", *options) as mavlink:
+                return _run_panel(log, args, scratch, [wfb, mavlink], port, mavlink_port)
 
 
-def _start_simulator(scenario: str, scratch: Path) -> subprocess.Popen[str]:
+@contextmanager
+def _simulator(scratch: Path, *arguments: str) -> Iterator[subprocess.Popen[str]]:
     # The scratch directory as home and working directory keeps local configuration files out.
-    return subprocess.Popen(
-        [sys.executable, "-c", _SIMULATOR, "sim", "wfb", "--scenario", scenario, "--port", "0"],
+    simulator = subprocess.Popen(
+        [sys.executable, "-c", _SIMULATOR, "sim", *arguments],
         stdout=subprocess.PIPE,
         text=True,
         cwd=scratch,
         env={"HOME": str(scratch), "PATH": os.environ.get("PATH", "")},
     )
+    try:
+        yield simulator
+    finally:
+        simulator.terminate()
+        try:
+            simulator.wait(10)
+        except subprocess.TimeoutExpired:
+            simulator.kill()
+            simulator.wait()
+
+
+def _free_udp_port() -> int:
+    """A port for the panel to listen on. If another program takes it first, the run is an error."""
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port: int = sock.getsockname()[1]
+        if port not in REFUSED_UDP_PORTS:
+            return port
 
 
 def _simulator_port(simulator: subprocess.Popen[str]) -> int:
@@ -254,8 +283,9 @@ def _run_panel(
     log: TextIO,
     args: argparse.Namespace,
     scratch: Path,
-    simulator: subprocess.Popen[str],
+    simulators: Sequence[subprocess.Popen[str]],
     port: int,
+    mavlink_port: int | None,
 ) -> list[Sample]:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"  # before Qt is imported
     # Imported by name, so that mypy also passes in the core environment, which has no PySide6.
@@ -270,7 +300,11 @@ def _run_panel(
         loaded.config,
         wfb=replace(loaded.config.wfb, port=port),
         paths=replace(loaded.config.paths, data_dir=str(scratch / "data")),
-        mavlink=replace(loaded.config.mavlink, enabled=False),
+        mavlink=replace(
+            loaded.config.mavlink,
+            enabled=mavlink_port is not None,
+            listen_port=mavlink_port or loaded.config.mavlink.listen_port,
+        ),
     )
     app = qt_widgets.QApplication(["soak"])
     theme.apply_theme(app)
@@ -278,17 +312,20 @@ def _run_panel(
 
     samples: list[Sample] = []
     problems: list[str] = []
-    start = last_data = time.monotonic()
+    start = last_data = last_heartbeat = time.monotonic()
 
     def fail(reason: str) -> None:
         problems.append(reason)
         app.quit()
 
     def on_snapshot(snap: EngineSnapshot) -> None:
-        nonlocal last_data
+        nonlocal last_data, last_heartbeat
         age = snap.link.last_record_age_s
         if age is not None:
             last_data = max(last_data, time.monotonic() - age)
+        heartbeat_age = None if snap.telemetry is None else snap.telemetry.armed.heartbeat_age_s
+        if heartbeat_age is not None:
+            last_heartbeat = max(last_heartbeat, time.monotonic() - heartbeat_age)
         if not snap.link.recording:
             fail("the session log is not being written")
 
@@ -298,10 +335,12 @@ def _run_panel(
         samples.append(sample)
         _line(log, f"{sample.elapsed_s:.1f},{sample.rss_kb},{sample.cpu_s:.2f}")
         # A panel without data uses little memory, so a pass would mean nothing.
-        if simulator.poll() is not None:
-            fail("the simulator stopped")
+        if any(simulator.poll() is not None for simulator in simulators):
+            fail("a simulator stopped")
         elif now - last_data > _NO_DATA_LIMIT_S:
             fail("the panel received no data")
+        elif mavlink_port is not None and now - last_heartbeat > _NO_DATA_LIMIT_S:
+            fail("the panel received no MAVLink heartbeat")
         elif sample.elapsed_s + args.interval / 2 >= args.minutes * 60:
             app.quit()
 
@@ -325,6 +364,8 @@ def _run_panel(
         session.stop()
     if last_data == start:
         fail("the panel received no data")
+    if mavlink_port is not None and last_heartbeat == start:
+        fail("the panel received no MAVLink heartbeat")
     if problems:
         raise SoakError(problems[0])
     return samples
