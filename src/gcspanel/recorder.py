@@ -1,7 +1,8 @@
 """Session log (JSON lines) and CSV export.
 
 The log never holds a host name, a user name, or a path. The WFB-ng `settings` record can contain
-private values, so it is stored only through `redact_settings`.
+private values, so it is stored only through `redact_settings`. MAVLink position values are replaced
+by `redact_position` unless the configuration keeps them.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import Literal
 
 from gcspanel.clock import Clock
+from gcspanel.mavlink.types import MavMessage
 from gcspanel.wfb.model import (
     RxRecord,
     SettingsRecord,
@@ -46,6 +48,29 @@ SETTINGS_ALLOWLIST: tuple[str, ...] = (
 _ALLOWED_PATHS = tuple(tuple(path.split(".")) for path in SETTINGS_ALLOWLIST)
 # Far deeper than any real configuration. Stops hostile nesting from exhausting the stack.
 _MAX_DEPTH = 32
+
+_POSITION_FIELDS = frozenset(
+    {
+        "lat",
+        "lon",
+        "lng",
+        "latitude",
+        "longitude",
+        "alt",
+        "altitude",
+        "relative_alt",
+        "lat_int",
+        "lon_int",
+        "alt_ellipsoid",
+        "terrain_height",
+        "current_height",
+    }
+)
+_POSITION_MESSAGES = frozenset({"HOME_POSITION", "GPS_GLOBAL_ORIGIN", "SET_HOME_POSITION"})
+# A message outside the dialect. Its one field is the whole frame, which can hold a position.
+_UNKNOWN_PREFIX = "UNKNOWN_"
+
+_MAVLINK_FLUSH_S = 1.0
 
 _SESSIONS_DIR = "sessions"
 _NAME_TIME = "%Y%m%dT%H%M%SZ"
@@ -106,15 +131,31 @@ def _is_allowed(path: tuple[str, ...]) -> bool:
     )
 
 
+def redact_position(name: str, fields: Mapping[str, object]) -> dict[str, object]:
+    """Copy of the fields of message `name` with each position value replaced by its type name."""
+    whole = name in _POSITION_MESSAGES or name.startswith(_UNKNOWN_PREFIX)
+    return {
+        key: type(value).__name__ if whole or key in _POSITION_FIELDS else value
+        for key, value in fields.items()
+    }
+
+
 class SessionRecorder:
-    """Appends to one new session file. Every line is on disk when the call returns."""
+    """Appends to one new session file.
+
+    Every line is on disk when the call returns, except a `mavlink` line, which can wait up to one
+    second for the next `flush_if_due`.
+    """
 
     def __init__(self, directory: Path, *, clock: Clock) -> None:
+        self._clock = clock
         self._started_utc = clock.utc()
         sessions = directory / _SESSIONS_DIR
         sessions.mkdir(parents=True, exist_ok=True)
         self._path = _create_unique(sessions, self._started_utc)
         self._file = self._path.open("ab")
+        self._unflushed = False
+        self._flush_mono = -math.inf
 
     @property
     def path(self) -> Path:
@@ -148,13 +189,41 @@ class SessionRecorder:
     def write_check(self, t_utc: float, check_id: str, value: bool) -> None:
         self._write(t_utc, "check", _dump({"id": check_id, "value": value}))
 
+    def write_mavlink(self, t_utc: float, msg: MavMessage, *, keep_position: bool) -> None:
+        fields = dict(msg.fields) if keep_position else redact_position(msg.name, msg.fields)
+        data = {
+            "sysid": msg.sysid,
+            "compid": msg.compid,
+            "seq": msg.seq,
+            "msg_id": msg.msg_id,
+            "name": msg.name,
+            "fields": fields,
+        }
+        self._write(t_utc, "mavlink", _dump(data), flush=False)
+        self.flush_if_due()
+
+    def write_armed(self, t_utc: float, state: str, last_known: str) -> None:
+        self._write(t_utc, "armed", _dump({"state": state, "last_known": last_known}))
+
+    def flush_if_due(self) -> None:
+        """Put waiting `mavlink` lines on disk, at most once per second. Call it regularly."""
+        if self._unflushed and self._clock.monotonic() - self._flush_mono >= _MAVLINK_FLUSH_S:
+            self._flush()
+
     def close(self) -> None:
         self._file.close()
 
-    def _write(self, t_utc: float, kind: str, data: bytes) -> None:
+    def _write(self, t_utc: float, kind: str, data: bytes, *, flush: bool = True) -> None:
         head = b'{"t":%s,"kind":%s,"data":' % (_dump(t_utc), _dump(kind))
         self._file.write(head + data + b"}\n")
+        self._unflushed = True
+        if flush:
+            self._flush()
+
+    def _flush(self) -> None:
         self._file.flush()
+        self._unflushed = False
+        self._flush_mono = self._clock.monotonic()
 
 
 def _dump(value: object) -> bytes:
@@ -228,7 +297,7 @@ class _Entry:
 
 
 def export_csv(session: Path, out: Path, *, default_interval_ms: int) -> ExportResult:
-    """Replay a session through the model and write one row per record, marker, and event.
+    """Replay a session through the model, with one row per record, marker, event, and armed change.
 
     A line that cannot be read is skipped and counted. The session may still be recording: lines
     added after the export starts are left out.
@@ -278,6 +347,9 @@ def export_csv(session: Path, out: Path, *, default_interval_ms: int) -> ExportR
             elif entry.kind == "event":
                 event = entry.data.get("event")
                 cells = {"event": event} if isinstance(event, str) else None
+            elif entry.kind == "armed":
+                state = entry.data.get("state")
+                cells = {"event": state} if isinstance(state, str) else None
             else:  # not part of the export
                 continue
             if cells is None:

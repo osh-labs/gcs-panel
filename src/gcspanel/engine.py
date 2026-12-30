@@ -11,6 +11,11 @@ from types import MappingProxyType
 
 from gcspanel.clock import Clock, SystemClock
 from gcspanel.config import Config, data_dir
+from gcspanel.mavlink.armed import ArmedTracker, LastKnownStore
+from gcspanel.mavlink.decoder import MavDecoder
+from gcspanel.mavlink.inspector import Inspector
+from gcspanel.mavlink.listener import MavListener
+from gcspanel.mavlink.types import ArmedState, ArmedView, MavMessage, TelemetrySnapshot
 from gcspanel.monitor import LinkMonitor, LinkSnapshot
 from gcspanel.recorder import SessionRecorder
 from gcspanel.system.checks import CheckResult, LinkFacts, run_checks
@@ -29,14 +34,17 @@ class CheckView:
 
 @dataclass(frozen=True)
 class EngineSnapshot:
-    """`preflight` is empty until the first run is complete."""
+    """`preflight` is empty until the first run is complete.
+
+    `telemetry` is `None` when it is disabled in the configuration.
+    """
 
     link: LinkSnapshot
     preflight: tuple[CheckView, ...]
     preflight_active: bool
     manual: Mapping[str, bool]
     host: str  # display only; never logged
-    telemetry: object | None = None
+    telemetry: TelemetrySnapshot | None = None
 
 
 @dataclass(frozen=True)
@@ -69,6 +77,69 @@ class SetManual:
 Command = Mark | SetNote | SetWindow | SetPreflightActive | SetManual
 
 
+class _Telemetry:
+    """Received MAVLink: decoded, counted, and logged. It has no send path."""
+
+    def __init__(
+        self,
+        cfg: Config,
+        *,
+        listener: MavListener,
+        store: LastKnownStore | None,
+        monitor: LinkMonitor,
+    ) -> None:
+        self._cfg = cfg.mavlink
+        self._listener = listener
+        self._monitor = monitor
+        self._decoder = MavDecoder()
+        self._inspector = Inspector(cfg.mavlink)
+        self._tracker = ArmedTracker(cfg.mavlink, store=store)
+        self._logged_state = ArmedState.UNKNOWN
+        self._datagrams = 0
+
+    def receive(self) -> None:
+        for datagram in self._listener.poll():
+            self._datagrams += 1
+            for msg in self._decoder.feed(
+                datagram.data, t_mono=datagram.t_mono, t_utc=datagram.t_utc
+            ):
+                self._handle(msg)
+
+    def snapshot(self, t_mono: float, t_utc: float) -> TelemetrySnapshot:
+        armed = self._log_armed_change(t_mono, t_utc)
+        self._monitor.record(lambda rec: rec.flush_if_due())
+        return TelemetrySnapshot(
+            armed=armed,
+            inspector=self._inspector.snapshot(t_mono, bad_bytes=self._decoder.bad_bytes),
+            listener_ok=self._listener.ok,
+            listener_detail=self._listener.detail,
+            datagrams=self._datagrams,
+        )
+
+    def close(self) -> None:
+        self._listener.close()
+
+    def _handle(self, msg: MavMessage) -> None:
+        self._inspector.add(msg)
+        if self._cfg.log_traffic:
+            keep = self._cfg.log_position
+            self._monitor.record(lambda rec: rec.write_mavlink(msg.t_utc, msg, keep_position=keep))
+        if msg.name == "HEARTBEAT":
+            # A timeout that this heartbeat ends must still reach the log.
+            self._log_armed_change(msg.t_mono, msg.t_utc)
+            if self._tracker.on_message(msg):
+                self._log_armed_change(msg.t_mono, msg.t_utc)
+
+    def _log_armed_change(self, t_mono: float, t_utc: float) -> ArmedView:
+        view = self._tracker.view(t_mono, t_utc)
+        if view.state is not self._logged_state:
+            self._logged_state = view.state
+            state, last_known = view.state.value, view.last_known.state.value
+            self._monitor.record(lambda rec: rec.write_armed(t_utc, state, last_known))
+            self._monitor.record(lambda rec: rec.write_event(t_utc, "armed_change", state=state))
+        return view
+
+
 class Engine:
     """Call `step` in a loop, and `close` at the end, from one thread. `post` is thread-safe."""
 
@@ -80,12 +151,20 @@ class Engine:
         client: StatsClient,
         recorder: SessionRecorder | None,
         readers: Readers,
+        listener: MavListener | None = None,
+        armed_store: LastKnownStore | None = None,
     ) -> None:
+        """The engine closes `client`, `recorder`, and `listener`. No listener: no telemetry."""
         self._cfg = cfg
         self._clock = clock
         self._client = client
         self._readers = readers
         self._monitor = LinkMonitor(cfg, clock=clock, recorder=recorder)
+        self._telemetry: _Telemetry | None = None
+        if cfg.mavlink.enabled and listener is not None:
+            self._telemetry = _Telemetry(
+                cfg, listener=listener, store=armed_store, monitor=self._monitor
+            )
         self._host = platform.node()
         self._data_path = str(data_dir(cfg))
         self._commands: queue.SimpleQueue[Command] = queue.SimpleQueue()
@@ -110,15 +189,19 @@ class Engine:
         self._apply_commands()
         for event in self._client.poll(timeout_s):
             self._monitor.handle(event)
+        if self._telemetry is not None:
+            self._telemetry.receive()
         link = self._monitor.tick()
         self._collect_preflight()
         self._start_preflight(link)
+        telemetry = self._telemetry
         return EngineSnapshot(
             link=link,
             preflight=tuple(self._check_view(result, link.t_mono) for result in self._results),
             preflight_active=self._active,
             manual=MappingProxyType(dict(self._manual)),
             host=self._host,
+            telemetry=None if telemetry is None else telemetry.snapshot(link.t_mono, link.t_utc),
         )
 
     def close(self) -> None:
@@ -131,6 +214,8 @@ class Engine:
         self._apply_commands()
         self._closed = True
         self._client.close()
+        if self._telemetry is not None:
+            self._telemetry.close()
         self._monitor.close()
 
     def _apply_commands(self) -> None:
@@ -209,6 +294,12 @@ def build_engine(cfg: Config, *, clock: Clock | None = None, record: bool = True
     clock = SystemClock() if clock is None else clock
     directory = data_dir(cfg)
     directory.mkdir(parents=True, exist_ok=True)
+    # First, because it can raise, and the listener holds a port.
+    recorder = SessionRecorder(directory, clock=clock) if record else None
+    listener = armed_store = None
+    if cfg.mavlink.enabled:
+        listener = MavListener(cfg.mavlink.listen_host, cfg.mavlink.listen_port, clock=clock)
+        armed_store = LastKnownStore(directory / "state" / "armed.json")
     return Engine(
         cfg,
         clock=clock,
@@ -220,6 +311,8 @@ def build_engine(cfg: Config, *, clock: Clock | None = None, record: bool = True
             reconnect_max_s=cfg.wfb.reconnect_max_s,
             connect_timeout_s=cfg.wfb.connect_timeout_s,
         ),
-        recorder=SessionRecorder(directory, clock=clock) if record else None,
+        recorder=recorder,
         readers=SystemReaders(timeout_s=cfg.preflight.command_timeout_s),
+        listener=listener,
+        armed_store=armed_store,
     )

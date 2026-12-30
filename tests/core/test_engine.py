@@ -34,7 +34,9 @@ HOST = "test-host-name"
 @pytest.fixture
 def cfg(tmp_path: Path) -> Config:
     cfg = load_config(env={"HOME": str(tmp_path)}, cwd=tmp_path).config
-    return replace(cfg, paths=replace(cfg.paths, data_dir=str(tmp_path / "data")))
+    # These tests cover the link only, and must not hold the default MAVLink port.
+    mavlink = replace(cfg.mavlink, enabled=False)
+    return replace(cfg, paths=replace(cfg.paths, data_dir=str(tmp_path / "data")), mavlink=mavlink)
 
 
 @pytest.fixture(autouse=True)

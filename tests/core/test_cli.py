@@ -7,6 +7,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -16,6 +17,7 @@ import pytest
 from gcspanel import cli
 from gcspanel.clock import FakeClock
 from gcspanel.recorder import CSV_COMMENT, SessionRecorder
+from gcspanel.sim.mavlink_sender import MavSender, mav_scenario
 from gcspanel.sim.scenarios import scenario
 from gcspanel.sim.wfb_server import SimServer
 from gcspanel.system.checks import CHECK_IDS
@@ -38,11 +40,18 @@ def data(tmp_path: Path) -> Path:
     return tmp_path / "data"
 
 
-def write_config(tmp_path: Path, port: int, *, stale_after_s: float = 3.0, extra: str = "") -> str:
+def write_config(
+    tmp_path: Path,
+    port: int,
+    *,
+    stale_after_s: float = 3.0,
+    mavlink: str = "enabled = false",
+    extra: str = "",
+) -> str:
     path = tmp_path / "test.toml"
     path.write_text(
         f"[wfb]\nport = {port}\nstale_after_s = {stale_after_s}\n"
-        f'[paths]\ndata_dir = "{tmp_path / "data"}"\n{extra}'
+        f'[paths]\ndata_dir = "{tmp_path / "data"}"\n[mavlink]\n{mavlink}\n{extra}'
     )
     return str(path)
 
@@ -124,6 +133,30 @@ def test_unusable_data_directory(
     code, lines = run("--config", write_config(tmp_path, closed_port), "monitor")
     assert (code, lines) == (2, [])
     assert "cannot write to the data directory" in capsys.readouterr().err
+
+
+def test_monitor_appends_the_armed_state(tmp_path: Path, closed_port: int) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        config = write_config(tmp_path, closed_port, mavlink=f"listen_port = {port}")
+        _, (line,) = run("--config", config, "monitor", "--duration", "1")
+    assert f"{NO_VALUES} | armed state: UNKNOWN (UDP port {port}: " in line
+
+    stop = threading.Event()
+    sender = threading.Thread(
+        target=MavSender(port, mav_scenario("armed"), speed=10.0).run, args=(stop,)
+    )
+    sender.start()
+    try:
+        _, (line,) = run("--config", config, "monitor", "--duration", "1")
+    finally:
+        stop.set()
+        sender.join()
+    assert line.endswith(f"{NO_VALUES} | armed state: ARMED")
+
+    _, (line,) = run("--config", config, "monitor", "--duration", "1")
+    assert line.endswith("armed state: UNKNOWN (last known ARMED)")
 
 
 class FakeReaders:
@@ -233,6 +266,30 @@ def test_sim_serves_until_interrupted() -> None:
             process.kill()
 
 
+def test_sim_mavlink_refuses_the_port_of_qgroundcontrol(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run("sim", "mavlink", "--port", "14550") == (2, [])
+    assert "port 14550 is reserved for QGroundControl" in capsys.readouterr().err
+
+
+def test_sim_mavlink_sends_until_interrupted() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.settimeout(30)
+        port = str(sock.getsockname()[1])
+        argv = [sys.executable, "-c", RUN_CLI, "sim", "mavlink", "--port", port]
+        with subprocess.Popen(argv, stdout=subprocess.PIPE, text=True) as process:
+            try:
+                assert sock.recv(65536)[0] == 0xFD
+                process.send_signal(signal.SIGINT)
+                assert process.wait(timeout=10) == 0
+                assert process.stdout is not None
+                assert "scenario disarmed" in process.stdout.read()
+            finally:
+                process.kill()
+
+
 def test_export_latest(tmp_path: Path, data: Path) -> None:
     clock = FakeClock()
     paths = []
@@ -283,6 +340,8 @@ def test_export_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
         ["sim", "wfb", "--scenario", "unknown"],
         ["sim", "wfb", "--port", "65536"],
         ["sim", "wfb", "--speed", "0"],
+        ["sim", "mavlink", "--scenario", "unknown"],
+        ["sim", "mavlink", "--port", "0"],
         ["monitor", "--duration", "nan"],
         ["export", "--latest", "--session", "x"],
     ],

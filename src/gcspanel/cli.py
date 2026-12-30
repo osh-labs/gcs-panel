@@ -1,4 +1,4 @@
-"""Command-line entry point: `monitor`, `preflight`, `sim wfb`, and `export`.
+"""Command-line entry point: `monitor`, `preflight`, `sim`, and `export`.
 
 Results go to standard output, and notices and errors to standard error. Exit codes: 0 for success,
 1 when a preflight check is FAIL, 2 when a command cannot run.
@@ -13,6 +13,7 @@ import sys
 import threading
 from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
@@ -21,8 +22,11 @@ from gcspanel import __version__
 from gcspanel.clock import Clock, SystemClock
 from gcspanel.config import Config, data_dir, load_config
 from gcspanel.engine import CheckView, Engine, SetPreflightActive, build_engine
+from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import LinkSnapshot
 from gcspanel.recorder import export_csv, list_sessions
+from gcspanel.sim import mavlink_sender
+from gcspanel.sim.mavlink_sender import MAV_SCENARIOS, MavSender, mav_scenario
 from gcspanel.sim.scenarios import SCENARIOS, scenario
 from gcspanel.sim.wfb_server import HOST, SimServer
 from gcspanel.system.checks import CHECK_IDS, Status
@@ -87,6 +91,11 @@ def _parser() -> argparse.ArgumentParser:
     wfb.add_argument("--key-set", choices=("26.11", "25.01"), default="26.11")
     wfb.add_argument("--speed", type=_positive, default=1.0, metavar="X", help="time factor")
     wfb.set_defaults(run=_sim_wfb)
+    mavlink = simulators.add_parser("mavlink", help="send simulated MAVLink to a loopback port")
+    mavlink.add_argument("--scenario", choices=MAV_SCENARIOS, default="disarmed")
+    mavlink.add_argument("--port", type=_port, metavar="N", help="UDP port to send to")
+    mavlink.add_argument("--speed", type=_positive, default=1.0, metavar="X", help="time factor")
+    mavlink.set_defaults(run=_sim_mavlink)
 
     export = commands.add_parser("export", help="write a session log as CSV")
     source = export.add_mutually_exclusive_group()
@@ -138,13 +147,17 @@ def _monitor(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -
         start = clock.monotonic()
         next_line = start + _LINE_INTERVAL_S
         while True:
-            link = engine.step().link
+            snapshot = engine.step()
+            link = snapshot.link
             if recording and not link.recording:
                 recording = False
                 _notice("the session log cannot be written; monitoring goes on without it")
             now = clock.monotonic()
             if now >= next_line:
-                print(_link_line(link), file=out, flush=True)
+                line = _link_line(link)
+                if snapshot.telemetry is not None:
+                    line = f"{line} | {_armed_text(snapshot.telemetry)}"
+                print(line, file=out, flush=True)
                 # After a delay, skip the missed lines.
                 next_line = max(next_line + _LINE_INTERVAL_S, now)
             if args.duration is not None and now - start >= args.duration:
@@ -183,6 +196,17 @@ def _link_line(link: LinkSnapshot) -> str:
     return " | ".join(fields)
 
 
+def _armed_text(telemetry: TelemetrySnapshot) -> str:
+    armed = telemetry.armed
+    notes = []
+    if armed.state is ArmedState.UNKNOWN:
+        if armed.last_known.state is not ArmedState.UNKNOWN:
+            notes.append(f"last known {armed.last_known.state.value}")
+        if not telemetry.listener_ok:
+            notes.append(telemetry.listener_detail)
+    return f"armed state: {armed.state.value}" + (f" ({'; '.join(notes)})" if notes else "")
+
+
 def _percent(fraction: float | None) -> str:
     return _NO_VALUE if fraction is None else f"{fraction * 100:.2f} %"
 
@@ -200,6 +224,8 @@ def _plain(text: str) -> str:
 
 
 def _preflight(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
+    # No check uses telemetry, and a running panel needs the port.
+    cfg = replace(cfg, mavlink=replace(cfg.mavlink, enabled=False))
     engine = _engine(cfg, clock, record=False)
     try:
         views = _run_checks_once(engine, cfg, clock)
@@ -298,6 +324,31 @@ def _sim_wfb(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -
         raise _CommandError(f"the simulator stopped: {failures[0]}")
     finally:
         threading.excepthook = previous_hook
+
+
+def _sim_mavlink(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
+    port = cfg.sim.mavlink_port if args.port is None else args.port
+    steps = mav_scenario(
+        args.scenario,
+        vehicle=(cfg.mavlink.vehicle_sysid, cfg.mavlink.vehicle_compid),
+        radio=(cfg.mavlink.radio_sysid, cfg.mavlink.radio_compid),
+    )
+    target = f"{mavlink_sender.HOST}:{port}"
+    try:
+        sender = MavSender(port, steps, speed=args.speed)
+        print(
+            f"simulated MAVLink, scenario {args.scenario}, to {target}",
+            file=out,
+            flush=True,
+        )
+        sender.run()
+    except KeyboardInterrupt:
+        pass
+    except ValueError as err:
+        raise _CommandError(str(err)) from err
+    except OSError as err:
+        raise _CommandError(f"cannot send to {target}: {_reason(err)}") from err
+    return 0
 
 
 # export
