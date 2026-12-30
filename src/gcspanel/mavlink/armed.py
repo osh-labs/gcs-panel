@@ -1,0 +1,126 @@
+"""Armed state from the vehicle heartbeat, and the last known state across restarts.
+
+An unknown state is never reported as disarmed. A stored state that cannot be trusted loads as
+ARMED, so that a damaged file cannot release a control that an armed vehicle must block.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from dataclasses import replace
+from pathlib import Path
+
+from gcspanel.config import MavlinkConfig
+from gcspanel.mavlink.types import ArmedState, ArmedView, LastKnown, MavMessage
+
+SAVE_INTERVAL_S = 10.0
+
+_ARMED_BIT = 128  # MAV_MODE_FLAG_SAFETY_ARMED
+# A stored time further ahead of the clock than this means the clock was stepped back.
+_UTC_TOLERANCE_S = 1.0
+
+_NEVER_SEEN = LastKnown(ArmedState.UNKNOWN, None)
+_UNTRUSTED = LastKnown(ArmedState.ARMED, None, store_error=True)
+
+
+class LastKnownStore:
+    """One small JSON file with the last state a vehicle heartbeat reported."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def load(self) -> LastKnown:
+        """Never raises. Only a missing file means "never seen"."""
+        try:
+            data = json.loads(self._path.read_bytes())
+            state = ArmedState(data["state"])
+            t_utc = data["t_utc"]
+            if state is ArmedState.UNKNOWN or type(t_utc) not in (int, float):
+                return _UNTRUSTED
+            t_utc = float(t_utc)
+        except FileNotFoundError:
+            return _NEVER_SEEN
+        except (OSError, ValueError, TypeError, LookupError, OverflowError, RecursionError):
+            return _UNTRUSTED
+        return LastKnown(state, t_utc) if math.isfinite(t_utc) else _UNTRUSTED
+
+    def save(self, state: ArmedState, t_utc: float) -> None:
+        """Replace the file atomically. Raises `OSError` on failure and keeps the old file."""
+        if state is ArmedState.UNKNOWN:
+            raise ValueError("UNKNOWN is not a state a heartbeat can report")
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self._path.with_name(self._path.name + ".tmp")
+        with temporary.open("w", encoding="utf-8") as file:
+            json.dump({"state": state.value, "t_utc": t_utc}, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, self._path)
+
+
+class ArmedTracker:
+    """Follows `HEARTBEAT` from the configured vehicle. Every other message is ignored."""
+
+    def __init__(self, cfg: MavlinkConfig, *, store: LastKnownStore | None) -> None:
+        self._source = (cfg.vehicle_sysid, cfg.vehicle_compid)
+        self._timeout_s = cfg.heartbeat_timeout_s
+        self._store = store
+        self._last_known = store.load() if store is not None else _NEVER_SEEN
+        # Monotonic time of the newest heartbeat in this run. While it is `None`,
+        # `_last_known` comes from the store and says nothing about the present.
+        self._heartbeat_mono: float | None = None
+        self._save_mono = -math.inf
+
+    def on_message(self, msg: MavMessage) -> bool:
+        """Return True when the current state changed, including a return from UNKNOWN."""
+        if msg.name != "HEARTBEAT" or (msg.sysid, msg.compid) != self._source:
+            return False
+        base_mode = msg.fields.get("base_mode")
+        if type(base_mode) is not int:
+            return False  # Not evidence of either state. The previous heartbeat ages out.
+        state = ArmedState.ARMED if base_mode & _ARMED_BIT else ArmedState.DISARMED
+        changed = state is not self._state(msg.t_mono)
+        self._heartbeat_mono = msg.t_mono
+        self._last_known = replace(self._last_known, state=state, t_utc=msg.t_utc)
+        if changed or msg.t_mono - self._save_mono >= SAVE_INTERVAL_S:
+            self._save(msg.t_mono)
+        return changed
+
+    def view(self, now_mono: float, now_utc: float) -> ArmedView:
+        return ArmedView(
+            state=self._state(now_mono),
+            heartbeat_age_s=self._heartbeat_age(now_mono),
+            last_known=self._last_known,
+            last_known_age_s=self._last_known_age(now_utc),
+        )
+
+    def _state(self, now_mono: float) -> ArmedState:
+        age = self._heartbeat_age(now_mono)
+        if age is None or age > self._timeout_s:
+            return ArmedState.UNKNOWN
+        return self._last_known.state
+
+    def _heartbeat_age(self, now_mono: float) -> float | None:
+        if self._heartbeat_mono is None:
+            return None
+        return max(0.0, now_mono - self._heartbeat_mono)
+
+    def _last_known_age(self, now_utc: float) -> float | None:
+        if self._last_known.t_utc is None:
+            return None
+        age = now_utc - self._last_known.t_utc
+        # An old state must not look fresh because the clock was stepped back.
+        return max(0.0, age) if age >= -_UTC_TOLERANCE_S else None
+
+    def _save(self, now_mono: float) -> None:
+        known = self._last_known
+        if self._store is None or known.t_utc is None:
+            return
+        self._save_mono = now_mono
+        try:
+            self._store.save(known.state, known.t_utc)
+        except (OSError, ValueError):
+            self._last_known = replace(known, store_error=True)
+        else:
+            self._last_known = replace(known, store_error=False)
