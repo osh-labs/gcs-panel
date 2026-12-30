@@ -1,0 +1,12 @@
+{"t":1800000000.0,"kind":"event","data":{"event":"session_start"}}
+{"t":1800000000.1,"kind":"event","data":{"event":"connected"}}
+{"t":1800000000.2,"kind":"settings","data":{"type":"settings","wlans":"list","settings":{"common":{"version":"26.11","log_interval":500,"wifi_channel":165,"wifi_region":"US"},"gs_video":{"fec_k":8,"fec_n":12,"keypair":"str"}}}}
+{"t":1800000001.0,"kind":"rx","data":{"type":"rx","timestamp":1800000001.0,"id":"video rx","tx_wlan":0,"packets":{"all":[480,480],"dec_err":[0,0],"fec_rec":[3,3],"lost":[0,0],"bad":[0,0],"out":[320,320],"out_bytes":[400000,400000],"frags":[480,480],"frags_lost":[6,6]},"rx_ant_stats":[{"ant":0,"freq":5825,"mcs":1,"bw":20,"pkt_recv":470,"rssi_min":-62,"rssi_avg":-60,"rssi_max":-58,"snr_min":18,"snr_avg":20,"snr_max":23},{"ant":256,"freq":5825,"mcs":1,"bw":20,"pkt_recv":474,"rssi_min":-52,"rssi_avg":-50,"rssi_max":-48,"snr_min":0,"snr_avg":0,"snr_max":0}],"session":{"fec_type":"VDM_RS","fec_k":8,"fec_n":12,"epoch":0}}}
+{"t":1800000001.1,"kind":"tx","data":{"type":"tx","timestamp":1800000001.1,"id":"mavlink tx","packets":{"injected":[10,10],"dropped":[0,0]},"tx_ant_stats":[]}}
+{"t":1800000001.2,"kind":"marker","data":{"number":1,"note":null}}
+{"t":1800000001.5,"kind":"rx","data":{"type":"rx","timestamp":1800000001.5,"id":"video rx","packets":{"all":[400,880],"dec_err":[1,1],"fec_rec":[4,7],"lost":[20,20],"bad":[1,1],"out":[300,620],"out_bytes":[375000,775000],"frags":[480,960],"frags_lost":[80,86]},"rx_ant_stats":[{"ant":0,"freq":5825,"mcs":1,"bw":20,"pkt_recv":400,"rssi_min":-72,"rssi_avg":-70,"rssi_max":-68,"snr_min":8,"snr_avg":10,"snr_max":13}],"session":{"fec_type":"VDM_RS","fec_k":8,"fec_n":12,"epoch":0}}}
+{"t":1800000001.7,"kind":"marker","data":{"number":2,"note":null}}
+{"t":1800000001.9,"kind":"marker","data":{"number":1,"note":"flicker"}}
+{"t":1800000002.0,"kind":"rx","data":{"type":"rx","timestamp":1800000002.0,"id":"video rx","packets":{"all":[0,880],"frags":[0,960]},"rx_ant_stats":[],"session":null}}
+{"t":1800000002.2,"kind":"check","data":{"id":"antennas","value":true}}
+{"t":1800000002.5,"kind":"event","data":{"event":"session_end"}}
