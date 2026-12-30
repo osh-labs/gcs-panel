@@ -35,7 +35,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | todo | | | | | |
 | S21 | Telemetry in the shell (M2) | 8 | opus | R1 | todo | | | | | |
 | S22 | M2 acceptance tests and documents | 9 | opus | R1 | todo | | | | | |
-| S23 | CI workflow file | 9 | sonnet | R0 | dispatched | claude/keen-euler-5zjpqh--S23 | | | | Merge last; push alone (PLAN.md I-9) |
+| S23 | CI workflow file | 9 | sonnet | R0 | dispatched | claude/keen-euler-5zjpqh--S23 | | | | Built (df613da), held unmerged: merge last, push alone. Never run on GitHub |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
 
