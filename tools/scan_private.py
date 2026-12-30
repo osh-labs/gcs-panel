@@ -33,9 +33,13 @@ _PRIVATE_NETWORKS = tuple(
 _IPV4 = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)")
 _PATTERNS = (
     (
+        # Text may touch the address ("HWaddr:<mac>", "<mac>: up"). Only a further two-digit group
+        # makes it part of a longer hex sequence, such as a key fingerprint.
         "MAC address",
         re.compile(
-            r"(?<![0-9a-f:-])[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}(?![0-9a-f:-])"
+            r"(?<![0-9a-f])(?<!^[0-9a-f]{2}[:-])(?<![^0-9a-z][0-9a-f]{2}[:-])"
+            r"[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}"
+            r"(?![0-9a-f])(?![:-][0-9a-f]{2}(?![0-9a-z]))"
         ),
     ),
     ("interface name with MAC address", re.compile(r"wlx[0-9a-f]{12}")),

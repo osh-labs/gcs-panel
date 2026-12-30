@@ -33,6 +33,9 @@ def test_private_ipv4_is_found(address: str) -> None:
     ("text", "rule"),
     [
         (f"addr {MAC} up", "MAC address"),
+        (f"sta {MAC}: authenticated", "MAC address"),
+        (f"HWaddr:{MAC}", "MAC address"),
+        (f"iface:{MAC}-added", "MAC address"),
         (MAC.upper().replace(":", "-"), "MAC address"),
         ("wlx" + "02abcdef0123", "interface name with MAC address"),
         ("-----BEGIN " + "PRIVATE KEY-----", "private key"),
@@ -58,6 +61,8 @@ def test_rule_is_found(text: str, rule: str) -> None:
         "12:34:56",
         "-----BEGIN PUBLIC KEY-----",
         "sha256:" + "ab" * 32,
+        ":".join(["ab"] * 16),
+        "MD5:" + ":".join(["ab"] * 16),
     ],
 )
 def test_harmless_text_passes(text: str) -> None:
