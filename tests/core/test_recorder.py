@@ -18,6 +18,7 @@ from gcspanel.recorder import (
     export_csv,
     list_sessions,
     redact_position,
+    redact_secrets,
     redact_settings,
 )
 from gcspanel.wfb.model import (
@@ -323,6 +324,7 @@ def test_list_sessions_newest_first(tmp_path: Path) -> None:
 # Telemetry
 
 COORDINATE = re.compile(r"lat|lon|lng|alt", re.IGNORECASE)
+CREDENTIAL = re.compile(r"key|passw|passp|secret|auth|token|cred|login|ssid|uri|url", re.IGNORECASE)
 # Reviewed: names that only look like a coordinate.
 NOT_COORDINATES = {
     "alt_error",
@@ -438,6 +440,58 @@ def test_named_values_are_judged_by_their_name(
 ) -> None:
     result = redact_position(name, {**label, value: 0.001})
     assert result == {**label, value: "float" if hidden else 0.001}
+
+
+SECRETS = [
+    ("SETUP_SIGNING", "secret_key"),
+    ("WIFI_CONFIG_AP", "password"),
+    ("WIFI_CONFIG_AP", "ssid"),
+    ("CHANGE_OPERATOR_CONTROL", "passkey"),
+    ("AUTH_KEY", "key"),
+    ("AIRLINK_AUTH", "login"),
+    ("AIRLINK_AUTH", "password"),
+    ("SECURE_COMMAND", "data"),
+    ("SECURE_COMMAND_REPLY", "data"),
+    ("VIDEO_STREAM_INFORMATION", "uri"),
+    ("HERELINK_VIDEO_STREAM_INFORMATION", "uri"),
+    ("RESOURCE_REQUEST", "uri"),
+    ("CAMERA_INFORMATION", "cam_definition_uri"),
+    ("CAMERA_IMAGE_CAPTURED", "file_url"),
+]
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_credentials_are_never_logged(recorder: SessionRecorder, keep: bool) -> None:
+    for name, field in SECRETS:
+        (cls,) = [c for c in mav.mavlink_map.values() if c.msgname == name]
+        assert field in cls.fieldnames
+        recorder.write_mavlink(T, message(name, **{field: "hunter2"}), keep_position=keep)
+    recorder.close()
+    assert b"hunter2" not in recorder.path.read_bytes()
+    fields = [line["data"]["fields"] for line in read_lines(recorder.path)]
+    assert fields == [{field: "str"} for _, field in SECRETS]
+
+
+def test_no_credential_field_of_the_dialect_is_logged() -> None:
+    """A dialect update that adds a credential under a new name fails here for review."""
+    logged: set[str] = set()
+    for cls in mav.mavlink_map.values():
+        result = redact_secrets(cls.msgname, dict.fromkeys(cls.fieldnames, 0.001))
+        logged |= {f for f, v in result.items() if v == 0.001 and CREDENTIAL.search(f)}
+    # `authentication_*` is broadcast in the clear by Remote ID.
+    assert logged == {"authentication_data", "authentication_type", "uri_type"}
+
+
+@pytest.mark.parametrize(
+    ("param_id", "expected"),
+    [("WIFI_PASSWORD", "str"), ("WIFI_SSID", "str"), ("SYSID_THISMAV", "1")],
+)
+def test_a_parameter_with_a_credential_is_judged_by_its_name(param_id: str, expected: str) -> None:
+    fields = {"param_id": param_id, "param_value": "1"}
+    assert redact_secrets("PARAM_EXT_SET", fields) == {
+        "param_id": param_id,
+        "param_value": expected,
+    }
 
 
 def test_an_unknown_message_holds_no_frame_unless_positions_are_kept(
