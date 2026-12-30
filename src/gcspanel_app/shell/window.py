@@ -17,16 +17,18 @@ from PySide6.QtWidgets import (
 
 from gcspanel.config import LoadedConfig
 from gcspanel.engine import EngineSnapshot
+from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import StreamView
 from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
+from gcspanel_app.pages.telemetry import TelemetryPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell.export_dialog import ExportDialog
 from gcspanel_app.shell.footer import Footer
 from gcspanel_app.shell.settings_view import SettingsView
-from gcspanel_app.shell.status_strip import StatusStrip, StreamRow
+from gcspanel_app.shell.status_strip import StatusStrip, StreamRow, telemetry_of
 from gcspanel_app.widgets import TouchButton
 
 _FEED_CHECK_MS = 200
@@ -48,11 +50,14 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(ui.min_width, ui.min_height)
         self._stale_after_s = cfg.config.wfb.stale_after_s
         self._check_stale_after_s = cfg.config.preflight.stale_after_s
+        self._heartbeat_timeout_s = cfg.config.mavlink.heartbeat_timeout_s
         self._last: EngineSnapshot | None = None
         self._rec_file: str | None = None  # kept when the recording ends early
         self._failed = False
 
-        self.strip = StatusStrip()
+        self.strip = StatusStrip(
+            stale_after_s=self._stale_after_s, show_armed=cfg.config.mavlink.enabled
+        )
         self.stream_row = StreamRow()
         self.settings_view = SettingsView(cfg)
         self.footer = Footer()
@@ -116,6 +121,8 @@ class MainWindow(QMainWindow):
             page = self.stack.widget(index)
             if isinstance(page, LinkPage | PreflightPage):
                 page.apply(snap)
+            elif isinstance(page, TelemetryPage):
+                page.apply_telemetry(telemetry_of(snap))
 
     def _aged(self, snap: EngineSnapshot, silent_s: float) -> EngineSnapshot:
         """The snapshot as it looks `silent_s` later. After a failure everything is stale."""
@@ -133,6 +140,7 @@ class MainWindow(QMainWindow):
             return replace(view, state=state, age_s=later(view.age_s))
 
         link = snap.link
+        telemetry = telemetry_of(snap)
         return replace(
             snap,
             link=replace(
@@ -153,5 +161,33 @@ class MainWindow(QMainWindow):
                 for view in snap.preflight
             ),
             # Without snapshots, nothing is known about the vehicle.
-            telemetry=None if expired(None, self._stale_after_s) else snap.telemetry,
+            telemetry=None
+            if telemetry is None or expired(None, self._stale_after_s)
+            else self._aged_telemetry(telemetry, silent_s),
+        )
+
+    def _aged_telemetry(self, telemetry: TelemetrySnapshot, silent_s: float) -> TelemetrySnapshot:
+        armed, inspector = telemetry.armed, telemetry.inspector
+        heartbeat_age_s = armed.heartbeat_age_s
+        last_known_age_s = armed.last_known_age_s
+        if heartbeat_age_s is not None:
+            heartbeat_age_s += silent_s
+        if last_known_age_s is not None:
+            last_known_age_s += silent_s
+        # The same limit as in the tracker, which cannot apply it while the engine hangs.
+        lost = heartbeat_age_s is None or heartbeat_age_s > self._heartbeat_timeout_s
+        radio = inspector.radio
+        return replace(
+            telemetry,
+            armed=replace(
+                armed,
+                state=ArmedState.UNKNOWN if lost else armed.state,
+                heartbeat_age_s=heartbeat_age_s,
+                last_known_age_s=last_known_age_s,
+            ),
+            inspector=replace(
+                inspector,
+                rows=tuple(replace(row, age_s=row.age_s + silent_s) for row in inspector.rows),
+                radio=None if radio is None else replace(radio, age_s=radio.age_s + silent_s),
+            ),
         )

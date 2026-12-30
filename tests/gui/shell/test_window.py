@@ -14,6 +14,16 @@ from pytestqt.qtbot import QtBot
 from gcspanel.clock import FakeClock
 from gcspanel.config import LoadedConfig, load_config
 from gcspanel.engine import CheckView, Engine, EngineSnapshot
+from gcspanel.mavlink.types import (
+    ArmedState,
+    ArmedView,
+    InspectorRow,
+    InspectorSnapshot,
+    LastKnown,
+    RadioStatusView,
+    SourceStats,
+    TelemetrySnapshot,
+)
 from gcspanel.monitor import LinkMonitor, StreamView
 from gcspanel.system.checks import CHECK_IDS, CheckResult, Status
 from gcspanel.system.readers import SystemReaders
@@ -31,6 +41,7 @@ from gcspanel_app import theme
 from gcspanel_app.app import build_window
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
+from gcspanel_app.pages.telemetry import TelemetryPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow
 
@@ -121,6 +132,38 @@ def snap(cfg: LoadedConfig) -> MakeSnapshot:
     return make
 
 
+def telemetry(state: ArmedState = ArmedState.ARMED, age_s: float | None = 0.4) -> TelemetrySnapshot:
+    inspector = InspectorSnapshot(
+        rows=tuple(
+            InspectorRow(1, 1, f"MESSAGE_{n}", n, 5, 4.0, 0.2, {f"field_{i}": i for i in range(20)})
+            for n in range(12)
+        ),
+        sources=(
+            SourceStats(1, 1, "vehicle", 100, 2, 7),
+            SourceStats(3, 68, "radio", 50, 0, 0),
+            SourceStats(42, 190, "other", 10, 0, 0),
+        ),
+        log=(),
+        radio=RadioStatusView(-52, -60, -95, False, True, 3, 12, 0.5),
+        bad_bytes=0,
+        dropped_rows=0,
+    )
+    armed = ArmedView(state, age_s, LastKnown(state, 1_800_000_000.0), age_s)
+    return TelemetrySnapshot(armed, inspector, True, "127.0.0.1:14551", 160)
+
+
+def armed_badge(window: MainWindow) -> tuple[str, str]:
+    badge = window.strip.armed_badge
+    assert badge is not None
+    return badge.state_text(), badge.detail_text()
+
+
+def telemetry_page(window: MainWindow) -> TelemetryPage:
+    page = window.stack.widget(2)
+    assert isinstance(page, TelemetryPage)
+    return page
+
+
 def tab(window: MainWindow, title: str) -> QPushButton:
     return next(b for b in window.page_buttons.buttons() if b.text() == title)  # type: ignore[return-value]
 
@@ -163,18 +206,56 @@ def assert_fits(window: QWidget) -> None:
             assert child.width() >= 48 and child.height() >= 48, child.text()
 
 
-def test_builds_with_two_pages_and_settings(window: MainWindow) -> None:
+def test_builds_with_three_pages_and_settings(window: MainWindow) -> None:
     window.show()
     assert [button.text() for button in window.page_buttons.buttons()] == [
         "Link",
         "Preflight",
+        "Telemetry",
         "Settings",
     ]
     assert isinstance(window.stack.currentWidget(), LinkPage)
     click(tab(window, "Preflight"))
     assert isinstance(window.stack.currentWidget(), PreflightPage)
+    click(tab(window, "Telemetry"))
+    assert isinstance(window.stack.currentWidget(), TelemetryPage)
     click(tab(window, "Settings"))
     assert window.stack.currentWidget() is window.settings_view
+
+
+def test_no_telemetry_page_or_badge_when_mavlink_is_disabled(
+    themed: None, qtbot: QtBot, cfg: LoadedConfig, session: Session, snap: MakeSnapshot
+) -> None:
+    config = replace(cfg.config, mavlink=replace(cfg.config.mavlink, enabled=False))
+    window = build_window(replace(cfg, config=config), session)
+    qtbot.addWidget(window)
+    titles = [button.text() for button in window.page_buttons.buttons()]
+    assert titles == ["Link", "Preflight", "Settings"]
+    assert window.stack.count() == 3
+    window.apply(replace(snap(), telemetry=telemetry()))
+    assert window.strip.armed_badge is None
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        (telemetry(ArmedState.ARMED), ("ARMED", "")),
+        (telemetry(ArmedState.DISARMED), ("DISARMED", "")),
+        # Older than 3 s, but not yet at the heartbeat timeout of 5 s.
+        (telemetry(ArmedState.DISARMED, 4.0), ("DISARMED", "STALE 4 s")),
+        (telemetry(ArmedState.UNKNOWN, None), ("UNKNOWN", "no heartbeat")),
+        (None, ("UNKNOWN", "no telemetry")),
+        (object(), ("UNKNOWN", "no telemetry")),
+    ],
+)
+def test_armed_badge(
+    window: MainWindow, snap: MakeSnapshot, value: Any, shown: tuple[str, str]
+) -> None:
+    assert armed_badge(window) == ("UNKNOWN", "no telemetry")
+    window.apply(replace(snap(), telemetry=value))
+    assert armed_badge(window) == shown
+    unavailable = not isinstance(value, TelemetrySnapshot)
+    assert telemetry_page(window)._body.isHidden() is unavailable
 
 
 def test_preflight_runs_only_while_its_page_is_visible(
@@ -341,6 +422,41 @@ def test_values_age_while_the_engine_is_silent(
     assert states() == ["OK", "OK", "OK", "PASS", "PASS"]
 
 
+def test_telemetry_ages_while_the_engine_is_silent(
+    window: MainWindow, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window._feed_timer.stop()
+    silent = SilentFor(0.0)
+    monkeypatch.setattr(window, "_since_snapshot", silent)
+    page = telemetry_page(window)
+
+    def after(seconds: float) -> tuple[str, str]:
+        silent.seconds = seconds
+        window.check_feed()
+        return armed_badge(window)
+
+    window.apply(replace(snap(), telemetry=telemetry(ArmedState.DISARMED, 2.5)))
+    assert after(0.2) == ("DISARMED", "")
+    assert after(1.0) == ("DISARMED", "STALE 4 s")
+    assert after(2.6) == ("UNKNOWN", "no heartbeat")
+    assert page._armed.detail_text() == "last heartbeat: DISARMED, 5.1 s ago"
+    assert page._rows[0].when.text() == "2.8 s ago"
+    assert page._radio_title.text().endswith("STALE, 3.1 s ago")
+    assert after(3.1) == ("UNKNOWN", "no telemetry")
+    assert page._body.isHidden()
+    window.apply(replace(snap(), telemetry=telemetry(ArmedState.ARMED)))
+    assert after(0.1) == ("ARMED", "")
+
+
+def test_engine_failure_leaves_no_armed_state(
+    window: MainWindow, session: Session, snap: MakeSnapshot
+) -> None:
+    window.apply(replace(snap(), telemetry=telemetry(ArmedState.DISARMED)))
+    session.failed.emit("RuntimeError")
+    assert armed_badge(window) == ("UNKNOWN", "no telemetry")
+    assert telemetry_page(window)._body.isHidden()
+
+
 def test_the_window_notices_a_silent_engine_by_itself(
     qtbot: QtBot, window: MainWindow, snap: MakeSnapshot
 ) -> None:
@@ -350,7 +466,7 @@ def test_the_window_notices_a_silent_engine_by_itself(
     qtbot.waitUntil(lambda: window.strip.badge.state_text() == "STALE", timeout=1000)
 
 
-@pytest.mark.parametrize("title", ["Link", "Preflight", "Settings"])
+@pytest.mark.parametrize("title", ["Link", "Preflight", "Telemetry", "Settings"])
 @pytest.mark.parametrize("case", ["mismatch", "stale", "failed"])
 def test_sizes_and_no_clipping_at_the_minimum_size(
     window: MainWindow,
@@ -365,7 +481,7 @@ def test_sizes_and_no_clipping_at_the_minimum_size(
     window.show()
     click(tab(window, title))
     many = 5 if case == "mismatch" else 64
-    state = "OK" if case == "mismatch" else "DISCONNECTED"
+    state = "NO SESSION" if case == "mismatch" else "DISCONNECTED"
     live = snap(
         state,
         0.5 if case == "mismatch" else 99_999.0,
@@ -375,9 +491,11 @@ def test_sizes_and_no_clipping_at_the_minimum_size(
         rec_file="session-20270115T080000Z-10.jsonl",
         streams=tuple(stream(f"{n:05} " + "M" * 20, "DISCONNECTED") for n in range(many)),
     )
-    window.apply(replace(live, host="h" * 64, preflight=tuple(check(name) for name in CHECK_IDS)))
-    if case == "failed":
-        session.failed.emit("A" * 60)
-    assert_fits(window)
+    live = replace(live, host="h" * 64, preflight=tuple(check(name) for name in CHECK_IDS))
+    for value in (telemetry(ArmedState.DISARMED, 4.9), telemetry(ArmedState.UNKNOWN, None), None):
+        window.apply(replace(live, telemetry=value))
+        if case == "failed":
+            session.failed.emit("A" * 60)
+        assert_fits(window)
     assert (window.width(), window.height()) == (ui.min_width, ui.min_height)
     assert window.stack.height() >= TELEMETRY_PAGE_PX

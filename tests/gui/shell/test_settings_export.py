@@ -63,6 +63,8 @@ def test_settings_show_every_row_and_the_validation_state(qtbot: QtBot, cfg: Loa
     assert str(cfg.sources[0]) in "".join(lines)
     groups = lines[1 : 1 + len(validation_status(cfg.config))]
     assert len(groups) == 4
+    assert "Telemetry: tested against simulator" in groups
+    assert any(line.startswith("mavlink.enabled = ") for line in settings)
     assert all("tested against simulator" in line for line in groups)
     assert view.pager.next_button.isEnabled() is False
 
