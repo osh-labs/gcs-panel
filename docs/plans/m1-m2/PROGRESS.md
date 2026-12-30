@@ -7,7 +7,7 @@ Current wave: 4 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S8, S10, S23 running (S23 merges last).
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 merged, R2 review running. S8, S16, S18 running. S23 built, merges last.
 
 ## Slices
 
@@ -22,15 +22,15 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S7 | History buffers | 3 | opus | R1 | verified | claude/keen-euler-5zjpqh--S7 | 27482d0 | 27482d0 | pass | WindowStats.current is None during a gap |
 | S8 | Monitor and engine | 4 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S8 | | | | |
 | S9 | Theme and widgets | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S9 | 0647e9c | 0647e9c | pass | Raised to R2: diff over 400 lines. S12/S13/S19: Tile.add_widget, set_value(None), BarMeter.text exist; series labels cover newest data; a stopped series keeps its label; pages pass dim=True for stale |
-| S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S10 | | | | |
+| S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R2 | merged | claude/keen-euler-5zjpqh--S10 | 61283c1 | 61283c1 | pass | Raised to R2: diff over 400 lines. S20: UNKNOWN_<id> fields["data"] holds the whole frame as hex, so it must be redacted unless log_position. S19: log is oldest first |
 | S11 | Session object | 5 | opus | R1 | todo | | | | | |
 | S12 | Link page | 5 | opus | R1 | todo | | | | | |
 | S13 | Preflight page | 5 | opus | R0 | todo | | | | | |
 | S14 | Shell and application | 6 | opus | R1 | todo | | | | | |
 | S15 | CLI | 6 | opus | R1 | todo | | | | | |
-| S16 | Armed-state tracker (M2) | 6 | opus | R2 | todo | | | | | |
+| S16 | Armed-state tracker (M2) | 6 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S16 | | | | |
 | S17 | M1 integration pieces | 7 | opus | R0 | todo | | | | | Merge first in wave 7; its merge is the M1 checkpoint |
-| S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R1 | todo | | | | | |
+| S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S18 | | | | |
 | S19 | Telemetry page (M2) | 7 | opus | R1 | todo | | | | | |
 | S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | todo | | | | | |
 | S21 | Telemetry in the shell (M2) | 8 | opus | R1 | todo | | | | | |
@@ -83,3 +83,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2026-12-27 M1 and M2 are built in one session; the end-of-M1 stop is a recorded checkpoint, with owner review of both at the end (owner)
 - 2026-12-30 Defaults O2 to O8 in PLAN.md 1.2 confirmed (owner)
 - 2026-12-30 Slice and integrator branches stay local in the build container; only the integration branch is pushed (session push restriction)
+- 2026-12-30 OPEN: a duplicate MAVLink sequence number counts as one gap of 255 messages (Ref E rule 3 read literally). Default: keep until the owner decides
