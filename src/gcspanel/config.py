@@ -277,8 +277,11 @@ def _problem(name: str, value: Any, current: Any) -> str | None:
         return "must be a number"
     if isinstance(current, int) and not isinstance(value, int):
         return "must be a whole number"
-    if not math.isfinite(value):
+    if isinstance(value, float) and not math.isfinite(value):
         return "must be a finite number"
+    # TOML integers are 64-bit, but the parser accepts larger ones, which float() cannot convert.
+    if isinstance(value, int) and not -(2**63) <= value < 2**63:
+        return "must fit in 64 bits"
     if name in _PORTS and not 1 <= value <= 65535:
         return "must be a port from 1 to 65535"
     if name not in _ANY_NUMBER and value <= 0:
