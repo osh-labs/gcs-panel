@@ -7,7 +7,7 @@ Current wave: 2 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S2, S3, S4 running.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2, S3, S9 running.
 
 ## Slices
 
@@ -16,12 +16,12 @@ Preconditions P0 to P2 done. S1 verified. S2, S3, S4 running.
 | S1 | Foundation, configuration, check script | 1 | opus | R1 | verified | claude/keen-euler-5zjpqh--S1 | f4b69ad | f4b69ad | pass | R1 blocking (scanner MAC rule) fixed |
 | S2 | WFB model | 2 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S2 | | | | |
 | S3 | WFB simulator | 2 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S3 | | | | |
-| S4 | System checks | 2 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S4 | | | | |
+| S4 | System checks | 2 | opus | R2 | merged | claude/keen-euler-5zjpqh--S4 | 2864088 | 2864088 | pass | Raised to R2: diff over 400 lines. S8 must pass preflight.command_timeout_s to SystemReaders(timeout_s=) |
 | S5 | Recorder and export | 3 | opus | R1 | todo | | | | | |
 | S6 | Statistics client | 3 | opus | R1 | todo | | | | | |
 | S7 | History buffers | 3 | opus | R1 | todo | | | | | |
 | S8 | Monitor and engine | 4 | opus | R2 | todo | | | | | |
-| S9 | Theme and widgets | 4 | opus | R1 | todo | | | | | |
+| S9 | Theme and widgets | 4 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S9 | | | | |
 | S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R1 | todo | | | | | |
 | S11 | Session object | 5 | opus | R1 | todo | | | | | |
 | S12 | Link page | 5 | opus | R1 | todo | | | | | |
