@@ -7,15 +7,17 @@ in final integration. A result line says "tested against simulator". An empty Re
 
 | ID | Requirement | Evidence | Result | SHA |
 |---|---|---|---|---|
-| F-201 | Listen on a loopback UDP port; parse several frames per datagram | `tests/core/mavlink/test_listener.py`, `tests/core/mavlink/test_decoder.py`, `tests/core/test_engine_telemetry.py` | | |
-| F-202 | Inspector: one row per message type and source, latest values, rate, filter, pause | `tests/core/mavlink/test_inspector.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | | |
-| F-203 | Time-ordered log view of recent messages | `tests/core/mavlink/test_inspector.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | | |
-| F-204 | Sequence gaps per source, labeled as MAVLink gaps; the injected radio source is kept apart | `tests/core/mavlink/test_inspector.py`, `tests/core/test_engine_telemetry.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | | |
-| F-205 | ARMED, DISARMED, or UNKNOWN after 5 s without a heartbeat; the last known state is saved | `tests/core/mavlink/test_armed.py`, `tests/core/test_engine_telemetry.py`, `tests/gui/shell/test_window.py`, `tests/gui/test_app_e2e_telemetry.py` | | |
-| F-206 | Injected `RADIO_STATUS` decoded with its WFB-ng meanings | `tests/core/mavlink/test_decoder.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | | |
-| F-207 | MAVLink traffic in the session log, without position values by default | `tests/core/test_recorder.py`, `tests/core/test_engine_telemetry.py` | | |
-| F-208 | The panel never sends MAVLink | `tests/core/test_repo_rules.py` | | |
-| F-209 | MAVLink simulator with synthetic position values | `tests/core/sim/test_mavlink_sender.py`, `tests/core/test_cli.py` | | |
+| F-201 | Listen on a loopback UDP port; parse several frames per datagram | `tests/core/mavlink/test_listener.py`, `tests/core/mavlink/test_decoder.py`, `tests/core/test_engine_telemetry.py` | Pass, tested against simulator | 1354b9c |
+| F-202 | Inspector: one row per message type and source, latest values, rate, filter, pause | `tests/core/mavlink/test_inspector.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | Pass, tested against simulator | 1354b9c |
+| F-203 | Time-ordered log view of recent messages | `tests/core/mavlink/test_inspector.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | Pass, tested against simulator | 1354b9c |
+| F-204 | Sequence gaps per source, labeled as MAVLink gaps; the injected radio source is kept apart | `tests/core/mavlink/test_inspector.py`, `tests/core/test_engine_telemetry.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | Pass, tested against simulator | 1354b9c |
+| F-205 | ARMED, DISARMED, or UNKNOWN after 5 s without a heartbeat; the last known state is saved | `tests/core/mavlink/test_armed.py`, `tests/core/test_engine_telemetry.py`, `tests/gui/shell/test_window.py`, `tests/gui/test_app_e2e_telemetry.py` | Pass, tested against simulator | 1354b9c |
+| F-206 | Injected `RADIO_STATUS` decoded with its WFB-ng meanings | `tests/core/mavlink/test_decoder.py`, `tests/gui/pages/test_telemetry.py`, `tests/gui/test_app_e2e_telemetry.py` | Pass, tested against simulator | 1354b9c |
+| F-207 | MAVLink traffic in the session log, without position values by default | `tests/core/test_recorder.py`, `tests/core/test_engine_telemetry.py` | Pass, tested against simulator | 1354b9c |
+| F-208 | The panel never sends MAVLink | `tests/core/test_repo_rules.py` | Pass, tested against simulator | 1354b9c |
+| F-209 | MAVLink simulator with synthetic position values | `tests/core/sim/test_mavlink_sender.py`, `tests/core/test_cli.py` | Pass, tested against simulator | 1354b9c |
+
+The results come from the full suite of 2026-12-30, described in `docs/m1-acceptance.md`.
 
 ## Memory with telemetry (N-4)
 

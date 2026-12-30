@@ -4,6 +4,7 @@
 |---|---|
 | `m1-soak-<UTC date>.log` | Memory soak for A4 and N-4, tested against simulator |
 | `stage1-operator-sheet.md` | Draft checklist for the owner's check of the read-only monitor, M5 stage 1 |
+| `stage2-operator-sheet.md` | Draft checklist for the owner's check of telemetry, M5 stage 2 |
 
 ## What may be stored here
 
@@ -23,6 +24,10 @@ uv run python tools/soak.py --minutes 60 --warmup 10 --out <path>
 
 The tool starts its own simulator on a free loopback port and shows the panel offscreen. It needs no
 display and does not touch the radio link or the user's session logs.
+
+Add `--mavlink` to include telemetry in the measurement. The tool then also starts the `disarmed`
+MAVLink simulator on a free loopback port, and the run is an error when the panel gets no heartbeat.
+See `docs/m2-acceptance.md`.
 
 The panel never runs as root, and the tool refuses root too (exit code 2). In a container where the
 login is root, run it as an unprivileged user from the checkout:
