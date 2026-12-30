@@ -7,7 +7,7 @@ Current wave: 3 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 merged, R2 review running. S5, S7, S9 running.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S5, S6 merged, R2 reviews running. S7, S9, S10 running.
 
 ## Slices
 
@@ -17,12 +17,12 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S2 | WFB model | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S2 | 432e9d6 | 432e9d6 | pass | R2 pass. For S8: series name must include remote_addr when nonzero; NO SESSION test lines need a 26.11 counter |
 | S3 | WFB simulator | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S3 | 1f3a6cc | 1f3a6cc | pass | R2 pass. S6, S8, S14, S15: use cycles=None or a gated step iterator |
 | S4 | System checks | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S4 | 2864088 | 2864088 | pass | Raised to R2: diff over 400 lines. S8 must pass preflight.command_timeout_s to SystemReaders(timeout_s=) |
-| S5 | Recorder and export | 3 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S5 | | | | |
+| S5 | Recorder and export | 3 | opus | R2 | merged | claude/keen-euler-5zjpqh--S5 | 78de729 | 78de729 | pass | Raised to R2: diff over 400 lines. For S8: recorder writes no session_start/end itself; write_event is not redacted. S11/S15: pass data dir, not sessions/ |
 | S6 | Statistics client | 3 | opus | R2 | merged | claude/keen-euler-5zjpqh--S6 | 723c015 | 723c015 | pass | Raised to R2: diff over 400 lines. For S8: failed connect gives no event; pass poll a small timeout with a fake clock |
 | S7 | History buffers | 3 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S7 | | | | |
 | S8 | Monitor and engine | 4 | opus | R2 | todo | | | | | |
 | S9 | Theme and widgets | 4 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S9 | | | | |
-| S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R1 | todo | | | | | |
+| S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S10 | | | | |
 | S11 | Session object | 5 | opus | R1 | todo | | | | | |
 | S12 | Link page | 5 | opus | R1 | todo | | | | | |
 | S13 | Preflight page | 5 | opus | R0 | todo | | | | | |
