@@ -7,7 +7,7 @@ Current wave: 2 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3, S5, S9 running.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, R2 reviews of S2, S3, S4 running. S5, S6, S9 running.
 
 ## Slices
 
@@ -15,10 +15,10 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Foundation, configuration, check script | 1 | opus | R1 | verified | claude/keen-euler-5zjpqh--S1 | f4b69ad | f4b69ad | pass | R1 blocking (scanner MAC rule) fixed |
 | S2 | WFB model | 2 | opus | R2 | merged | claude/keen-euler-5zjpqh--S2 | 432e9d6 | 432e9d6 | pass | antenna_views also keys on remote_addr; NO SESSION needs a 26.11-only counter in packets |
-| S3 | WFB simulator | 2 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S3 | | | | |
+| S3 | WFB simulator | 2 | opus | R2 | merged | claude/keen-euler-5zjpqh--S3 | 1f3a6cc | 1f3a6cc | pass | Raised to R2: diff over 400 lines. Slow client is disconnected, not dropped-record (differs from Ref B) |
 | S4 | System checks | 2 | opus | R2 | merged | claude/keen-euler-5zjpqh--S4 | 2864088 | 2864088 | pass | Raised to R2: diff over 400 lines. S8 must pass preflight.command_timeout_s to SystemReaders(timeout_s=) |
 | S5 | Recorder and export | 3 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S5 | | | | |
-| S6 | Statistics client | 3 | opus | R1 | todo | | | | | |
+| S6 | Statistics client | 3 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S6 | | | | |
 | S7 | History buffers | 3 | opus | R1 | todo | | | | | |
 | S8 | Monitor and engine | 4 | opus | R2 | todo | | | | | |
 | S9 | Theme and widgets | 4 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S9 | | | | |
@@ -44,7 +44,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 | Wave end | Command (targets) | SHA | Result |
 |----------|-------------------|-----|--------|
 | 1 | `tests/core/test_config.py tests/core/test_repo_rules.py` | 5bf4895 | pass |
-| 2 | `tests/core/wfb/test_model_contract.py` | | |
+| 2 | `tests/core/wfb/test_model_contract.py` | 1f3a6cc | pass |
 | 4 | `tests/core/test_engine_contract.py tests/core/mavlink/test_types_contract.py` | | |
 | 8 | `tests/core/test_engine_contract.py` | | |
 
