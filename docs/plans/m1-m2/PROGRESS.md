@@ -67,8 +67,8 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D5 (apply before the soak or in final integration): mavlink/decoder.py keeps consumed bytes when every feed ends mid-frame, so the buffer grows without bound on a chunked sender; drop the consumed prefix and add a test
 - D6 (owner decision before M3): if saving a DISARMED to ARMED change fails and the panel restarts before a good save with no heartbeat, the old file loads as DISARMED. Suggested: retry every heartbeat and truncate the old file; block the override while store_error is set
 - D7 (apply in final integration): mavlink/listener.py creates the socket outside the try in _bind, so an OSError can escape poll; _fail must accept None
-- D8 (apply in final integration): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
-- D9 (apply in final integration): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
+- D8 (applied, 86bf286): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
+- D9 (applied, 86bf286): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
 - D10 (apply after S20, same file): cli.py export --session . raises a traceback (move with_suffix into the try); monitor piped to a closed stdout raises BrokenPipeError
 - D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
@@ -82,7 +82,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Integrator log
 
-- (none)
+- INT-2 (merged 86bf286, 158 passed): D8 and D9 applied. Side effect of D9: an old UNKNOWN record with nonzero loss now shows a dash
 
 ## Decisions
 
