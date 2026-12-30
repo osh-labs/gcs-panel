@@ -7,7 +7,7 @@ Current wave: 9 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction running; then final integration; soak running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction merged; final integration running; soak running. S23 built, merges last.
 
 ## Slices
 
@@ -86,6 +86,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - INT-2 (merged 86bf286, 158 passed): D8 and D9 applied. Side effect of D9: an old UNKNOWN record with nonzero loss now shows a dash
 - INT-4 (merged 4f17a7d, 119 passed): position redaction extended (default, owner to confirm). Still logged: STATUSTEXT, URI, rangefinder and obstacle distances, waypoint distance and bearing
+- INT-4 second pass (merged 9e498ed, 125 passed): credential fields always redacted (default, owner to confirm). With log_position = true, raw carrier frames are logged in full and may hold a credential
 - INT-3 (merged 4c75285, 64 passed): D10 applied; BrokenPipeError handled in monitor only
 - INT-1 (merged 6891c34, 135 passed): D3, D4, D5, D7 applied. D4 DNS limit is documented only, numeric host not enforced
 
