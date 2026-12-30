@@ -126,6 +126,26 @@ def test_monitor_without_a_service(tmp_path: Path, closed_port: int) -> None:
     assert line.endswith(f"video rx: DISCONNECTED | {NO_VALUES}")
 
 
+def test_monitor_ends_when_the_reader_of_its_output_ends(
+    tmp_path: Path, data: Path, closed_port: int
+) -> None:
+    config = write_config(tmp_path, closed_port)
+    argv = [sys.executable, "-c", RUN_CLI, "--config", config, "monitor", "--duration", "30"]
+    with subprocess.Popen(
+        argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    ) as process:
+        try:
+            assert process.stdout is not None and process.stderr is not None
+            assert "video rx: DISCONNECTED" in process.stdout.readline()
+            process.stdout.close()
+            assert process.wait(timeout=15) == 0
+            assert process.stderr.read() == ""
+        finally:
+            process.kill()
+    (session,) = (data / "sessions").iterdir()
+    assert json.loads(session.read_text().splitlines()[-1])["data"]["event"] == "session_end"
+
+
 def test_unusable_data_directory(
     tmp_path: Path, data: Path, closed_port: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -323,6 +343,9 @@ def test_export_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
 
     assert run("export", "--session", str(tmp_path / "missing.jsonl")) == (2, [])
     assert "No such file" in capsys.readouterr().err
+
+    assert run("export", "--session", ".") == (2, [])
+    assert "cannot export: " in capsys.readouterr().err
 
     session = tmp_path / "session.jsonl"
     session.write_text("{}\n")
