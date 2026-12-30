@@ -7,7 +7,7 @@ Current wave: 9 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction merged; full suite passed; M1 soak FAIL recorded; M2 informational soak running, then integrator records both logs; soak running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction merged; full suite passed; Stopped for owner review. Open: A4 soak FAIL, OPEN entries under Decisions, D1, D2, D6; soak running. S23 built, merges last.
 
 ## Slices
 
@@ -54,10 +54,10 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - [x] M1 checkpoint SHA recorded; 60-minute soak started at that SHA
 - [x] Deferred items applied (D1, D2, D6 left open for the owner; D11 waits on the soak)
 - [x] Full suite run (gui group, then core group without PySide6): SHA 1354b9c result pass
-- [ ] M1 soak log collected: slope 1.364 MB/h result FAIL
-- [ ] M2 informational soak: slope ______
-- [ ] Acceptance documents filled (`docs/m1-acceptance.md`, `docs/m2-acceptance.md`)
-- [ ] Stopped for owner review. Pull request only if the owner asks
+- [x] M1 soak log collected: slope 1.364 MB/h result FAIL
+- [x] M2 informational soak: slope 14.085 MB/h (55150f2, 15 min; not evidence for N-4)
+- [x] Acceptance documents filled (`docs/m1-acceptance.md`, `docs/m2-acceptance.md`)
+- [x] Stopped for owner review. Pull request only if the owner asks
 
 ## Deferred
 
@@ -70,7 +70,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D8 (applied, 86bf286): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
 - D9 (applied, 86bf286): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
 - D10 (applied, 4c75285): cli.py export --session . raises a traceback (move with_suffix into the try); monitor piped to a closed stdout raises BrokenPipeError
-- D11 (check against the soak result): possible memory growth; a 6-minute run gave 22 MB/h, and the GUI side is not investigated
+- D11 (open, see Blocked A4): possible memory growth; a 6-minute run gave 22 MB/h, and the GUI side is not investigated
 - D12 (applied, 0d61f38): docs/validation/README.md does not mention soak --mavlink or list stage2-operator-sheet.md
 - D3 (applied, 6891c34): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
