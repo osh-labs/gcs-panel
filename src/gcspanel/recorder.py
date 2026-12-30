@@ -49,24 +49,51 @@ _ALLOWED_PATHS = tuple(tuple(path.split(".")) for path in SETTINGS_ALLOWLIST)
 # Far deeper than any real configuration. Stops hostile nesting from exhausting the stack.
 _MAX_DEPTH = 32
 
+# A field with one of these words in its name is a position: `lat_int`, `next_lon`, `gpsAlt`.
+_POSITION_WORDS = frozenset({"lat", "lon", "lng", "latitude", "longitude", "alt", "altitude"})
+_NOT_POSITION = frozenset(
+    {"alt_error", "altitude_minimum_delta", "altitude_type", "terrain_alt_variance"}
+)
+# Redacted in every message. `x`, `y`, and `z` are too, except in `_XYZ_NOT_POSITION`.
 _POSITION_FIELDS = frozenset(
     {
-        "lat",
-        "lon",
-        "lng",
-        "latitude",
-        "longitude",
-        "alt",
-        "altitude",
-        "relative_alt",
-        "lat_int",
-        "lon_int",
-        "alt_ellipsoid",
         "terrain_height",
         "current_height",
+        "bottom_clearance",
+        "area_ceiling",
+        "area_floor",
+        "position_delta",
+        *(f"baseline_{axis}_mm" for axis in "abc"),
+        *(f"pos_{axis}" for axis in "xyz"),
+        *(f"{axis}_pos" for axis in "xyz"),
+        *(f"p{corner}{axis}" for corner in "12" for axis in "xyz"),
+        # Raw bytes, which can hold another message.
+        "data",
+        "payload",
+        "messages",
+        "authentication_data",
     }
 )
+_XYZ_NOT_POSITION = frozenset({"MANUAL_CONTROL", "VISION_SPEED_ESTIMATE"})
+_POSITION_IN_MESSAGE: Mapping[str, frozenset[str]] = {
+    "COMMAND_LONG": frozenset({"param5", "param6", "param7"}),
+    "MEMORY_VECT": frozenset({"value"}),
+    "MOUNT_CONTROL": frozenset({"input_a", "input_b", "input_c"}),
+    "OPEN_DRONE_ID_LOCATION": frozenset({"height"}),
+}
 _POSITION_MESSAGES = frozenset({"HOME_POSITION", "GPS_GLOBAL_ORIGIN", "SET_HOME_POSITION"})
+_COMMAND_MESSAGES = frozenset({"COMMAND_LONG", "COMMAND_INT", "MISSION_ITEM", "MISSION_ITEM_INT"})
+_FIRST_PARAMS = frozenset({"param1", "param2", "param3", "param4"})
+# MAV_CMD values with a latitude, longitude, or altitude in param1 to param4 [SOURCE].
+_POSITION_IN_FIRST_PARAMS = frozenset({21, 83, 85, 186, 190, 191, 205, 222, 42002, 42006, 43005})
+# Messages that carry a named value: the field with the name, and the name parts of a position.
+_LABEL_FIELDS = ("param_id", "name")
+_LABELLED_PREFIXES = ("PARAM_", "NAMED_VALUE_")
+_LABELLED_VALUES = frozenset(
+    {"value", "param_value", "param_value0", "param_value_min", "param_value_max"}
+)
+_POSITION_LABEL = re.compile(r"LAT|LON|LNG|ALT|POS|HOME|ORIG", re.IGNORECASE)
+_CAMEL_BREAK = re.compile(r"(?<=[a-z])(?=[A-Z])")
 # A message outside the dialect. Its one field is the whole frame, which can hold a position.
 _UNKNOWN_PREFIX = "UNKNOWN_"
 
@@ -132,12 +159,37 @@ def _is_allowed(path: tuple[str, ...]) -> bool:
 
 
 def redact_position(name: str, fields: Mapping[str, object]) -> dict[str, object]:
-    """Copy of the fields of message `name` with each position value replaced by its type name."""
+    """Copy of the fields of message `name` with each position value replaced by its type name.
+
+    When in doubt, a value is replaced. Free text (`STATUSTEXT`) is kept.
+    """
     whole = name in _POSITION_MESSAGES or name.startswith(_UNKNOWN_PREFIX)
+    scoped = _scoped_position_fields(name, fields)
     return {
-        key: type(value).__name__ if whole or key in _POSITION_FIELDS else value
+        key: type(value).__name__ if whole or key in scoped or _is_position(key) else value
         for key, value in fields.items()
     }
+
+
+def _is_position(field: str) -> bool:
+    if field in _POSITION_FIELDS:
+        return True
+    words = _CAMEL_BREAK.sub("_", field).lower().split("_")
+    return field not in _NOT_POSITION and not _POSITION_WORDS.isdisjoint(words)
+
+
+def _scoped_position_fields(name: str, fields: Mapping[str, object]) -> frozenset[str]:
+    """Fields that hold a position only in this message, or only with these contents."""
+    found = _POSITION_IN_MESSAGE.get(name, frozenset())
+    if name not in _XYZ_NOT_POSITION:
+        found |= {"x", "y", "z"}
+    if name in _COMMAND_MESSAGES and fields.get("command") in _POSITION_IN_FIRST_PARAMS:
+        found |= _FIRST_PARAMS
+    if name.startswith(_LABELLED_PREFIXES):
+        label = next((fields[key] for key in _LABEL_FIELDS if key in fields), None)
+        if not isinstance(label, str) or _POSITION_LABEL.search(label):
+            found |= _LABELLED_VALUES
+    return found
 
 
 class SessionRecorder:
