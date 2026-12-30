@@ -3,11 +3,11 @@
 Plan: docs/plans/m1-m2/PLAN.md
 Integration branch: claude/keen-euler-5zjpqh   Base: main
 Updated: 2026-12-30 by orchestrator
-Current wave: 7 of 9   Max parallel: 3
+Current wave: 8 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 merged (M1 checkpoint), R2 review running. S20, S21 running; soak running. S23 built, merges last.
 
 ## Slices
 
@@ -29,11 +29,11 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S14 | Shell and application | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S14 | 927802d | 927802d | pass | Raised to R2: diff over 400 lines. S17: GUI refuses root, run it as non-root. S21: a stopped engine re-applies the last snapshot as stale with telemetry=None; armed badge must fit beside mismatch badge. R2 pass; hung-engine staleness fixed (43576ea). S21: add the silence to telemetry ages in MainWindow._aged |
 | S15 | CLI | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S15 | 34426e8 | 34426e8 | pass | Raised to R2: diff over 400 lines. S20: sim already has a mavlink subparser group; --version added beyond plan |
 | S16 | Armed-state tracker (M2) | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S16 | b4aef48 | b4aef48 | pass | Failed save retried only after 10 s or on next change; file can hold DISARMED while armed until then (under R2) |
-| S17 | M1 integration pieces | 7 | opus | R0 | dispatched | claude/keen-euler-5zjpqh--S17 | | | | Merge first in wave 7; its merge is the M1 checkpoint |
+| S17 | M1 integration pieces | 7 | opus | R2 | merged | claude/keen-euler-5zjpqh--S17 | ab99260 | ab99260 | pass | Raised to R2: diff over 400 lines. A4 at risk: 6-min run gave 22 MB/h. Soak refuses root. S22: --mavlink must set mavlink.enabled |
 | S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S18 | cd29991 | cd29991 | pass | Raised to R2: diff over 400 lines. S20/S22: scenario cycle is 1 s; arm_disarm needs cycles=15 |
 | S19 | Telemetry page (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S19 | f955f46 | f955f46 | pass | Raised to R2: diff over 400 lines. S21: page needs 581 px height, 219 px left for the shell at 1280x800; S21 minimum-size test must include this page with data |
-| S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | todo | | | | | |
-| S21 | Telemetry in the shell (M2) | 8 | opus | R1 | todo | | | | | |
+| S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S20 | | | | |
+| S21 | Telemetry in the shell (M2) | 8 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S21 | | | | |
 | S22 | M2 acceptance tests and documents | 9 | opus | R1 | todo | | | | | |
 | S23 | CI workflow file | 9 | sonnet | R0 | dispatched | claude/keen-euler-5zjpqh--S23 | | | | Built (df613da), held unmerged: merge last, push alone. Never run on GitHub |
 
@@ -51,7 +51,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Integration
 
 - [ ] All slices merged
-- [ ] M1 checkpoint SHA recorded; 60-minute soak started at that SHA
+- [x] M1 checkpoint SHA recorded; 60-minute soak started at that SHA
 - [ ] Deferred items applied
 - [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______
 - [ ] M1 soak log collected: slope ______ result ______
@@ -70,6 +70,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D8 (applied, 86bf286): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
 - D9 (applied, 86bf286): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
 - D10 (apply after S20, same file): cli.py export --session . raises a traceback (move with_suffix into the try); monitor piped to a closed stdout raises BrokenPipeError
+- D11 (check against the soak result): possible memory growth; a 6-minute run gave 22 MB/h, and the GUI side is not investigated
 - D3 (applied, 6891c34): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
@@ -93,3 +94,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2026-12-30 OPEN: a duplicate MAVLink sequence number counts as one gap of 255 messages (Ref E rule 3 read literally). Default: keep until the owner decides
 - 2026-12-30 OPEN: on the link page DISCONNECTED shows dimmed last values with their age (plan slice S12); PRD 6.2 says show none. Default: plan until the owner decides
 - 2026-12-30 OPEN: the full-screen window has no on-screen way to close it (the plan does not ask for one). Default: leave as is until the owner decides
+- 2026-12-30 M1 checkpoint: ab99260 (60-minute soak started at this SHA)
