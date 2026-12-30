@@ -151,6 +151,8 @@ def test_user_file_under_home_config(tmp_path: Path) -> None:
         ("[wfb]\nmax_line_bytes = 1" + "0" * 400, "wfb.max_line_bytes"),
         ("[plots]\nrssi_min_dbm = -1" + "0" * 400, "plots.rssi_min_dbm"),
         ("[preflight]\nrerun_interval_s = 0", "preflight.rerun_interval_s"),
+        ("[plots]\nloss_floor_pct = 0", "plots.loss_floor_pct"),
+        ("[plots]\nloss_floor_pct = -1.5", "plots.loss_floor_pct"),
         ("[plots]\nwindows_min = 5", "plots.windows_min"),
         ("[plots]\nwindows_min = []", "plots.windows_min"),
         ("[plots]\nwindows_min = [1, '5']", "plots.windows_min"),
@@ -205,6 +207,26 @@ def test_default_window_must_be_one_of_the_windows(tmp_path: Path) -> None:
     loaded = load_text(tmp_path, "[plots]\nwindows_min = [2, 4]\n")
     assert loaded.config.plots.default_window_min == 2
     assert "default_window_min" in loaded.warnings[0]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["rssi_min_dbm = -20", "rssi_max_dbm = -120", "rssi_min_dbm = -30\nrssi_max_dbm = -90"],
+)
+def test_rssi_range_must_be_ascending(tmp_path: Path, text: str) -> None:
+    loaded = load_text(tmp_path, f"[plots]\n{text}\n")
+    plots = loaded.config.plots
+    assert (plots.rssi_min_dbm, plots.rssi_max_dbm) == (-100, -20)
+    assert len(loaded.warnings) == 1
+    assert "plots.rssi_min_dbm" in loaded.warnings[0]
+
+
+def test_rssi_range_may_be_split_over_two_files(tmp_path: Path) -> None:
+    (tmp_path / "gcspanel.local.toml").write_text("[plots]\nrssi_min_dbm = -10\n")
+    loaded = load_text(tmp_path, "[plots]\nrssi_max_dbm = 0\n")
+    plots = loaded.config.plots
+    assert (plots.rssi_min_dbm, plots.rssi_max_dbm) == (-10, 0)
+    assert loaded.warnings == ()
 
 
 def test_validation_locks_controls_by_default(tmp_path: Path) -> None:
