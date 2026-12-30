@@ -7,7 +7,7 @@ Current wave: 7 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 merged, R2 review running. S17 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, one staleness fix running. S17 running. S23 built, merges last.
 
 ## Slices
 
@@ -26,7 +26,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S11 | Session object | 5 | opus | R2 | verified | claude/keen-euler-5zjpqh--S11 | bd17978 | bd17978 | pass | Raised to R2: diff over 400 lines. S14: connect failed(str) and show stale; S14 status strip gates channel, freq, bw, SNR on state and age; re-read sessions() when the export dialog opens; enable Export only after the first snapshot |
 | S12 | Link page | 5 | opus | R2 | verified | claude/keen-euler-5zjpqh--S12 | 941c65e | 941c65e | pass | Raised to R2: diff over 400 lines |
 | S13 | Preflight page | 5 | opus | R0 | verified | claude/keen-euler-5zjpqh--S13 | 0b0da11 | 0b0da11 | pass | R0. Antennas button changes on the next snapshot |
-| S14 | Shell and application | 6 | opus | R2 | merged | claude/keen-euler-5zjpqh--S14 | 927802d | 927802d | pass | Raised to R2: diff over 400 lines. S17: GUI refuses root, run it as non-root. S21: a stopped engine re-applies the last snapshot as stale with telemetry=None; armed badge must fit beside mismatch badge |
+| S14 | Shell and application | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S14 | 927802d | 927802d | pass | Raised to R2: diff over 400 lines. S17: GUI refuses root, run it as non-root. S21: a stopped engine re-applies the last snapshot as stale with telemetry=None; armed badge must fit beside mismatch badge. R2 pass; hung-engine staleness defect being fixed by the S14 agent |
 | S15 | CLI | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S15 | 34426e8 | 34426e8 | pass | Raised to R2: diff over 400 lines. S20: sim already has a mavlink subparser group; --version added beyond plan |
 | S16 | Armed-state tracker (M2) | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S16 | b4aef48 | b4aef48 | pass | Failed save retried only after 10 s or on next change; file can hold DISARMED while armed until then (under R2) |
 | S17 | M1 integration pieces | 7 | opus | R0 | dispatched | claude/keen-euler-5zjpqh--S17 | | | | Merge first in wave 7; its merge is the M1 checkpoint |
