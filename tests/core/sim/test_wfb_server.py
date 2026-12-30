@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import json
 import queue
 import socket
@@ -191,3 +192,28 @@ def test_connections_stay_open_after_the_last_step(serve: Serve, script: Script)
 def test_rejects_a_speed_that_is_not_positive() -> None:
     with pytest.raises(ValueError, match="speed"):
         SimServer(0, iter(()), speed=0)
+
+
+def test_failed_listen_after_a_restart_is_reported(
+    serve: Serve, script: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    down = threading.Event()
+    resume = threading.Event()
+    raised = []
+    monkeypatch.setattr(threading, "excepthook", lambda args: raised.append(args.exc_value))
+
+    def sleep(seconds: float) -> None:
+        down.set()
+        resume.wait(5)
+
+    server = serve(sleep=sleep)
+    assert server.error is None
+    script.put(Restart(1.0))
+    assert down.wait(5)
+    with socket.create_server(("127.0.0.1", server.port)):
+        resume.set()
+        assert server._player is not None
+        server._player.join(5)
+    assert isinstance(server.error, OSError)
+    assert server.error.errno == errno.EADDRINUSE
+    assert raised == [server.error]

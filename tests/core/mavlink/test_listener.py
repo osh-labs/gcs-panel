@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import errno
+import os
 import socket
 import time
 from collections.abc import Iterator
@@ -93,3 +95,22 @@ def test_close_is_final(fake_clock: FakeClock) -> None:
     assert listener.poll() == []
     assert not listener.ok
     assert "closed" in listener.detail
+
+
+def test_socket_creation_error_is_reported_and_retried(
+    fake_clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_socket(*args: object) -> socket.socket:
+        raise OSError(errno.EMFILE, "x")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("gcspanel.mavlink.listener.socket.socket", no_socket)
+        listener = MavListener(HOST, 0, clock=fake_clock)
+        assert os.strerror(errno.EMFILE) in listener.detail
+        fake_clock.advance(2.0)
+        assert listener.poll() == []
+        assert not listener.ok
+    with closing(listener):
+        fake_clock.advance(2.0)
+        listener.poll()
+        assert listener.ok

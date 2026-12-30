@@ -386,3 +386,12 @@ def test_close_is_final(
     fake_clock.advance(60)
     assert client.poll(0) == []
     assert not client.connected
+
+
+@pytest.mark.parametrize("host", ["a..b", "x" * 64, "a\0b"])
+def test_malformed_host_is_a_failed_attempt(host: str, fake_clock: FakeClock) -> None:
+    client = StatsClient(host, 1, clock=fake_clock)
+    for _ in range(3):
+        assert client.poll(0) == []
+        assert not client.connected
+        fake_clock.advance(2.0)

@@ -96,6 +96,9 @@ class StatsClient:
 
     Call `poll` in a loop from one thread. A silent server is not an error here: staleness is
     judged from the age of the records.
+
+    `connect_timeout_s` limits the TCP connect to each address of `host`. It does not limit a name
+    lookup, which can block `poll` for longer, so use a numeric address when that matters.
     """
 
     def __init__(
@@ -128,7 +131,8 @@ class StatsClient:
     def poll(self, timeout_s: float = 0.1) -> list[ClientEvent]:
         """Do one bounded step: a connect attempt when one is due, otherwise a wait for data.
 
-        Never raises for network errors. After `close` it returns an empty list.
+        Never raises for network errors or for a malformed host. After `close` it returns an
+        empty list.
         """
         if self._closed:
             return []
@@ -148,7 +152,7 @@ class StatsClient:
     def _attempt(self) -> list[ClientEvent]:
         try:
             self._socket = self._connect(self._address, self._connect_timeout_s)
-        except OSError:
+        except (OSError, ValueError):  # a malformed host is a ValueError, mostly a UnicodeError
             self._schedule()
             return []
         self._framer = LineFramer(self._max_line_bytes)

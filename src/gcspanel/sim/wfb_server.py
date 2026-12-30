@@ -47,6 +47,7 @@ class SimServer:
         self._sleep = sleep
         self._speed = speed
         self._stopping = threading.Event()
+        self._error: OSError | None = None
         self._player: threading.Thread | None = None
         self._acceptor: threading.Thread | None = None
         # Guards the fields below, and keeps the settings line ahead of any record.
@@ -59,6 +60,14 @@ class SimServer:
     def port(self) -> int:
         """The bound port. With port 0 it is known after `start`."""
         return self._port
+
+    @property
+    def error(self) -> OSError | None:
+        """Why playback ended early: the port could not be bound again after a `Restart`.
+
+        The player thread also raises it, so `threading.excepthook` reports it at once.
+        """
+        return self._error
 
     def start(self) -> None:
         """Listen, then play in the background. Raises OSError when the port is taken."""
@@ -156,6 +165,10 @@ class SimServer:
                 self._pause(step.down_seconds)
                 if self._stopping.is_set():
                     return
-                self._open()
+                try:
+                    self._open()
+                except OSError as error:
+                    self._error = error
+                    raise
             else:
                 self._pause(step.seconds)
