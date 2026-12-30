@@ -232,8 +232,11 @@ def test_service_restart(cfg: Config) -> None:
         lost_at = down.link.t_mono
 
         def has_new_record(snapshot: EngineSnapshot) -> bool:
-            age = snapshot.link.last_record_age_s
-            return is_ok(snapshot) and age is not None and snapshot.link.t_mono - age > lost_at
+            # The age of the primary stream itself: the others may report first.
+            primary = snapshot.link.primary
+            if primary is None or primary.age_s is None:
+                return False
+            return primary.state == "OK" and snapshot.link.t_mono - primary.age_s > lost_at
 
         back = step_until(engine, has_new_record)
         assert back.link.t_mono - lost_at < 5.0
