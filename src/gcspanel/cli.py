@@ -13,6 +13,7 @@ import sys
 import threading
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -157,7 +158,13 @@ def _monitor(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -
                 line = _link_line(link)
                 if snapshot.telemetry is not None:
                     line = f"{line} | {_armed_text(snapshot.telemetry)}"
-                print(line, file=out, flush=True)
+                try:
+                    print(line, file=out, flush=True)
+                except BrokenPipeError:  # the reader, for example `head`, has ended
+                    # Otherwise Python sends the unsent text again at exit, and that fails too.
+                    with suppress(BrokenPipeError):
+                        out.close()
+                    return 0
                 # After a delay, skip the missed lines.
                 next_line = max(next_line + _LINE_INTERVAL_S, now)
             if args.duration is not None and now - start >= args.duration:
@@ -361,8 +368,8 @@ def _export(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) ->
         if not sessions:
             raise _CommandError("there is no session log to export")
         session = sessions[0].path
-    target: Path = session.with_suffix(".csv") if args.out is None else args.out
     try:
+        target: Path = session.with_suffix(".csv") if args.out is None else args.out
         result = export_csv(session, target, default_interval_ms=cfg.wfb.default_log_interval_ms)
     except OSError as err:
         where = f"{err.filename}: " if err.filename else ""
