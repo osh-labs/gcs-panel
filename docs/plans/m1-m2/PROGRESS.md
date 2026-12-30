@@ -3,20 +3,20 @@
 Plan: docs/plans/m1-m2/PLAN.md
 Integration branch: claude/keen-euler-5zjpqh   Base: main
 Updated: 2026-12-30 by orchestrator
-Current wave: 1 of 9   Max parallel: 3
+Current wave: 2 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 running; on completion merge, test, review, then dispatch wave 2.
+Preconditions P0 to P2 done. S1 merged, R1 review running. S2, S3, S4 running.
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Foundation, configuration, check script | 1 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S1 | | | | |
-| S2 | WFB model | 2 | opus | R2 | todo | | | | | |
-| S3 | WFB simulator | 2 | opus | R1 | todo | | | | | |
-| S4 | System checks | 2 | opus | R1 | todo | | | | | |
+| S1 | Foundation, configuration, check script | 1 | opus | R1 | merged | claude/keen-euler-5zjpqh--S1 | 5bf4895 | 5bf4895 | pass | |
+| S2 | WFB model | 2 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S2 | | | | |
+| S3 | WFB simulator | 2 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S3 | | | | |
+| S4 | System checks | 2 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S4 | | | | |
 | S5 | Recorder and export | 3 | opus | R1 | todo | | | | | |
 | S6 | Statistics client | 3 | opus | R1 | todo | | | | | |
 | S7 | History buffers | 3 | opus | R1 | todo | | | | | |
@@ -43,7 +43,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 | Wave end | Command (targets) | SHA | Result |
 |----------|-------------------|-----|--------|
-| 1 | `tests/core/test_config.py tests/core/test_repo_rules.py` | | |
+| 1 | `tests/core/test_config.py tests/core/test_repo_rules.py` | 5bf4895 | pass |
 | 2 | `tests/core/wfb/test_model_contract.py` | | |
 | 4 | `tests/core/test_engine_contract.py tests/core/mavlink/test_types_contract.py` | | |
 | 8 | `tests/core/test_engine_contract.py` | | |
@@ -61,7 +61,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Deferred
 
-- (none)
+- D1 (owner question, before M3): any well-formed `stage<N>:date` validation value unlocks a group; N is not matched to the group (Ref C.1 does not require it)
 
 ## Blocked
 
