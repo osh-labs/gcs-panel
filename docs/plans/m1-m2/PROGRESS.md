@@ -7,7 +7,7 @@ Current wave: 5 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; R2 review of S8 running. S11, S12, S19 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11, S12, S19 running. S23 built, merges last.
 
 ## Slices
 
@@ -20,7 +20,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S5 | Recorder and export | 3 | opus | R2 | verified | claude/keen-euler-5zjpqh--S5 | 78de729 | 78de729 | pass | Raised to R2: diff over 400 lines. For S8: recorder writes no session_start/end itself; write_event is not redacted. S11/S15: pass data dir, not sessions/ |
 | S6 | Statistics client | 3 | opus | R2 | verified | claude/keen-euler-5zjpqh--S6 | 723c015 | 723c015 | pass | Raised to R2: diff over 400 lines. For S8: failed connect gives no event; pass poll a small timeout with a fake clock |
 | S7 | History buffers | 3 | opus | R1 | verified | claude/keen-euler-5zjpqh--S7 | 27482d0 | 27482d0 | pass | WindowStats.current is None during a gap |
-| S8 | Monitor and engine | 4 | opus | R2 | merged | claude/keen-euler-5zjpqh--S8 | f5d95b8 | f5d95b8 | pass | build_engine raises OSError if the data dir cannot be created; S20 writes via LinkMonitor.record; after a quick reconnect the old state can show briefly |
+| S8 | Monitor and engine | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S8 | f5d95b8 | f5d95b8 | pass | build_engine raises OSError if the data dir cannot be created; S20 writes via LinkMonitor.record; after a quick reconnect the old state can show briefly (R2: acceptable). S12/S14/S15: gate stats current, freq, mcs, bw, version, channel on primary state and age |
 | S9 | Theme and widgets | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S9 | 0647e9c | 0647e9c | pass | Raised to R2: diff over 400 lines. S12/S13/S19: Tile.add_widget, set_value(None), BarMeter.text exist; series labels cover newest data; a stopped series keeps its label; pages pass dim=True for stale |
 | S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S10 | 61283c1 | 61283c1 | pass | Raised to R2: diff over 400 lines. S20: UNKNOWN_<id> fields["data"] holds the whole frame as hex, so it must be redacted unless log_position. S19: log is oldest first |
 | S11 | Session object | 5 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S11 | | | | |
