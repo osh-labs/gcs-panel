@@ -7,7 +7,7 @@ Current wave: 6 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 merged, R2 review running. S14 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 running. S23 built, merges last.
 
 ## Slices
 
@@ -27,7 +27,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S12 | Link page | 5 | opus | R2 | verified | claude/keen-euler-5zjpqh--S12 | 941c65e | 941c65e | pass | Raised to R2: diff over 400 lines |
 | S13 | Preflight page | 5 | opus | R0 | verified | claude/keen-euler-5zjpqh--S13 | 0b0da11 | 0b0da11 | pass | R0. Antennas button changes on the next snapshot |
 | S14 | Shell and application | 6 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S14 | | | | |
-| S15 | CLI | 6 | opus | R2 | merged | claude/keen-euler-5zjpqh--S15 | 34426e8 | 34426e8 | pass | Raised to R2: diff over 400 lines. S20: sim already has a mavlink subparser group; --version added beyond plan |
+| S15 | CLI | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S15 | 34426e8 | 34426e8 | pass | Raised to R2: diff over 400 lines. S20: sim already has a mavlink subparser group; --version added beyond plan |
 | S16 | Armed-state tracker (M2) | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S16 | b4aef48 | b4aef48 | pass | Failed save retried only after 10 s or on next change; file can hold DISARMED while armed until then (under R2) |
 | S17 | M1 integration pieces | 7 | opus | R0 | todo | | | | | Merge first in wave 7; its merge is the M1 checkpoint |
 | S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S18 | cd29991 | cd29991 | pass | Raised to R2: diff over 400 lines. S20/S22: scenario cycle is 1 s; arm_disarm needs cycles=15 |
@@ -69,6 +69,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D7 (apply in final integration): mavlink/listener.py creates the socket outside the try in _bind, so an OSError can escape poll; _fail must accept None
 - D8 (apply in final integration): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
 - D9 (apply in final integration): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
+- D10 (apply after S20, same file): cli.py export --session . raises a traceback (move with_suffix into the try); monitor piped to a closed stdout raises BrokenPipeError
 - D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
