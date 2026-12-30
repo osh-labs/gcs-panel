@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from gcspanel.config import Config
 from gcspanel.engine import EngineSnapshot
 from gcspanel.monitor import LinkSnapshot, PlotData, StreamView, antenna_series
-from gcspanel.wfb.model import RxState
+from gcspanel.wfb.model import RxState, rx_state
 from gcspanel_app import theme
 from gcspanel_app.widgets import BarMeter, PlotPanel, Tile, TouchButton
 
@@ -30,6 +30,7 @@ MAX_OTHER_ANTENNAS = 3
 _OLD_STATES = (RxState.DISCONNECTED, RxState.STALE)
 # PRD 6.2: these states show no loss value, whatever the record holds.
 _NO_LOSS_STATES = (RxState.NO_SESSION, RxState.ERRORS, RxState.NO_OUTPUT)
+_NO_OLD_LOSS_STATES = (*_NO_LOSS_STATES, RxState.NO_SIGNAL, RxState.UNKNOWN)
 
 
 class LinkPage(QWidget):
@@ -350,13 +351,19 @@ def _loss_text(view: StreamView | None, loss: float | None) -> str:
         return theme.NO_VALUE
     if view.state == RxState.NO_SIGNAL:
         return NO_SIGNAL_LOSS
-    # A stale record that had no output had no loss value while it was live either.
-    if view.state in _OLD_STATES and view.rx is not None and not view.rx.interval.get("out"):
+    # An old record must not show a loss that its state while live did not support.
+    if view.state in _OLD_STATES and _state_while_live(view) in _NO_OLD_LOSS_STATES:
         return theme.NO_VALUE
     # Without a known state, a computed 0 is not evidence of a link without loss.
     if view.state == RxState.UNKNOWN and not loss:
         return theme.NO_VALUE
     return _percent(None if loss is None else loss * 100)
+
+
+def _state_while_live(view: StreamView) -> RxState:
+    return rx_state(
+        connected=True, record=view.rx, age_s=0.0, stale_after_s=1.0, metrics=view.metrics
+    )
 
 
 def _session_parts(link: LinkSnapshot) -> Sequence[str]:

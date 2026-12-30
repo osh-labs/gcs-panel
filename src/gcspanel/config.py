@@ -32,7 +32,6 @@ _GROUPS = (
 _ANY_NUMBER = {
     "plots.rssi_min_dbm",
     "plots.rssi_max_dbm",
-    "plots.loss_floor_pct",
     "preflight.battery_warn_pct",
     "preflight.disk_warn_mb",
 }
@@ -163,6 +162,7 @@ def load_config(
     env = os.environ if env is None else env
     defaults_path = Path(str(resources.files("gcspanel") / "defaults.toml"))
     values: _Sections = tomllib.loads(defaults_path.read_text(encoding="utf-8"))
+    default_rssi = {key: values["plots"][key] for key in ("rssi_min_dbm", "rssi_max_dbm")}
     sources = [defaults_path]
     warnings: list[str] = []
 
@@ -191,6 +191,12 @@ def load_config(
         first = plots["windows_min"][0]
         warnings.append(f"plots.default_window_min: not in plots.windows_min, using {first}")
         plots["default_window_min"] = first
+    # Checked after all files, because one file may set the minimum and another the maximum.
+    if plots["rssi_min_dbm"] >= plots["rssi_max_dbm"]:
+        warnings.append(
+            "plots.rssi_min_dbm: must be below plots.rssi_max_dbm, using the defaults for both"
+        )
+        plots.update(default_rssi)
 
     return LoadedConfig(_build(values), tuple(sources), tuple(warnings))
 

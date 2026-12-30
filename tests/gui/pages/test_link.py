@@ -232,6 +232,22 @@ def test_old_record_without_output_has_no_loss(page: LinkPage) -> None:
     assert page.loss_after_tile.value_text() == DASH
 
 
+@pytest.mark.parametrize("state", [RxState.DISCONNECTED, RxState.STALE])
+@pytest.mark.parametrize("live", [RxState.UNKNOWN, RxState.NO_SESSION])
+def test_old_record_without_live_loss_has_no_loss(
+    page: LinkPage, state: RxState, live: RxState
+) -> None:
+    # A record without "all" is UNKNOWN; a reported but empty session is NO SESSION.
+    snap = snapshot(state, interval={"out": 90} if live is RxState.UNKNOWN else None, age_s=7.0)
+    primary = snap.link.primary
+    assert primary is not None and primary.rx is not None
+    if live is RxState.NO_SESSION:
+        primary = replace(primary, rx=replace(primary.rx, session=None))
+    page.apply(replace(snap, link=replace(snap.link, primary=primary)))
+    assert page.loss_after_tile.value_text() == DASH
+    assert page.loss_before_tile.value_text() == DASH
+
+
 def test_series_and_markers(page: LinkPage) -> None:
     marker = Marker(4, 90.0, 990.0, None)
     page.apply(snapshot(markers=[marker]))
