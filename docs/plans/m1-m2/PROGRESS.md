@@ -7,7 +7,7 @@ Current wave: 6 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 merged, R2 review running. S19 merged, R2 review running. S13, S15 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 merged, R2 review running. S13, S15 running. S23 built, merges last.
 
 ## Slices
 
@@ -24,7 +24,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S9 | Theme and widgets | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S9 | 0647e9c | 0647e9c | pass | Raised to R2: diff over 400 lines. S12/S13/S19: Tile.add_widget, set_value(None), BarMeter.text exist; series labels cover newest data; a stopped series keeps its label; pages pass dim=True for stale |
 | S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S10 | 61283c1 | 61283c1 | pass | Raised to R2: diff over 400 lines. S20: UNKNOWN_<id> fields["data"] holds the whole frame as hex, so it must be redacted unless log_position. S19: log is oldest first |
 | S11 | Session object | 5 | opus | R2 | verified | claude/keen-euler-5zjpqh--S11 | bd17978 | bd17978 | pass | Raised to R2: diff over 400 lines. S14: connect failed(str) and show stale; S14 status strip gates channel, freq, bw, SNR on state and age; re-read sessions() when the export dialog opens; enable Export only after the first snapshot |
-| S12 | Link page | 5 | opus | R2 | merged | claude/keen-euler-5zjpqh--S12 | 941c65e | 941c65e | pass | Raised to R2: diff over 400 lines |
+| S12 | Link page | 5 | opus | R2 | verified | claude/keen-euler-5zjpqh--S12 | 941c65e | 941c65e | pass | Raised to R2: diff over 400 lines |
 | S13 | Preflight page | 5 | opus | R0 | dispatched | claude/keen-euler-5zjpqh--S13 | | | | |
 | S14 | Shell and application | 6 | opus | R1 | todo | | | | | |
 | S15 | CLI | 6 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S15 | | | | |
@@ -68,6 +68,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D6 (owner decision before M3): if saving a DISARMED to ARMED change fails and the panel restarts before a good save with no heartbeat, the old file loads as DISARMED. Suggested: retry every heartbeat and truncate the old file; block the override while store_error is set
 - D7 (apply in final integration): mavlink/listener.py creates the socket outside the try in _bind, so an OSError can escape poll; _fail must accept None
 - D8 (apply in final integration): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
+- D9 (apply in final integration): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
 - D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
