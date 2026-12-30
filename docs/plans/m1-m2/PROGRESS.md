@@ -7,7 +7,7 @@ Current wave: 9 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction merged; final integration running; soak running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction merged; full suite passed; waiting on the M1 soak; soak running. S23 built, merges last.
 
 ## Slices
 
@@ -52,8 +52,8 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - [x] All slices merged
 - [x] M1 checkpoint SHA recorded; 60-minute soak started at that SHA
-- [ ] Deferred items applied
-- [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______
+- [x] Deferred items applied (D1, D2, D6 left open for the owner; D11 waits on the soak)
+- [x] Full suite run (gui group, then core group without PySide6): SHA 1354b9c result pass
 - [ ] M1 soak log collected: slope ______ result ______
 - [ ] M2 informational soak: slope ______
 - [ ] Acceptance documents filled (`docs/m1-acceptance.md`, `docs/m2-acceptance.md`)
@@ -71,7 +71,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D9 (applied, 86bf286): pages/link.py _loss_text can show a dimmed 0.0 percent on an old UNKNOWN or NO SESSION record that showed no value while live; return no value in those states and test both
 - D10 (applied, 4c75285): cli.py export --session . raises a traceback (move with_suffix into the try); monitor piped to a closed stdout raises BrokenPipeError
 - D11 (check against the soak result): possible memory growth; a 6-minute run gave 22 MB/h, and the GUI side is not investigated
-- D12 (apply in final integration): docs/validation/README.md does not mention soak --mavlink or list stage2-operator-sheet.md
+- D12 (applied, 0d61f38): docs/validation/README.md does not mention soak --mavlink or list stage2-operator-sheet.md
 - D3 (applied, 6891c34): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
@@ -87,6 +87,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-2 (merged 86bf286, 158 passed): D8 and D9 applied. Side effect of D9: an old UNKNOWN record with nonzero loss now shows a dash
 - INT-4 (merged 4f17a7d, 119 passed): position redaction extended (default, owner to confirm). Still logged: STATUSTEXT, URI, rangefinder and obstacle distances, waypoint distance and bearing
 - INT-4 second pass (merged 9e498ed, 125 passed): credential fields always redacted (default, owner to confirm). With log_position = true, raw carrier frames are logged in full and may hold a credential
+- INT-5 (final, merged 0d61f38): full suite at 1354b9c, gui group 201 and core group 738 tests collected, 0 failed, one run each. D12 applied. I-1 to I-11 checked
 - INT-3 (merged 4c75285, 64 passed): D10 applied; BrokenPipeError handled in monitor only
 - INT-1 (merged 6891c34, 135 passed): D3, D4, D5, D7 applied. D4 DNS limit is documented only, numeric host not enforced
 
