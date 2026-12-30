@@ -7,7 +7,7 @@ Current wave: 3 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S5, S6 merged, R2 reviews running. S7, S9, S10 running.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S7, S9, S10 running.
 
 ## Slices
 
@@ -18,7 +18,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S3 | WFB simulator | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S3 | 1f3a6cc | 1f3a6cc | pass | R2 pass. S6, S8, S14, S15: use cycles=None or a gated step iterator |
 | S4 | System checks | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S4 | 2864088 | 2864088 | pass | Raised to R2: diff over 400 lines. S8 must pass preflight.command_timeout_s to SystemReaders(timeout_s=) |
 | S5 | Recorder and export | 3 | opus | R2 | merged | claude/keen-euler-5zjpqh--S5 | 78de729 | 78de729 | pass | Raised to R2: diff over 400 lines. For S8: recorder writes no session_start/end itself; write_event is not redacted. S11/S15: pass data dir, not sessions/ |
-| S6 | Statistics client | 3 | opus | R2 | merged | claude/keen-euler-5zjpqh--S6 | 723c015 | 723c015 | pass | Raised to R2: diff over 400 lines. For S8: failed connect gives no event; pass poll a small timeout with a fake clock |
+| S6 | Statistics client | 3 | opus | R2 | verified | claude/keen-euler-5zjpqh--S6 | 723c015 | 723c015 | pass | Raised to R2: diff over 400 lines. For S8: failed connect gives no event; pass poll a small timeout with a fake clock |
 | S7 | History buffers | 3 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S7 | | | | |
 | S8 | Monitor and engine | 4 | opus | R2 | todo | | | | | |
 | S9 | Theme and widgets | 4 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S9 | | | | |
@@ -63,6 +63,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - D1 (owner question, before M3): any well-formed `stage<N>:date` validation value unlocks a group; N is not matched to the group (Ref C.1 does not require it)
 - D2 (known limit): the scanner does not flag a MAC directly joined to another two-digit hex group (for example grep -n output)
+- D4 (minor, apply in final integration): wfb/client.py lets UnicodeError escape poll for a malformed wfb.host; connect_timeout_s does not bound DNS lookup (document or require a numeric host)
 - D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
