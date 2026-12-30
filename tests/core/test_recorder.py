@@ -3,10 +3,12 @@ from __future__ import annotations
 import csv
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
+from pymavlink.dialects.v20 import ardupilotmega as mav
 
 from gcspanel.clock import FakeClock
 from gcspanel.mavlink.types import MavMessage
@@ -320,6 +322,21 @@ def test_list_sessions_newest_first(tmp_path: Path) -> None:
 
 # Telemetry
 
+COORDINATE = re.compile(r"lat|lon|lng|alt", re.IGNORECASE)
+# Reviewed: names that only look like a coordinate.
+NOT_COORDINATES = {
+    "alt_error",
+    "altitude_minimum_delta",
+    "altitude_type",
+    "health",
+    "healthy",
+    "onboard_control_sensors_health",
+    "onboard_control_sensors_health_extended",
+    "rfHealth",
+    "rtk_health",
+    "terrain_alt_variance",
+}
+
 
 def message(name: str = "ATTITUDE", **fields: object) -> MavMessage:
     return MavMessage(1000.0, T, sysid=1, compid=1, seq=7, msg_id=30, name=name, fields=fields)
@@ -338,6 +355,89 @@ def test_position_fields_become_type_names() -> None:
         "x": "float",
         "q": "tuple",
     }
+
+
+@pytest.mark.parametrize(
+    ("name", "redacted", "kept"),
+    [
+        ("COMMAND_INT", "x y z", "param1 param4 frame"),
+        ("MISSION_ITEM", "x y z", "param1 param4 seq"),
+        ("MISSION_ITEM_INT", "x y z", "param1 param4 seq"),
+        ("COMMAND_LONG", "param5 param6 param7", "param1 param2 param3 param4"),
+        ("LOCAL_POSITION_NED", "x y z", "vx vy vz"),
+        ("SET_POSITION_TARGET_LOCAL_NED", "x y z", "vx afx yaw"),
+        ("ODOMETRY", "x y z", "vx q rollspeed"),
+        ("CONTROL_SYSTEM_STATE", "x_pos y_pos z_pos", "x_vel x_acc"),
+        ("TRAJECTORY_REPRESENTATION_WAYPOINTS", "pos_x pos_y pos_z", "vel_x acc_x"),
+        ("SAFETY_ALLOWED_AREA", "p1x p1y p1z p2x p2y p2z", "frame"),
+        ("DEEPSTALL", "landing_lat landing_lon path_lat arc_entry_lon altitude", "stage"),
+        ("CAMERA_FOV_STATUS", "lat_camera lon_camera alt_camera lat_image alt_image", "q hfov"),
+        ("UTM_GLOBAL_POSITION", "lat next_lat next_lon next_alt", "vx"),
+        ("OPEN_DRONE_ID_SYSTEM", "operator_latitude operator_longitude operator_altitude_geo", ""),
+        ("OPEN_DRONE_ID_LOCATION", "latitude altitude_barometric height", "direction"),
+        ("OPEN_DRONE_ID_MESSAGE_PACK", "messages", "msg_pack_size"),
+        ("UAVIONIX_ADSB_OUT_DYNAMIC", "gpsLat gpsLon gpsAlt baroAltMSL", "velVert"),
+        ("ALTITUDE", "altitude_monotonic altitude_amsl altitude_local altitude_relative", ""),
+        ("GPS_RTK", "baseline_a_mm baseline_b_mm baseline_c_mm", "accuracy"),
+        ("MOUNT_CONTROL", "input_a input_b input_c", "save_position"),
+        ("TUNNEL", "payload", "payload_type payload_length"),
+        ("GPS_RTCM_DATA", "data", "flags len"),
+        ("DATA_TRANSMISSION_HANDSHAKE", "payload", "width height"),
+        ("ATTITUDE", "", "roll pitch yaw"),
+        ("VIBRATION", "", "vibration_x vibration_y vibration_z"),
+        ("SCALED_IMU", "", "xacc ygyro zmag"),
+        ("MANUAL_CONTROL", "", "x y z"),
+        ("NAV_CONTROLLER_OUTPUT", "", "alt_error wp_dist"),
+    ],
+)
+def test_positions_under_other_names(name: str, redacted: str, kept: str) -> None:
+    (cls,) = [c for c in mav.mavlink_map.values() if c.msgname == name]
+    result = redact_position(name, dict.fromkeys(cls.fieldnames, 0.001))
+    assert {key: result[key] for key in redacted.split()} == dict.fromkeys(
+        redacted.split(), "float"
+    )
+    assert {key: result[key] for key in kept.split()} == dict.fromkeys(kept.split(), 0.001)
+
+
+def test_no_coordinate_field_of_the_dialect_is_logged() -> None:
+    """A dialect update that adds a coordinate under a new name fails here for review."""
+    logged: set[str] = set()
+    xyz_logged: set[str] = set()
+    for cls in mav.mavlink_map.values():
+        result = redact_position(cls.msgname, dict.fromkeys(cls.fieldnames, 0.001))
+        logged |= {f for f, v in result.items() if v == 0.001 and COORDINATE.search(f)}
+        if any(result.get(axis) == 0.001 for axis in "xyz"):
+            xyz_logged.add(cls.msgname)
+    assert logged == NOT_COORDINATES
+    assert xyz_logged == {"MANUAL_CONTROL", "VISION_SPEED_ESTIMATE"}
+
+
+@pytest.mark.parametrize(("command", "hidden"), [(205, True), (42006, True), (400, False)])
+@pytest.mark.parametrize("name", ["COMMAND_LONG", "COMMAND_INT", "MISSION_ITEM_INT"])
+def test_first_parameters_of_a_command_that_puts_a_position_there(
+    name: str, command: int, hidden: bool
+) -> None:
+    result = redact_position(name, {"command": command, "param1": 0.001, "param4": 0.002})
+    expected = ("float", "float") if hidden else (0.001, 0.002)
+    assert (result["command"], result["param1"], result["param4"]) == (command, *expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "label", "value", "hidden"),
+    [
+        ("PARAM_VALUE", {"param_id": "AHRS_ORIG_LAT"}, "param_value", True),
+        ("PARAM_VALUE", {"param_id": "ATC_RAT_RLL_P"}, "param_value", False),
+        ("PARAM_SET", {}, "param_value", True),
+        ("NAMED_VALUE_FLOAT", {"name": "tgt_lon"}, "value", True),
+        ("NAMED_VALUE_FLOAT", {"name": "rpm"}, "value", False),
+        ("GOPRO_GET_RESPONSE", {}, "value", False),
+    ],
+)
+def test_named_values_are_judged_by_their_name(
+    name: str, label: dict[str, str], value: str, hidden: bool
+) -> None:
+    result = redact_position(name, {**label, value: 0.001})
+    assert result == {**label, value: "float" if hidden else 0.001}
 
 
 def test_an_unknown_message_holds_no_frame_unless_positions_are_kept(
