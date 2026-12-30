@@ -7,7 +7,7 @@ Current wave: 2 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S2 verified; R2 review of S3 running. S5, S6, S9 running.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S5, S6, S9 running.
 
 ## Slices
 
@@ -15,7 +15,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Foundation, configuration, check script | 1 | opus | R1 | verified | claude/keen-euler-5zjpqh--S1 | f4b69ad | f4b69ad | pass | R1 blocking (scanner MAC rule) fixed |
 | S2 | WFB model | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S2 | 432e9d6 | 432e9d6 | pass | R2 pass. For S8: series name must include remote_addr when nonzero; NO SESSION test lines need a 26.11 counter |
-| S3 | WFB simulator | 2 | opus | R2 | merged | claude/keen-euler-5zjpqh--S3 | 1f3a6cc | 1f3a6cc | pass | Raised to R2: diff over 400 lines. Slow client is disconnected, not dropped-record (differs from Ref B) |
+| S3 | WFB simulator | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S3 | 1f3a6cc | 1f3a6cc | pass | R2 pass. S6, S8, S14, S15: use cycles=None or a gated step iterator |
 | S4 | System checks | 2 | opus | R2 | verified | claude/keen-euler-5zjpqh--S4 | 2864088 | 2864088 | pass | Raised to R2: diff over 400 lines. S8 must pass preflight.command_timeout_s to SystemReaders(timeout_s=) |
 | S5 | Recorder and export | 3 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S5 | | | | |
 | S6 | Statistics client | 3 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S6 | | | | |
@@ -63,6 +63,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - D1 (owner question, before M3): any well-formed `stage<N>:date` validation value unlocks a group; N is not matched to the group (Ref C.1 does not require it)
 - D2 (known limit): the scanner does not flag a MAC directly joined to another two-digit hex group (for example grep -n output)
+- D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
 
