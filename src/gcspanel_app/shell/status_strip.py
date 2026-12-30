@@ -6,9 +6,10 @@ import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from gcspanel.engine import EngineSnapshot
+from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import StreamView
 from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
@@ -24,11 +25,13 @@ _WIDEST_ID = "mavlink rx 0"  # a wider stream id is cut, so that four badges fit
 class StatusStrip(QWidget):
     """Values of a stale or disconnected link are dimmed, next to the age of the last record."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, stale_after_s: float, show_armed: bool) -> None:
         super().__init__()
+        self._stale_after_s = stale_after_s
         # Text from the link must not widen the window.
         self.setMinimumWidth(1)
         self.badge = StateBadge()
+        self.armed_badge = StateBadge() if show_armed else None
         self.mismatch_badge = StateBadge()
         self.mismatch_badge.hide()
         self.channel_label = _label()
@@ -37,21 +40,30 @@ class StatusStrip(QWidget):
         self.bitrate_label = _label()
         self.snr_label = _label()
         self.clock_label = _label()
-        layout = QHBoxLayout(self)
+        # Two rows, because the states and the values do not fit side by side at the minimum width.
+        states, values = QHBoxLayout(), QHBoxLayout()
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(theme.SPACING_PX * 3)
+        layout.setSpacing(theme.SPACING_PX // 4)
+        for row in (states, values):
+            row.setSpacing(theme.SPACING_PX * 3)
+            layout.addLayout(row)
+        states.addWidget(self.badge)
+        if self.armed_badge is not None:
+            states.addWidget(self.armed_badge)
+            self._show_armed(None)
+        states.addWidget(self.mismatch_badge)
+        states.addStretch(1)
+        states.addWidget(self.clock_label)
         for widget in (
-            self.badge,
-            self.mismatch_badge,
             self.channel_label,
             self.freq_label,
             self.bandwidth_label,
             self.bitrate_label,
             self.snr_label,
         ):
-            layout.addWidget(widget)
-        layout.addStretch(1)
-        layout.addWidget(self.clock_label)
+            values.addWidget(widget)
+        values.addStretch(1)
 
     def apply(self, snap: EngineSnapshot) -> None:
         link = snap.link
@@ -83,6 +95,23 @@ class StatusStrip(QWidget):
             label.setText(text)
             label.setStyleSheet(f"color: {theme.TEXT_DIM if old else theme.TEXT};")
         self.clock_label.setText(time.strftime("%H:%M:%S UTC", time.gmtime(link.t_utc)))
+        self._show_armed(telemetry_of(snap))
+
+    def _show_armed(self, telemetry: TelemetrySnapshot | None) -> None:
+        if self.armed_badge is None:
+            return
+        if telemetry is None:
+            self.armed_badge.set_state(ArmedState.UNKNOWN, "no telemetry")
+            return
+        armed = telemetry.armed
+        age_s = armed.heartbeat_age_s
+        detail = ""
+        if armed.state is ArmedState.UNKNOWN:
+            detail = "no heartbeat"
+        elif age_s is None or age_s > self._stale_after_s:
+            # The heartbeat timeout may be longer than the age at which a value is stale (rule 5).
+            detail = "STALE" if age_s is None else f"STALE {age_s:.0f} s"
+        self.armed_badge.set_state(armed.state, detail)
 
 
 class StreamRow(QWidget):
@@ -139,6 +168,11 @@ class StreamRow(QWidget):
                     metrics.horizontalAdvance(_WIDEST_ID),
                 )
                 badge.set_state(views[index].state, stream_id)
+
+
+def telemetry_of(snap: EngineSnapshot) -> TelemetrySnapshot | None:
+    telemetry = snap.telemetry
+    return telemetry if isinstance(telemetry, TelemetrySnapshot) else None
 
 
 def shorten(text: str, length: int) -> str:

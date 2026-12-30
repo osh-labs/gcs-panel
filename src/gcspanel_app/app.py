@@ -15,6 +15,7 @@ from gcspanel.engine import build_engine
 from gcspanel_app import theme
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
+from gcspanel_app.pages.telemetry import TelemetryPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow, PageSpec
 
@@ -23,7 +24,10 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     """Create the pages and the window, and connect them to the session."""
     link = LinkPage(cfg.config)
     preflight = PreflightPage(cfg.config)
-    window = MainWindow(cfg, session, (PageSpec("Link", link), PageSpec("Preflight", preflight)))
+    pages = [PageSpec("Link", link), PageSpec("Preflight", preflight)]
+    if cfg.config.mavlink.enabled:
+        pages.append(PageSpec("Telemetry", TelemetryPage(cfg.config)))
+    window = MainWindow(cfg, session, pages)
 
     link.markRequested.connect(session.mark)
     link.noteChosen.connect(session.set_note)
