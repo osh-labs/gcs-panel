@@ -3,11 +3,11 @@
 Plan: docs/plans/m1-m2/PLAN.md
 Integration branch: claude/keen-euler-5zjpqh   Base: main
 Updated: 2026-12-30 by orchestrator
-Current wave: 8 of 9   Max parallel: 3
+Current wave: 9 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S20, S21 running; soak running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S20, S21 merged, R2 reviews running. S22 and INT-3 (D10) running; soak running. S23 built, merges last.
 
 ## Slices
 
@@ -32,9 +32,9 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S17 | M1 integration pieces | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S17 | ab99260 | ab99260 | pass | Raised to R2: diff over 400 lines. A4 at risk: 6-min run gave 22 MB/h. Soak refuses root. S22: --mavlink must set mavlink.enabled |
 | S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S18 | cd29991 | cd29991 | pass | Raised to R2: diff over 400 lines. S20/S22: scenario cycle is 1 s; arm_disarm needs cycles=15 |
 | S19 | Telemetry page (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S19 | f955f46 | f955f46 | pass | Raised to R2: diff over 400 lines. S21: page needs 581 px height, 219 px left for the shell at 1280x800; S21 minimum-size test must include this page with data |
-| S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S20 | | | | |
-| S21 | Telemetry in the shell (M2) | 8 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S21 | | | | |
-| S22 | M2 acceptance tests and documents | 9 | opus | R1 | todo | | | | | |
+| S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | merged | claude/keen-euler-5zjpqh--S20 | fa9473c | 6b81494 | pass | Telemetry is None with no listener; preflight turns telemetry off so it does not take the port |
+| S21 | Telemetry in the shell (M2) | 8 | opus | R2 | merged | claude/keen-euler-5zjpqh--S21 | 6b81494 | 6b81494 | pass | Status strip is two rows; 11 px spare at 1280x800 |
+| S22 | M2 acceptance tests and documents | 9 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S22 | | | | |
 | S23 | CI workflow file | 9 | sonnet | R0 | dispatched | claude/keen-euler-5zjpqh--S23 | | | | Built (df613da), held unmerged: merge last, push alone. Never run on GitHub |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
@@ -46,7 +46,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 | 1 | `tests/core/test_config.py tests/core/test_repo_rules.py` | 5bf4895 | pass |
 | 2 | `tests/core/wfb/test_model_contract.py` | 1f3a6cc | pass |
 | 4 | `tests/core/test_engine_contract.py tests/core/mavlink/test_types_contract.py` | f5d95b8 | pass |
-| 8 | `tests/core/test_engine_contract.py` | | |
+| 8 | `tests/core/test_engine_contract.py` | 6b81494 | pass |
 
 ## Integration
 
@@ -95,3 +95,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2026-12-30 OPEN: on the link page DISCONNECTED shows dimmed last values with their age (plan slice S12); PRD 6.2 says show none. Default: plan until the owner decides
 - 2026-12-30 OPEN: the full-screen window has no on-screen way to close it (the plan does not ask for one). Default: leave as is until the owner decides
 - 2026-12-30 M1 checkpoint: ab99260 (60-minute soak started at this SHA)
+- 2026-12-30 OPEN (O4 gap): Ref E rule 7 misses positions carried under other names (COMMAND_INT and MISSION_ITEM x/y/z, COMMAND_LONG param5-7, LOCAL_POSITION_NED x/y/z, landing and camera and operator latitudes, ALTITUDE, raw data/payload), so they are logged by default. Default: extend redaction in final integration (fail-safe, matches O4 intent) unless the owner says otherwise
