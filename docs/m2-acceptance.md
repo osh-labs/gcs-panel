@@ -32,6 +32,12 @@ on a free loopback port. The run is an error, not a pass, when the panel gets no
 
 A shorter run shows that the tool works. It is not evidence for N-4, and its log says so.
 
+Informational run of 2026-12-30 at 55150f2, tested against simulator: 15 minutes with a 5-minute
+warm-up and `--mavlink`. The slope was 14.085 MB per hour, and the tool reports `RESULT: FAIL`. This
+is not an acceptance threshold and not evidence for N-4. The history buffers hold 15 minutes, so
+they were still filling for the whole run. The cause of the growth is not established. Log:
+`docs/validation/m2-soak-2026-12-30.log`.
+
 ## Open items
 
 These close at M5 stage 2 with `docs/validation/stage2-operator-sheet.md`.
