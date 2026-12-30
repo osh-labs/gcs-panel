@@ -7,7 +7,7 @@ Current wave: 5 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12, S13, S19 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 merged, R2 review running. S13, S15, S19 running. S23 built, merges last.
 
 ## Slices
 
@@ -24,10 +24,10 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S9 | Theme and widgets | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S9 | 0647e9c | 0647e9c | pass | Raised to R2: diff over 400 lines. S12/S13/S19: Tile.add_widget, set_value(None), BarMeter.text exist; series labels cover newest data; a stopped series keeps its label; pages pass dim=True for stale |
 | S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S10 | 61283c1 | 61283c1 | pass | Raised to R2: diff over 400 lines. S20: UNKNOWN_<id> fields["data"] holds the whole frame as hex, so it must be redacted unless log_position. S19: log is oldest first |
 | S11 | Session object | 5 | opus | R2 | verified | claude/keen-euler-5zjpqh--S11 | bd17978 | bd17978 | pass | Raised to R2: diff over 400 lines. S14: connect failed(str) and show stale; S14 status strip gates channel, freq, bw, SNR on state and age; re-read sessions() when the export dialog opens; enable Export only after the first snapshot |
-| S12 | Link page | 5 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S12 | | | | |
+| S12 | Link page | 5 | opus | R2 | merged | claude/keen-euler-5zjpqh--S12 | 941c65e | 941c65e | pass | Raised to R2: diff over 400 lines |
 | S13 | Preflight page | 5 | opus | R0 | dispatched | claude/keen-euler-5zjpqh--S13 | | | | |
 | S14 | Shell and application | 6 | opus | R1 | todo | | | | | |
-| S15 | CLI | 6 | opus | R1 | todo | | | | | |
+| S15 | CLI | 6 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S15 | | | | |
 | S16 | Armed-state tracker (M2) | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S16 | b4aef48 | b4aef48 | pass | Failed save retried only after 10 s or on next change; file can hold DISARMED while armed until then (under R2) |
 | S17 | M1 integration pieces | 7 | opus | R0 | todo | | | | | Merge first in wave 7; its merge is the M1 checkpoint |
 | S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S18 | cd29991 | cd29991 | pass | Raised to R2: diff over 400 lines. S20/S22: scenario cycle is 1 s; arm_disarm needs cycles=15 |
@@ -67,6 +67,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D5 (apply before the soak or in final integration): mavlink/decoder.py keeps consumed bytes when every feed ends mid-frame, so the buffer grows without bound on a chunked sender; drop the consumed prefix and add a test
 - D6 (owner decision before M3): if saving a DISARMED to ARMED change fails and the panel restarts before a good save with no heartbeat, the old file loads as DISARMED. Suggested: retry every heartbeat and truncate the old file; block the override while store_error is set
 - D7 (apply in final integration): mavlink/listener.py creates the socket outside the try in _bind, so an OSError can escape poll; _fail must accept None
+- D8 (apply in final integration): config accepts plots.loss_floor_pct <= 0 and rssi_min_dbm >= rssi_max_dbm, which PlotPanel and BarMeter reject with ValueError; warn and keep defaults
 - D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
@@ -87,3 +88,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2026-12-30 Defaults O2 to O8 in PLAN.md 1.2 confirmed (owner)
 - 2026-12-30 Slice and integrator branches stay local in the build container; only the integration branch is pushed (session push restriction)
 - 2026-12-30 OPEN: a duplicate MAVLink sequence number counts as one gap of 255 messages (Ref E rule 3 read literally). Default: keep until the owner decides
+- 2026-12-30 OPEN: on the link page DISCONNECTED shows dimmed last values with their age (plan slice S12); PRD 6.2 says show none. Default: plan until the owner decides
