@@ -1,19 +1,19 @@
 # PROGRESS: m1-m2
 
 Plan: docs/plans/m1-m2/PLAN.md
-Integration branch: <the build session's assigned branch>   Base: main
-Updated: 2026-12-27 by planner (skeleton; the orchestrator owns this file from the first dispatch)
-Current wave: 0 of 9   Max parallel: 3
+Integration branch: claude/keen-euler-5zjpqh   Base: main
+Updated: 2026-12-30 by orchestrator
+Current wave: 1 of 9   Max parallel: 3
 
 ## Next step
 
-Wait for the plan pull request to merge. Then run preconditions P0 to P2 (PLAN.md 1.1) and dispatch S1 (wave 1).
+Preconditions P0 to P2 done. S1 running; on completion merge, test, review, then dispatch wave 2.
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Foundation, configuration, check script | 1 | opus | R1 | todo | | | | | |
+| S1 | Foundation, configuration, check script | 1 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S1 | | | | |
 | S2 | WFB model | 2 | opus | R2 | todo | | | | | |
 | S3 | WFB simulator | 2 | opus | R1 | todo | | | | | |
 | S4 | System checks | 2 | opus | R1 | todo | | | | | |
@@ -79,3 +79,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - 2026-12-27 M1 and M2 are built in one session; the end-of-M1 stop is a recorded checkpoint, with owner review of both at the end (owner)
 - 2026-12-30 Defaults O2 to O8 in PLAN.md 1.2 confirmed (owner)
+- 2026-12-30 Slice and integrator branches stay local in the build container; only the integration branch is pushed (session push restriction)
