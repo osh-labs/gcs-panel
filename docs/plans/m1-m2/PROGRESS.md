@@ -7,7 +7,7 @@ Current wave: 4 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 merged, R2 review running. S8, S16, S18 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S8, S16, S18 running. S23 built, merges last.
 
 ## Slices
 
@@ -22,7 +22,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S7 | History buffers | 3 | opus | R1 | verified | claude/keen-euler-5zjpqh--S7 | 27482d0 | 27482d0 | pass | WindowStats.current is None during a gap |
 | S8 | Monitor and engine | 4 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S8 | | | | |
 | S9 | Theme and widgets | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S9 | 0647e9c | 0647e9c | pass | Raised to R2: diff over 400 lines. S12/S13/S19: Tile.add_widget, set_value(None), BarMeter.text exist; series labels cover newest data; a stopped series keeps its label; pages pass dim=True for stale |
-| S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R2 | merged | claude/keen-euler-5zjpqh--S10 | 61283c1 | 61283c1 | pass | Raised to R2: diff over 400 lines. S20: UNKNOWN_<id> fields["data"] holds the whole frame as hex, so it must be redacted unless log_position. S19: log is oldest first |
+| S10 | MAVLink types, decoder, inspector (M2) | 4 | opus | R2 | verified | claude/keen-euler-5zjpqh--S10 | 61283c1 | 61283c1 | pass | Raised to R2: diff over 400 lines. S20: UNKNOWN_<id> fields["data"] holds the whole frame as hex, so it must be redacted unless log_position. S19: log is oldest first |
 | S11 | Session object | 5 | opus | R1 | todo | | | | | |
 | S12 | Link page | 5 | opus | R1 | todo | | | | | |
 | S13 | Preflight page | 5 | opus | R0 | todo | | | | | |
@@ -64,6 +64,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D1 (owner question, before M3): any well-formed `stage<N>:date` validation value unlocks a group; N is not matched to the group (Ref C.1 does not require it)
 - D2 (known limit): the scanner does not flag a MAC directly joined to another two-digit hex group (for example grep -n output)
 - D4 (minor, apply in final integration): wfb/client.py lets UnicodeError escape poll for a malformed wfb.host; connect_timeout_s does not bound DNS lookup (document or require a numeric host)
+- D5 (apply before the soak or in final integration): mavlink/decoder.py keeps consumed bytes when every feed ends mid-frame, so the buffer grows without bound on a chunked sender; drop the consumed prefix and add a test
 - D3 (minor, apply in final integration): sim/wfb_server.py raises in the player thread, with no error to the caller, if the re-bind after Restart fails
 
 ## Blocked
