@@ -1,0 +1,48 @@
+# Validation records
+
+| File | Content |
+|---|---|
+| `m1-soak-<UTC date>.log` | Memory soak for A4 and N-4, tested against simulator |
+| `stage1-operator-sheet.md` | Draft checklist for the owner's check of the read-only monitor, M5 stage 1 |
+
+## What may be stored here
+
+This repository is public. Logs from `tools/soak.py` come from simulated data and hold no host name,
+user name, or path, so they may be committed after a look at the content. A completed operator sheet,
+a capture, a session log, an export, or a screenshot from real hardware stays in `docs/private/`
+until it is sanitized and the owner has approved the sanitized file.
+
+Before a commit, run `tools/check.sh scan` and read the staged diff. The scan finds only some kinds
+of private values.
+
+## Running the soak
+
+```
+uv run python tools/soak.py --minutes 60 --warmup 10 --out <path>
+```
+
+The tool starts its own simulator on a free loopback port and shows the panel offscreen. It needs no
+display and does not touch the radio link or the user's session logs.
+
+The panel never runs as root, and the tool refuses root too (exit code 2). In a container where the
+login is root, run it as an unprivileged user from the checkout:
+
+```
+uv sync --locked
+install -d -o 65534 -g 65534 <out dir>
+setpriv --reuid=65534 --regid=65534 --clear-groups \
+  .venv/bin/python tools/soak.py --minutes 60 --warmup 10 --out <out dir>/m1-soak.log
+```
+
+It calls the interpreter in `.venv` directly, because `uv` is often installed in root's home
+directory, which that user cannot read. The user must also be able to read the checkout and to enter
+every parent directory of `<out dir>`.
+
+| Exit code | Last line of the log | Meaning |
+|---|---|---|
+| 0 | `RESULT: PASS` | Resident memory grew by less than 1.0 MB per hour after the warm-up |
+| 1 | `RESULT: FAIL` | It grew by 1.0 MB per hour or more |
+| 2 | `RESULT: ERROR`, or no log | The run is not a valid measurement, for example because the simulator stopped |
+
+A run shorter than 60 minutes, or with a warm-up shorter than 10, says so in its log. Its result is
+not evidence for N-4. The CPU line describes the machine that ran the soak, not the target machine.

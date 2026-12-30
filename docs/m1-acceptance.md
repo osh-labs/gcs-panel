@@ -1,0 +1,24 @@
+# M1 acceptance
+
+Accepted against the simulator only; A7 and A8 close at M5 stage 1.
+
+The items are those of `docs/build-plan.md` section 5.3. The integrator fills in Result and SHA in
+final integration. A result line says "tested against simulator". An empty Result is not a pass.
+
+| # | Acceptance item | Evidence | Result | SHA |
+|---|---|---|---|---|
+| A1 | All simulator scenarios have tests, including both counter traps | `tests/core/sim/test_scenarios.py`, `tests/core/sim/test_wfb_server.py`, `tests/core/wfb/test_model.py`, `tests/core/wfb/test_client.py`, `tests/core/test_engine.py` | | |
+| A2 | Server restart: no crash, no negative rates, reconnect within 5 s | `tests/core/wfb/test_client.py`, `tests/core/wfb/test_model.py`, `tests/core/test_engine.py`, `tests/gui/test_app_e2e.py` | | |
+| A3 | A lost source is visible within 3 s (plus one evaluation tick); zero-packet records show NO SIGNAL | `tests/core/test_monitor.py`, `tests/gui/shell/test_window.py`, `tests/gui/test_app_e2e.py` | | |
+| A4 | 60-minute run, memory growth under the N-4 limit (1 MB per hour after a 10-minute warm-up) | Log of `tools/soak.py` in `docs/validation/`; the tool itself: `tests/gui/test_soak_tool.py` | | |
+| A5 | Core suite passes without PySide6 | `tools/check.sh core` in an environment without the `gui` group; `tests/core/test_repo_rules.py` | | |
+| A6 | No state-changing code; no root needed | `tests/core/test_repo_rules.py`, `tests/gui/test_app_e2e.py` (the panel refuses root) | | |
+| A7 | Values agree with `wfb-cli gs` beside it: per-interval counters equal within one interval of alignment; RSSI within 1 dB | Owner check, `docs/validation/stage1-operator-sheet.md` step 3 | | |
+| A8 | 10-minute bench run with flicker markers recorded and exported | Owner check, `docs/validation/stage1-operator-sheet.md` step 9 | | |
+
+## Notes
+
+- M1 is accepted on A1 to A6. A7 and A8 stay open until M5 stage 1 and do not hold up M2.
+- A6 is observed again at M5 stage 1, on the ground station.
+- The CPU figure in a soak log comes from the build container. It is not evidence for N-5, which is
+  measured on the target machine.

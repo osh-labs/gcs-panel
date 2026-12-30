@@ -1,0 +1,14 @@
+# Launcher template. No script installs it. To use it, replace @CHECKOUT@ with the absolute path of
+# this repository on the ground station, and save the result as
+# ~/.local/share/applications/gcspanel.desktop. Do not commit the result: it holds a local path.
+# Run `uv sync --locked` in the checkout first. The panel refuses to run as root.
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GCS Panel
+Comment=Ground station link monitor
+Exec="@CHECKOUT@/.venv/bin/gcspanel-gui"
+# gcspanel.local.toml is read from the working directory.
+Path=@CHECKOUT@
+Terminal=false
+Categories=Utility;
