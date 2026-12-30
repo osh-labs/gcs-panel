@@ -7,7 +7,7 @@ Current wave: 6 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 merged, R2 review running. S13, S15 running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13, S15 running. S23 built, merges last.
 
 ## Slices
 
@@ -31,7 +31,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S16 | Armed-state tracker (M2) | 6 | opus | R2 | verified | claude/keen-euler-5zjpqh--S16 | b4aef48 | b4aef48 | pass | Failed save retried only after 10 s or on next change; file can hold DISARMED while armed until then (under R2) |
 | S17 | M1 integration pieces | 7 | opus | R0 | todo | | | | | Merge first in wave 7; its merge is the M1 checkpoint |
 | S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S18 | cd29991 | cd29991 | pass | Raised to R2: diff over 400 lines. S20/S22: scenario cycle is 1 s; arm_disarm needs cycles=15 |
-| S19 | Telemetry page (M2) | 7 | opus | R2 | merged | claude/keen-euler-5zjpqh--S19 | f955f46 | f955f46 | pass | Raised to R2: diff over 400 lines. S21: page needs 581 px height, 219 px left for the shell at 1280x800 |
+| S19 | Telemetry page (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S19 | f955f46 | f955f46 | pass | Raised to R2: diff over 400 lines. S21: page needs 581 px height, 219 px left for the shell at 1280x800; S21 minimum-size test must include this page with data |
 | S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | todo | | | | | |
 | S21 | Telemetry in the shell (M2) | 8 | opus | R1 | todo | | | | | |
 | S22 | M2 acceptance tests and documents | 9 | opus | R1 | todo | | | | | |
