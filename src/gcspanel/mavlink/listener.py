@@ -83,8 +83,9 @@ class MavListener:
         self._detail = f"UDP port {self._address[1]}: closed"
 
     def _bind(self) -> None:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock: socket.socket | None = None
         try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setblocking(False)
             # The kernel silently applies its own limit when that is lower.
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, _RECEIVE_BUFFER_BYTES)
@@ -96,8 +97,9 @@ class MavListener:
         self._socket = sock
         self._detail = f"listening on UDP port {self.port}"
 
-    def _fail(self, sock: socket.socket, error: OSError) -> None:
-        sock.close()
+    def _fail(self, sock: socket.socket | None, error: OSError) -> None:
+        if sock is not None:
+            sock.close()
         self._socket = None
         reason = type(error).__name__ if error.errno is None else os.strerror(error.errno)
         self._detail = f"UDP port {self._address[1]}: {reason}"

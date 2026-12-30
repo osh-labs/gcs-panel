@@ -152,3 +152,14 @@ def test_radio_status_flags(remnoise: int, lost: bool, jammed: bool) -> None:
     view = decode_radio_status({"remnoise": remnoise}, age_s=0.0)
     assert (view.link_lost, view.link_jammed) == (lost, jammed)
     assert view.rssi_dbm is None
+
+
+def test_buffer_stays_small_when_every_feed_ends_mid_frame() -> None:
+    decoder = MavDecoder()
+    data = frame(heartbeat())
+    messages = feed(decoder, data[:5])
+    for _ in range(500):
+        messages += feed(decoder, data[5:] + data[:5])
+        assert len(decoder._parser.buf) == 5
+    assert len(messages) == 500
+    assert decoder.bad_bytes == 0

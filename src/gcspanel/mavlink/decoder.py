@@ -39,6 +39,10 @@ class MavDecoder:
                 else:
                     messages.append(_convert(raw, t_mono, t_utc))
                 raw = self._parser.parse_char(b"")
+            # The parser frees consumed bytes only when its buffer runs empty, which never happens
+            # while every call ends in the middle of a frame.
+            del self._parser.buf[: self._parser.buf_index]
+            self._parser.buf_index = 0
         except Exception:  # input is untrusted, and a parser fault must not stop the panel
             self._bad_bytes += self._parser.buf_len()
             self._parser = _new_parser()
