@@ -1,0 +1,70 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gcspanel"
+description = "Touch-first ground station panel that monitors a WFB-ng radio link beside QGroundControl"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = "==3.12.*"
+dynamic = ["version"]
+dependencies = ["pymavlink"]
+
+[project.scripts]
+gcspanel = "gcspanel.cli:main"
+gcspanel-gui = "gcspanel_app.app:main"
+
+[dependency-groups]
+dev = ["mypy", "pytest", "ruff"]
+gui = ["PySide6-Essentials==6.12.*", "pyqtgraph", "pytest-qt"]
+
+[tool.uv]
+default-groups = ["dev", "gui"]
+
+[tool.hatch.version]
+path = "src/gcspanel/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+# defaults.toml sits inside the package and ships with it.
+packages = ["src/gcspanel", "src/gcspanel_app"]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
+testpaths = ["tests"]
+# Lets tests import the scripts under tools/ as `tools.<name>`.
+pythonpath = ["."]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+namespace_packages = true
+# Test files in different directories may share a name.
+explicit_package_bases = true
+# The core and GUI stages each use only some of the overrides below.
+warn_unused_configs = false
+
+[[tool.mypy.overrides]]
+module = ["pymavlink.*", "pyqtgraph.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "."]
+# Ruff would otherwise rewrite code blocks in the documents.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "TID251", "UP", "W"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"PySide6".msg = "The core package and its tests are Qt-free (rule 6)."
+"pyqtgraph".msg = "The core package and its tests are Qt-free (rule 6)."
+"gcspanel_app".msg = "The core package never imports the GUI package (rule 6)."
+
+[tool.ruff.lint.per-file-ignores]
+"src/gcspanel_app/**" = ["TID251"]
+"tests/gui/**" = ["TID251"]
+"tools/**" = ["TID251"]
