@@ -7,13 +7,13 @@ Current wave: 2 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 merged, R1 review running. S2, S3, S4 running.
+Preconditions P0 to P2 done. S1 verified. S2, S3, S4 running.
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Foundation, configuration, check script | 1 | opus | R1 | merged | claude/keen-euler-5zjpqh--S1 | 5bf4895 | 5bf4895 | pass | |
+| S1 | Foundation, configuration, check script | 1 | opus | R1 | verified | claude/keen-euler-5zjpqh--S1 | f4b69ad | f4b69ad | pass | R1 blocking (scanner MAC rule) fixed |
 | S2 | WFB model | 2 | opus | R2 | dispatched | claude/keen-euler-5zjpqh--S2 | | | | |
 | S3 | WFB simulator | 2 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S3 | | | | |
 | S4 | System checks | 2 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S4 | | | | |
@@ -62,6 +62,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Deferred
 
 - D1 (owner question, before M3): any well-formed `stage<N>:date` validation value unlocks a group; N is not matched to the group (Ref C.1 does not require it)
+- D2 (known limit): the scanner does not flag a MAC directly joined to another two-digit hex group (for example grep -n output)
 
 ## Blocked
 
