@@ -2,7 +2,8 @@
 
 The log never holds a host name, a user name, or a path. The WFB-ng `settings` record can contain
 private values, so it is stored only through `redact_settings`. MAVLink position values are replaced
-by `redact_position` unless the configuration keeps them.
+by `redact_position` unless the configuration keeps them. Credentials in MAVLink messages are never
+stored.
 """
 
 from __future__ import annotations
@@ -94,6 +95,14 @@ _LABELLED_VALUES = frozenset(
 )
 _POSITION_LABEL = re.compile(r"LAT|LON|LNG|ALT|POS|HOME|ORIG", re.IGNORECASE)
 _CAMEL_BREAK = re.compile(r"(?<=[a-z])(?=[A-Z])")
+# A field whose name ends in one of these words is never logged. A URI can hold a login, and a
+# network name identifies the site.
+_SECRET_WORDS = frozenset(
+    {"key", "login", "passkey", "passphrase", "password", "secret", "ssid", "token", "uri", "url"}
+)
+# Keys and signatures travel in the data of these messages.
+_SECRET_DATA_MESSAGES = frozenset({"SECURE_COMMAND", "SECURE_COMMAND_REPLY"})
+_SECRET_LABEL = re.compile(r"KEY|PASS|PSK|PWD|SECRET|SSID|TOKEN", re.IGNORECASE)
 # A message outside the dialect. Its one field is the whole frame, which can hold a position.
 _UNKNOWN_PREFIX = "UNKNOWN_"
 
@@ -174,8 +183,11 @@ def redact_position(name: str, fields: Mapping[str, object]) -> dict[str, object
 def _is_position(field: str) -> bool:
     if field in _POSITION_FIELDS:
         return True
-    words = _CAMEL_BREAK.sub("_", field).lower().split("_")
-    return field not in _NOT_POSITION and not _POSITION_WORDS.isdisjoint(words)
+    return field not in _NOT_POSITION and not _POSITION_WORDS.isdisjoint(_words(field))
+
+
+def _words(field: str) -> list[str]:
+    return _CAMEL_BREAK.sub("_", field).lower().split("_")
 
 
 def _scoped_position_fields(name: str, fields: Mapping[str, object]) -> frozenset[str]:
@@ -185,11 +197,30 @@ def _scoped_position_fields(name: str, fields: Mapping[str, object]) -> frozense
         found |= {"x", "y", "z"}
     if name in _COMMAND_MESSAGES and fields.get("command") in _POSITION_IN_FIRST_PARAMS:
         found |= _FIRST_PARAMS
-    if name.startswith(_LABELLED_PREFIXES):
-        label = next((fields[key] for key in _LABEL_FIELDS if key in fields), None)
-        if not isinstance(label, str) or _POSITION_LABEL.search(label):
-            found |= _LABELLED_VALUES
+    if _label_matches(_POSITION_LABEL, name, fields):
+        found |= _LABELLED_VALUES
     return found
+
+
+def _label_matches(pattern: re.Pattern[str], name: str, fields: Mapping[str, object]) -> bool:
+    """Whether a named value has a matching name. A missing or unreadable name counts as one."""
+    if not name.startswith(_LABELLED_PREFIXES):
+        return False
+    label = next((fields[key] for key in _LABEL_FIELDS if key in fields), None)
+    return not isinstance(label, str) or pattern.search(label) is not None
+
+
+def redact_secrets(name: str, fields: Mapping[str, object]) -> dict[str, object]:
+    """Copy of the fields of message `name` with each credential replaced by its type name."""
+    scoped: frozenset[str] = frozenset()
+    if name in _SECRET_DATA_MESSAGES:
+        scoped |= {"data"}
+    if _label_matches(_SECRET_LABEL, name, fields):
+        scoped |= _LABELLED_VALUES
+    return {
+        key: type(value).__name__ if key in scoped or _words(key)[-1] in _SECRET_WORDS else value
+        for key, value in fields.items()
+    }
 
 
 class SessionRecorder:
@@ -242,7 +273,10 @@ class SessionRecorder:
         self._write(t_utc, "check", _dump({"id": check_id, "value": value}))
 
     def write_mavlink(self, t_utc: float, msg: MavMessage, *, keep_position: bool) -> None:
-        fields = dict(msg.fields) if keep_position else redact_position(msg.name, msg.fields)
+        """Store a message. Credentials are always replaced, whatever `keep_position` is."""
+        fields = redact_secrets(msg.name, msg.fields)
+        if not keep_position:
+            fields = redact_position(msg.name, fields)
         data = {
             "sysid": msg.sysid,
             "compid": msg.compid,
