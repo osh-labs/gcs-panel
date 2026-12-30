@@ -29,7 +29,7 @@ from gcspanel_app.shell.settings_view import SettingsView
 from gcspanel_app.shell.status_strip import StatusStrip, StreamRow
 from gcspanel_app.widgets import TouchButton
 
-_FEED_CHECK_MS = 1000
+_FEED_CHECK_MS = 200
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class PageSpec:
 
 
 class MainWindow(QMainWindow):
-    """Shows snapshots. When they stop coming, the last one is shown as stale."""
+    """Shows snapshots. When they stop coming, the values in the last one age until stale."""
 
     def __init__(self, cfg: LoadedConfig, session: Session, pages: Sequence[PageSpec]) -> None:
         super().__init__()
@@ -47,6 +47,7 @@ class MainWindow(QMainWindow):
         ui = cfg.config.ui
         self.setMinimumSize(ui.min_width, ui.min_height)
         self._stale_after_s = cfg.config.wfb.stale_after_s
+        self._check_stale_after_s = cfg.config.preflight.stale_after_s
         self._last: EngineSnapshot | None = None
         self._rec_file: str | None = None  # kept when the recording ends early
         self._failed = False
@@ -99,12 +100,10 @@ class MainWindow(QMainWindow):
         self.check_feed()
 
     def check_feed(self) -> None:
-        """Show the last snapshot as stale if the engine has stopped or hangs (rule 5)."""
-        if self._last is None:
-            return
-        silent_s = self._since_snapshot.elapsed() / 1000
-        if self._failed or silent_s > self._stale_after_s:
-            self._show(_as_stale(self._last, silent_s, stopped=self._failed))
+        """Age the last snapshot, so that a stopped or hung engine leaves no live value (rule 5)."""
+        if self._last is not None:
+            silent_s = self._since_snapshot.elapsed() / 1000
+            self._show(self._aged(self._last, silent_s))
 
     def open_export(self) -> None:
         self.export_dialog.open_for(self._rec_file)
@@ -118,33 +117,41 @@ class MainWindow(QMainWindow):
             if isinstance(page, LinkPage | PreflightPage):
                 page.apply(snap)
 
+    def _aged(self, snap: EngineSnapshot, silent_s: float) -> EngineSnapshot:
+        """The snapshot as it looks `silent_s` later. After a failure everything is stale."""
 
-def _as_stale(snap: EngineSnapshot, silent_s: float, *, stopped: bool) -> EngineSnapshot:
-    """The snapshot as it looks `silent_s` later, with nothing in it presented as live."""
+        def expired(age_s: float | None, limit_s: float) -> bool:
+            return self._failed or (age_s or 0.0) + silent_s > limit_s
 
-    def later(age_s: float | None) -> float | None:
-        return None if age_s is None else age_s + silent_s
+        def later(age_s: float | None) -> float | None:
+            return None if age_s is None else age_s + silent_s
 
-    def stale(view: StreamView) -> StreamView:
-        keep = view.state == RxState.DISCONNECTED
+        def aged(view: StreamView) -> StreamView:
+            state = view.state
+            if state != RxState.DISCONNECTED and expired(view.age_s, self._stale_after_s):
+                state = RxState.STALE.value
+            return replace(view, state=state, age_s=later(view.age_s))
+
+        link = snap.link
         return replace(
-            view, state=view.state if keep else RxState.STALE.value, age_s=later(view.age_s)
+            snap,
+            link=replace(
+                link,
+                t_mono=link.t_mono + silent_s,
+                t_utc=link.t_utc + silent_s,
+                primary=None if link.primary is None else aged(link.primary),
+                streams=tuple(aged(view) for view in link.streams),
+                last_record_age_s=later(link.last_record_age_s),
+                recording=link.recording and not self._failed,
+            ),
+            preflight=tuple(
+                replace(
+                    view,
+                    age_s=view.age_s + silent_s,
+                    stale=view.stale or expired(view.age_s, self._check_stale_after_s),
+                )
+                for view in snap.preflight
+            ),
+            # Without snapshots, nothing is known about the vehicle.
+            telemetry=None if expired(None, self._stale_after_s) else snap.telemetry,
         )
-
-    link = snap.link
-    return replace(
-        snap,
-        link=replace(
-            link,
-            t_mono=link.t_mono + silent_s,
-            t_utc=link.t_utc + silent_s,
-            primary=None if link.primary is None else stale(link.primary),
-            streams=tuple(stale(view) for view in link.streams),
-            last_record_age_s=later(link.last_record_age_s),
-            recording=link.recording and not stopped,
-        ),
-        preflight=tuple(
-            replace(view, age_s=view.age_s + silent_s, stale=True) for view in snap.preflight
-        ),
-        telemetry=None,  # nothing is known about the vehicle now
-    )
