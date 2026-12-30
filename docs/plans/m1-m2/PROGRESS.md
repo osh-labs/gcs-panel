@@ -7,7 +7,7 @@ Current wave: 9 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; R2 review of S20 running. S22 and INT-3 (D10) running; soak running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 and INT-3 (D10) running; soak running. S23 built, merges last.
 
 ## Slices
 
@@ -32,7 +32,7 @@ Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merge
 | S17 | M1 integration pieces | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S17 | ab99260 | ab99260 | pass | Raised to R2: diff over 400 lines. A4 at risk: 6-min run gave 22 MB/h. Soak refuses root. S22: --mavlink must set mavlink.enabled |
 | S18 | MAVLink listener and simulator sender (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S18 | cd29991 | cd29991 | pass | Raised to R2: diff over 400 lines. S20/S22: scenario cycle is 1 s; arm_disarm needs cycles=15 |
 | S19 | Telemetry page (M2) | 7 | opus | R2 | verified | claude/keen-euler-5zjpqh--S19 | f955f46 | f955f46 | pass | Raised to R2: diff over 400 lines. S21: page needs 581 px height, 219 px left for the shell at 1280x800; S21 minimum-size test must include this page with data |
-| S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | merged | claude/keen-euler-5zjpqh--S20 | fa9473c | 6b81494 | pass | Telemetry is None with no listener; preflight turns telemetry off so it does not take the port |
+| S20 | Telemetry in the engine, recorder, and CLI (M2) | 8 | opus | R2 | verified | claude/keen-euler-5zjpqh--S20 | fa9473c | 6b81494 | pass | Telemetry is None with no listener; preflight turns telemetry off so it does not take the port |
 | S21 | Telemetry in the shell (M2) | 8 | opus | R2 | verified | claude/keen-euler-5zjpqh--S21 | 6b81494 | 6b81494 | pass | Status strip is two rows; 11 px spare at 1280x800 |
 | S22 | M2 acceptance tests and documents | 9 | opus | R1 | dispatched | claude/keen-euler-5zjpqh--S22 | | | | |
 | S23 | CI workflow file | 9 | sonnet | R0 | dispatched | claude/keen-euler-5zjpqh--S23 | | | | Built (df613da), held unmerged: merge last, push alone. Never run on GitHub |
