@@ -1,0 +1,342 @@
+"""Configuration: typed values, TOML loading, and the hardware validation lock.
+
+Every default lives in `defaults.toml`. Override files may replace single keys. A mistake in an
+override file adds a warning and keeps the earlier value; it never stops the panel.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import math
+import os
+import re
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass, fields
+from datetime import date
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+LOCAL_FILE = "gcspanel.local.toml"
+
+# Feature groups in display order, and whether an empty validation value locks them.
+_GROUPS = (
+    ("link_monitor", False),
+    ("telemetry", False),
+    ("ground_controls", True),
+    ("air_unit", True),
+)
+
+# Numeric keys that may be zero or negative. Every other number must be above zero.
+_ANY_NUMBER = {
+    "plots.rssi_min_dbm",
+    "plots.rssi_max_dbm",
+    "plots.loss_floor_pct",
+    "preflight.battery_warn_pct",
+    "preflight.disk_warn_mb",
+}
+_PORTS = {"wfb.port", "sim.wfb_port", "sim.mavlink_port", "mavlink.listen_port"}
+
+
+@dataclass(frozen=True)
+class WfbConfig:
+    host: str
+    port: int
+    primary_stream: str
+    stale_after_s: float
+    default_log_interval_ms: int
+    reconnect_max_s: float
+    connect_timeout_s: float
+    max_line_bytes: int
+    expected_version: str
+
+
+@dataclass(frozen=True)
+class PlotConfig:
+    windows_min: tuple[int, ...]
+    default_window_min: int
+    rssi_min_dbm: int
+    rssi_max_dbm: int
+    loss_floor_pct: float
+    loss_fixed_pct: float
+
+
+@dataclass(frozen=True)
+class PreflightConfig:
+    expected_kernel: str
+    parent_service: str
+    worker_service: str
+    driver: str
+    module: str
+    power_param: str
+    interface_glob: str
+    channel: int
+    battery_warn_pct: int
+    disk_warn_mb: int
+    rerun_interval_s: float
+    stale_after_s: float
+    command_timeout_s: float
+
+
+@dataclass(frozen=True)
+class UiConfig:
+    min_width: int
+    min_height: int
+    touch_target_px: int
+    marker_notes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class PathsConfig:
+    data_dir: str
+
+
+@dataclass(frozen=True)
+class SimConfig:
+    wfb_port: int
+    mavlink_port: int
+
+
+@dataclass(frozen=True)
+class MavlinkConfig:
+    enabled: bool
+    listen_host: str
+    listen_port: int
+    vehicle_sysid: int
+    vehicle_compid: int
+    radio_sysid: int
+    radio_compid: int
+    heartbeat_timeout_s: float
+    log_traffic: bool
+    log_position: bool
+    log_ring: int
+    max_rows: int
+
+
+@dataclass(frozen=True)
+class ValidationConfig:
+    link_monitor: str
+    telemetry: str
+    ground_controls: str
+    air_unit: str
+
+
+@dataclass(frozen=True)
+class Config:
+    wfb: WfbConfig
+    plots: PlotConfig
+    preflight: PreflightConfig
+    ui: UiConfig
+    paths: PathsConfig
+    sim: SimConfig
+    mavlink: MavlinkConfig
+    validation: ValidationConfig
+
+
+@dataclass(frozen=True)
+class LoadedConfig:
+    """`sources` lists the files that were read, packaged defaults first."""
+
+    config: Config
+    sources: tuple[Path, ...]
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FeatureStatus:
+    group: str
+    locked: bool
+    text: str
+
+
+type _Sections = dict[str, dict[str, Any]]
+
+
+def load_config(
+    explicit: Path | None = None,
+    *,
+    env: Mapping[str, str] | None = None,
+    cwd: Path | None = None,
+) -> LoadedConfig:
+    """Load the packaged defaults, then the user, local, and explicit files. Later files win."""
+    env = os.environ if env is None else env
+    defaults_path = Path(str(resources.files("gcspanel") / "defaults.toml"))
+    values: _Sections = tomllib.loads(defaults_path.read_text(encoding="utf-8"))
+    sources = [defaults_path]
+    warnings: list[str] = []
+
+    user_file = _xdg_dir(env, "XDG_CONFIG_HOME", ".config") / "gcspanel" / "config.toml"
+    local_file = (Path.cwd() if cwd is None else cwd) / LOCAL_FILE
+    for path in (user_file, local_file, explicit):
+        if path is None:
+            continue
+        try:
+            data = tomllib.loads(path.read_bytes().decode("utf-8"))
+        except FileNotFoundError:
+            if path is explicit:
+                warnings.append(f"{path}: file not found")
+            continue
+        except OSError as err:
+            warnings.append(f"{path}: cannot read: {err.strerror}")
+            continue
+        except ValueError as err:  # TOML syntax or UTF-8 error
+            warnings.append(f"{path}: not valid TOML: {err}")
+            continue
+        sources.append(path)
+        _merge(values, data, str(path), warnings)
+
+    plots = values["plots"]
+    if plots["default_window_min"] not in plots["windows_min"]:
+        first = plots["windows_min"][0]
+        warnings.append(f"plots.default_window_min: not in plots.windows_min, using {first}")
+        plots["default_window_min"] = first
+
+    return LoadedConfig(_build(values), tuple(sources), tuple(warnings))
+
+
+def data_dir(cfg: Config, env: Mapping[str, str] | None = None) -> Path:
+    """Directory for session logs and state. It is not created here."""
+    env = os.environ if env is None else env
+    configured = cfg.paths.data_dir
+    if configured == "~" or configured.startswith("~/"):
+        return _home(env) / configured[2:]
+    if configured:
+        return Path(configured)
+    return _xdg_dir(env, "XDG_DATA_HOME", ".local/share") / "gcspanel"
+
+
+def config_rows(cfg: Config) -> tuple[tuple[str, str], ...]:
+    """Every setting as a dotted key and display text, in definition order."""
+    return tuple(
+        (f"{section.name}.{key.name}", _display(getattr(getattr(cfg, section.name), key.name)))
+        for section in fields(cfg)
+        for key in fields(getattr(cfg, section.name))
+    )
+
+
+def validation_status(cfg: Config) -> tuple[FeatureStatus, ...]:
+    """Hardware validation state per feature group. A malformed value counts as not validated."""
+    result = []
+    for group, locks in _GROUPS:
+        passed = _parse_validation(getattr(cfg.validation, group))
+        if passed is None:
+            result.append(FeatureStatus(group, locks, "tested against simulator"))
+        else:
+            stage, day = passed
+            result.append(FeatureStatus(group, False, f"stage {stage} passed {day}"))
+    return tuple(result)
+
+
+def _home(env: Mapping[str, str]) -> Path:
+    home = env.get("HOME")
+    return Path(home) if home else Path.home()
+
+
+def _xdg_dir(env: Mapping[str, str], name: str, fallback: str) -> Path:
+    # The XDG specification says a relative path is invalid and must be ignored.
+    value = env.get(name, "")
+    return Path(value) if value.startswith("/") else _home(env) / fallback
+
+
+def _merge(values: _Sections, data: dict[str, Any], origin: str, warnings: list[str]) -> None:
+    for section, table in data.items():
+        if section not in values:
+            warnings.append(f"{origin}: unknown section {section}")
+            continue
+        if not isinstance(table, dict):
+            warnings.append(f"{origin}: {section} must be a table")
+            continue
+        for key, value in table.items():
+            name = f"{section}.{key}"
+            if key not in values[section]:
+                warnings.append(f"{origin}: unknown key {name}")
+                continue
+            problem = _problem(name, value, values[section][key])
+            if problem:
+                warnings.append(f"{origin}: {name} {problem}; value ignored")
+            else:
+                values[section][key] = value
+
+
+def _problem(name: str, value: Any, current: Any) -> str | None:
+    """Why `value` cannot replace `current`, or None. `current` supplies the expected type."""
+    if isinstance(current, list):
+        if not isinstance(value, list) or not value:
+            return "must be a non-empty list"
+        for item in value:
+            problem = _problem(name, item, current[0])
+            if problem:
+                return f"item {problem}"
+        return None
+    if isinstance(current, bool):
+        return None if isinstance(value, bool) else "must be true or false"
+    if isinstance(current, str):
+        return _text_problem(name, value) if isinstance(value, str) else "must be text"
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return "must be a number"
+    if isinstance(current, int) and not isinstance(value, int):
+        return "must be a whole number"
+    if not math.isfinite(value):
+        return "must be a finite number"
+    if name in _PORTS and not 1 <= value <= 65535:
+        return "must be a port from 1 to 65535"
+    if name not in _ANY_NUMBER and value <= 0:
+        return "must be above zero"
+    return None
+
+
+def _text_problem(name: str, value: str) -> str | None:
+    if name == "mavlink.listen_host" and not _is_ipv4_loopback(value):
+        return "must be an IPv4 loopback address"
+    if name.startswith("validation.") and value and _parse_validation(value) is None:
+        return 'must be "stage<N>:YYYY-MM-DD"'
+    return None
+
+
+def _is_ipv4_loopback(value: str) -> bool:
+    try:
+        return ipaddress.IPv4Address(value).is_loopback
+    except ValueError:
+        return False
+
+
+def _parse_validation(value: str) -> tuple[int, str] | None:
+    match = re.fullmatch(r"stage([0-9]+):([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
+    if match is None:
+        return None
+    try:
+        date.fromisoformat(match[2])
+    except ValueError:
+        return None
+    return int(match[1]), match[2]
+
+
+def _build(values: _Sections) -> Config:
+    def section[T](cls: type[T], name: str) -> T:
+        kwargs: dict[str, Any] = {}
+        for key, value in values[name].items():
+            kwargs[key] = tuple(value) if isinstance(value, list) else value
+        for field in fields(cls):  # type: ignore[arg-type]
+            if field.type == "float":  # TOML `2` is accepted where `2.0` is meant
+                kwargs[field.name] = float(kwargs[field.name])
+        return cls(**kwargs)
+
+    return Config(
+        wfb=section(WfbConfig, "wfb"),
+        plots=section(PlotConfig, "plots"),
+        preflight=section(PreflightConfig, "preflight"),
+        ui=section(UiConfig, "ui"),
+        paths=section(PathsConfig, "paths"),
+        sim=section(SimConfig, "sim"),
+        mavlink=section(MavlinkConfig, "mavlink"),
+        validation=section(ValidationConfig, "validation"),
+    )
+
+
+def _display(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, tuple):
+        return ", ".join(str(item) for item in value)
+    return str(value)
