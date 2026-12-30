@@ -7,7 +7,7 @@ Current wave: 9 of 9   Max parallel: 3
 
 ## Next step
 
-Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction merged; full suite passed; waiting on the M1 soak; soak running. S23 built, merges last.
+Preconditions P0 to P2 done. S1 verified. S4 merged, R2 review running. S2 merged, R2 review running. S3 merged, S4 verified; S1-S4 verified. S6 verified. S5 merged, R2 review running. S5, S7 verified. S9 verified. S10 verified. S16 verified. S18 merged, R2 review running. S8 merged; S18 verified; S8 verified. S11 verified. S12 verified. S19 verified. S13 verified. S15 verified. S14 verified, staleness fix merged. S17 verified (M1 checkpoint). S21 verified; S20 verified. S22 verified. S23 merged. INT-4 merged; credential redaction merged; full suite passed; M1 soak FAIL recorded; M2 informational soak running, then integrator records both logs; soak running. S23 built, merges last.
 
 ## Slices
 
@@ -54,7 +54,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - [x] M1 checkpoint SHA recorded; 60-minute soak started at that SHA
 - [x] Deferred items applied (D1, D2, D6 left open for the owner; D11 waits on the soak)
 - [x] Full suite run (gui group, then core group without PySide6): SHA 1354b9c result pass
-- [ ] M1 soak log collected: slope ______ result ______
+- [ ] M1 soak log collected: slope 1.364 MB/h result FAIL
 - [ ] M2 informational soak: slope ______
 - [ ] Acceptance documents filled (`docs/m1-acceptance.md`, `docs/m2-acceptance.md`)
 - [ ] Stopped for owner review. Pull request only if the owner asks
@@ -76,7 +76,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Blocked
 
-- (none)
+- A4 (M1 60-minute soak at ab99260): RESULT FAIL, slope 1.364 MB/h against a limit below 1.0 (10-minute warm-up). Information only: fitted from 15, 20, 30 minutes the same log gives 0.79, 0.74, 0.93. Not re-run (plan 6.3 step 3); owner decides
 
 ## Flaky
 
