@@ -44,7 +44,7 @@ class SettingsView(QWidget):
     def _paginate(self) -> None:
         metrics = self.body.fontMetrics()
         lines = [part for line in self.lines for part in _wrap(line, metrics, self.body.width())]
-        size = max(1, self.body.height() // metrics.lineSpacing())
+        size = max(1, self.body.height() // theme.lines_height(metrics, 1))
         self._pages = ["\n".join(lines[at : at + size]) for at in range(0, len(lines), size)]
         self.pager.set_page_count(len(self._pages))
         self._show_page()
@@ -80,7 +80,7 @@ def _wrap(text: str, metrics: QFontMetrics, width: int) -> list[str]:
     for line in text.splitlines() or [""]:
         start = 0
         for end in range(1, len(line) + 1):
-            if end - start > 1 and metrics.horizontalAdvance(line[start:end]) > width:
+            if end - start > 1 and metrics.size(0, line[start:end]).width() > width:
                 parts.append(line[start : end - 1])
                 start = end - 1
         parts.append(line[start:])
