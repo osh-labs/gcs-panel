@@ -102,4 +102,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2026-12-30 M1 checkpoint: ab99260 (60-minute soak started at this SHA)
 - 2026-12-30 OPEN (O4 gap): Ref E rule 7 misses positions carried under other names (COMMAND_INT and MISSION_ITEM x/y/z, COMMAND_LONG param5-7, LOCAL_POSITION_NED x/y/z, landing and camera and operator latitudes, ALTITUDE, raw data/payload), so they are logged by default. Default: extend redaction in final integration (fail-safe, matches O4 intent) unless the owner says otherwise
 - 2026-12-31 Owner accepted all recommendations and asked for a close button (docs/decisions.md). This closes the OPEN entries above and D1, D2, D6; A4 waits for the memory investigation. INT-6 (armed save, duplicates, validation stamps) and INT-7 (disconnected view, close button) apply them
-
+- 2026-12-31 INT-6 merged (7e3ad9c). For M3: a removed last-known file loads as never seen, which may also permit the override; the M3 interlock design must not treat it as disarmed
