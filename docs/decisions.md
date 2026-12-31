@@ -40,3 +40,4 @@ Append-only. One line per row. A supersession is a new row; the old row gets an 
 | 2026-12-31 | Before M3: a failed save of an ARMED state is retried on every heartbeat and the old last-known file is invalidated; M3 blocks the recovery override while saving is failing. A read-only disk followed by a restart remains a documented gap. | Owner |
 | 2026-12-31 | A validation stamp unlocks a feature group only if its stage number matches the stage that validates that group. | Owner |
 | 2026-12-31 | The private-data scanner limit (a MAC address joined to another two-digit hex group) is accepted; staged diffs are still read before each commit. | Owner |
+| 2026-12-31 | M1 and M2 are merged to main with soak criterion A4 not yet passed. The 60-minute soak is re-run on the merged code; if it fails, it is tracked as an issue. M3 work starts while it runs. | Owner |
