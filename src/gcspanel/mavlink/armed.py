@@ -2,6 +2,9 @@
 
 An unknown state is never reported as disarmed. A stored state that cannot be trusted loads as
 ARMED, so that a damaged file cannot release a control that an armed vehicle must block.
+
+Known gap: on a disk that became read-only, an old DISARMED file can be neither replaced nor
+invalidated. The view reports `store_error` while the panel runs, but a restart loads that file.
 """
 
 from __future__ import annotations
@@ -9,6 +12,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -58,6 +62,23 @@ class LastKnownStore:
             os.fsync(file.fileno())
         os.replace(temporary, self._path)
 
+    def invalidate(self) -> None:
+        """Make sure the file cannot load as DISARMED. Raises `OSError` when that fails.
+
+        For use after a failed save of ARMED. The file is emptied in place, which needs no free
+        space, and an empty file loads as ARMED. A file that already says ARMED is kept.
+        """
+        stored = self.load()
+        if stored.state is ArmedState.ARMED and not stored.store_error:
+            return
+        try:
+            with self._path.open("wb") as file:
+                os.fsync(file.fileno())
+        except OSError:
+            # Removal is second best, because a missing file loads as UNKNOWN and not as ARMED.
+            if self.load().state is ArmedState.DISARMED:
+                self._path.unlink()
+
 
 class ArmedTracker:
     """Follows `HEARTBEAT` from the configured vehicle. Every other message is ignored."""
@@ -83,7 +104,9 @@ class ArmedTracker:
         changed = state is not self._state(msg.t_mono)
         self._heartbeat_mono = msg.t_mono
         self._last_known = replace(self._last_known, state=state, t_utc=msg.t_utc)
-        if changed or msg.t_mono - self._save_mono >= SAVE_INTERVAL_S:
+        # Until ARMED is on disk, a restart could load an older state, so it is not throttled.
+        unsaved_armed = state is ArmedState.ARMED and self._last_known.store_error
+        if changed or unsaved_armed or msg.t_mono - self._save_mono >= SAVE_INTERVAL_S:
             self._save(msg.t_mono)
         return changed
 
@@ -122,5 +145,9 @@ class ArmedTracker:
             self._store.save(known.state, known.t_utc)
         except (OSError, ValueError):
             self._last_known = replace(known, store_error=True)
+            if known.state is ArmedState.ARMED:
+                # A failure here leaves `store_error` set, and the next heartbeat tries again.
+                with suppress(OSError):
+                    self._store.invalidate()
         else:
             self._last_known = replace(known, store_error=False)
