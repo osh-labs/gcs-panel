@@ -107,3 +107,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2026-12-31 Memory investigation (A4, D11): no unbounded leak found. Plot history filling its 15-minute buffer for all 3 receive streams explains most of the growth; allocator high-water steps the rest (bounded in test). Fix on local branch claude/keen-euler-5zjpqh--mem (db59a01), unreviewed and unmerged: preallocated arrays, primary stream only. Soaks with it: M1 30 min 0.197 MB/h, M2 15 min 2.808 MB/h. Not yet run for 60 minutes. Owner decides on merge and A4 re-run
 
 - 2026-12-31 Owner: merge the memory fix (merged, f23eb36; targeted 97 passed), open and merge the PR, start M3 while the A4 soak runs; a soak failure becomes an issue
+- 2026-12-31 INT-9 merged (184789c): CI gui clipping fixed (runner font wider than the container's; inferred). Open: the theme names no font family; a much wider or taller UI font can still clip
