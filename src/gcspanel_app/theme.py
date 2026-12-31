@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtGui import QColor, QFont, QPalette
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPalette
 from PySide6.QtWidgets import QApplication
 
 TOUCH_PX: int = 48
@@ -112,6 +112,15 @@ def body_font(*, bold: bool = False) -> QFont:
 
 def value_font() -> QFont:
     return _font(VALUE_PT, True)
+
+
+def lines_height(metrics: QFontMetrics, lines: int) -> int:
+    """Height of a label with this many lines.
+
+    A laid-out line can be a pixel higher than `lineSpacing()`, depending on the font and its
+    hinting, so the text is measured instead.
+    """
+    return metrics.size(0, "\n".join("0" * lines)).height()
 
 
 def _font(points: int, bold: bool) -> QFont:

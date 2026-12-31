@@ -27,6 +27,7 @@ from gcspanel_app.pages.telemetry import (
     DETAIL_LINES,
     ROWS_PER_PAGE,
     TelemetryPage,
+    _ElidedLabel,
 )
 
 T0 = 1_700_000_000.0  # 22:13:20 UTC
@@ -322,3 +323,23 @@ def test_sizes_and_no_clipping_at_minimum_size(page: TelemetryPage) -> None:
         if isinstance(child, QLabel):
             assert child.height() >= child.sizeHint().height(), child.text()
             assert child.width() >= child.sizeHint().width(), child.text()
+
+
+def test_a_line_that_is_too_wide_is_abbreviated_before_it_is_cut(qtbot: QtBot) -> None:
+    label = _ElidedLabel(abbreviate=True)
+    qtbot.addWidget(label)
+    label.show()
+    full = "received 9999999, MAVLink gaps: 99999 events, 999999 messages"
+    short = "received 9999999, MAVLink gaps: 99999 ev, 999999 msg"
+    metrics = label.fontMetrics()
+    label.show_text(full)
+    for width, shown in (
+        (metrics.size(0, full).width(), full),
+        (metrics.size(0, full).width() - 1, short),
+        (metrics.size(0, short).width(), short),
+    ):
+        label.resize(width, label.height())
+        assert label.text() == shown
+    label.resize(metrics.size(0, short).width() - 2, label.height())
+    assert label.text().endswith("\N{HORIZONTAL ELLIPSIS}")
+    assert label.full_text == full

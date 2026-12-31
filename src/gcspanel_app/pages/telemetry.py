@@ -39,6 +39,8 @@ SOURCES_PER_PAGE = 2  # two lines each, as high as the radio panel
 DETAIL_LINES = 8
 _DETAIL_CHARS = 38
 _SUMMARY_FIELDS = 8
+# Used only where a wide font leaves no room, so that no digits are cut.
+_ABBREVIATIONS = ((" events", " ev"), (" messages", " msg"))
 
 NOT_AVAILABLE = "telemetry not available"
 _PRESS_A_ROW = "Press a row to see its fields"
@@ -117,7 +119,7 @@ class TelemetryPage(QWidget):
 
     def _build_sources(self) -> QHBoxLayout:
         sources, sources_layout = _panel()
-        self._source_labels = [_label() for _ in range(SOURCES_PER_PAGE)]
+        self._source_labels = [_ElidedLabel(abbreviate=True) for _ in range(SOURCES_PER_PAGE)]
         text = QVBoxLayout()
         text.setSpacing(0)
         for label in self._source_labels:
@@ -131,10 +133,10 @@ class TelemetryPage(QWidget):
         sources_layout.addLayout(row)
 
         radio, radio_layout = _panel()
-        self._radio_title = _label(bold=True)
-        self._radio_stats = _label()
-        self._radio_signal = _label()
-        self._radio_flags = _label()
+        self._radio_title = _ElidedLabel(bold=True)
+        self._radio_stats = _ElidedLabel(abbreviate=True)
+        self._radio_signal = _ElidedLabel()
+        self._radio_flags = _ElidedLabel()
         for label in (
             self._radio_title,
             self._radio_stats,
@@ -271,9 +273,9 @@ class TelemetryPage(QWidget):
             if index < len(shown):
                 source = shown[index]
                 title = f"{_ROLE_TEXT[source.role]} {_source(source)}"
-                label.setText(f"{title}: received {source.received}\n{_gaps(source)}")
+                label.show_lines(f"{title}: received {source.received}", _gaps(source))
             else:
-                label.setText("" if sources or index else "no MAVLink source received")
+                label.show_text("" if sources or index else "no MAVLink source received")
         self._source_button.setText(f"More {self._source_page + 1} / {pages}")
         self._source_button.setVisible(pages > 1)
 
@@ -285,12 +287,12 @@ class TelemetryPage(QWidget):
             title += f" {_source(source)}"
         if radio is not None:
             title += f": {_age(radio.age_s, self._stale_s)}"
-        self._radio_title.setText(title)
-        self._radio_stats.setText(
+        self._radio_title.show_text(title)
+        self._radio_stats.show_text(
             "nothing received" if source is None else f"received {source.received}, {_gaps(source)}"
         )
-        self._radio_signal.setText("" if radio is None else _signal_text(radio))
-        self._radio_flags.setText("" if radio is None else _flags_text(radio))
+        self._radio_signal.show_text("" if radio is None else _signal_text(radio))
+        self._radio_flags.show_text("" if radio is None else _flags_text(radio))
         stale = radio is not None and radio.age_s > self._stale_s
         for label in (self._radio_signal, self._radio_flags):
             _set_dim(label, stale)
@@ -374,17 +376,27 @@ class TelemetryPage(QWidget):
 
 
 class _ElidedLabel(QLabel):
-    """One line that never widens its parent. The full text is kept."""
+    """Text that never widens its parent, whatever the font. The full text is kept.
 
-    def __init__(self, *, bold: bool = False) -> None:
+    With `abbreviate`, a line that does not fit is abbreviated first, and cut only after that.
+    Do not use it for received text, which must be shown as it came.
+    """
+
+    def __init__(self, *, bold: bool = False, abbreviate: bool = False) -> None:
         super().__init__()
         self.full_text = ""
+        self._abbreviations = _ABBREVIATIONS if abbreviate else ()
         self.setFont(theme.body_font(bold=bold))
         self.setTextFormat(Qt.TextFormat.PlainText)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        # An empty label can be lower than one with text.
+        self.setMinimumHeight(theme.lines_height(self.fontMetrics(), 1))
 
     def show_text(self, text: str) -> None:
-        self.full_text = " ".join(text.split())
+        self.show_lines(text)
+
+    def show_lines(self, *lines: str) -> None:
+        self.full_text = "\n".join(" ".join(line.split()) for line in lines)
         self._elide()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -392,8 +404,14 @@ class _ElidedLabel(QLabel):
         self._elide()
 
     def _elide(self) -> None:
-        mode = Qt.TextElideMode.ElideRight
-        self.setText(self.fontMetrics().elidedText(self.full_text, mode, self.width()))
+        self.setText("\n".join(self._fit(line) for line in self.full_text.split("\n")))
+
+    def _fit(self, line: str) -> str:
+        metrics = self.fontMetrics()
+        if metrics.size(0, line).width() > self.width():
+            for word, short in self._abbreviations:
+                line = line.replace(word, short)
+        return metrics.elidedText(line, Qt.TextElideMode.ElideRight, self.width())
 
 
 class _RowButton(TouchButton):
@@ -463,7 +481,7 @@ class _DetailPanel(QFrame):
         metrics = self.text.fontMetrics()
         self._text_width = metrics.horizontalAdvance("0" * _DETAIL_CHARS)
         self.text.setFixedWidth(self._text_width)
-        self.text.setMinimumHeight(metrics.lineSpacing() * DETAIL_LINES)
+        self.text.setMinimumHeight(theme.lines_height(metrics, DETAIL_LINES))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*(theme.SPACING_PX,) * 4)
         layout.setSpacing(0)
