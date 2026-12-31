@@ -10,9 +10,9 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QApplication, QLabel
 from pytestqt.qtbot import QtBot
 
 from gcspanel.clock import FakeClock
@@ -20,10 +20,12 @@ from gcspanel.config import load_config
 from gcspanel.engine import EngineSnapshot, build_engine
 from gcspanel.sim.scenarios import Restart, Step, scenario
 from gcspanel.sim.wfb_server import SimServer
+from gcspanel_app import theme
 from gcspanel_app.app import build_window, main
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow
+from gcspanel_app.shell import window as window_module
 
 GATE_S = 5.0
 MAX_PUMPS = 100
@@ -142,9 +144,13 @@ def test_no_signal_is_not_shown_as_zero_loss(panel: MakePanel) -> None:
 def test_a_stopped_server_is_shown_on_the_next_pump(panel: MakePanel) -> None:
     app = panel("clean")
     app.play()
+    assert app.page.rssi_tile.value_text() != theme.NO_VALUE
     app.server.stop()
     app.session.pump()
     assert app.state() == "DISCONNECTED"
+    assert app.page.rssi_tile.value_text() == theme.NO_VALUE
+    assert app.window.strip.channel_label.text() == f"Channel {theme.NO_VALUE}"
+    assert app.page.rssi_plot.series_names()
 
 
 def test_a_silent_server_is_shown_as_stale_after_3_s(panel: MakePanel) -> None:
@@ -198,3 +204,32 @@ def test_main_exits_after_the_delay(
     monkeypatch.chdir(tmp_path)
     assert main(["--windowed", "--exit-after", "0.05"]) == 0
     assert list((tmp_path / ".local/share/gcspanel/sessions").iterdir())
+
+
+def test_holding_the_close_button_ends_the_session_cleanly(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(window_module, "CLOSE_HOLD_MS", 50)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
+    held: list[bool] = []
+
+    def hold() -> None:
+        (window,) = (
+            widget
+            for widget in QApplication.topLevelWidgets()
+            if isinstance(widget, MainWindow) and widget.isVisible()
+        )
+        window.close_button.held.connect(lambda: held.append(True))
+        QTest.mousePress(window.close_button, Qt.MouseButton.LeftButton)
+
+    QTimer.singleShot(100, hold)
+    # The delay only ends a failed test.
+    assert main(["--windowed", "--exit-after", "10"]) == 0
+    assert held == [True]
+    (path,) = (tmp_path / ".local/share/gcspanel/sessions").iterdir()
+    last = json.loads(path.read_text().splitlines()[-1])
+    assert "session_end" in json.dumps(last)
