@@ -32,6 +32,7 @@ Result is PASS, FAIL, or NOT RUN. Write what was seen, not what was expected.
 | 8 | Use every control with a finger, also outdoors. | All reachable, nothing clipped, readable outdoors | [ ] | |
 | 9 | Run 10 minutes with video in QGroundControl. Press Mark Flicker at each flicker, then export. (A8) | The CSV and the session log hold every marker | [ ] | |
 | 10 | Note the panel's CPU use while QGroundControl shows video. Repeat a few minutes with the panel closed. (N-5, K5) | Under 5 % of one core; the flicker rate is the same with the panel closed | [ ] | |
+| 11 | Tap "Hold to close" briefly, then hold it for one second. | The tap does nothing; the hold closes the panel, and the session log ends with `session_end` | [ ] | |
 
 ## Step 3: readings
 

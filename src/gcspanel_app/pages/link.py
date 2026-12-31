@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
 from gcspanel.config import Config
 from gcspanel.engine import EngineSnapshot
 from gcspanel.monitor import LinkSnapshot, PlotData, StreamView, antenna_series
+from gcspanel.wfb.history import WindowStats
 from gcspanel.wfb.model import RxState, rx_state
 from gcspanel_app import theme
 from gcspanel_app.widgets import BarMeter, PlotPanel, Tile, TouchButton
@@ -27,7 +29,7 @@ NO_SIGNAL_LOSS = "no value"
 # More antennas than this are counted in one line, so that the tile keeps its height.
 MAX_OTHER_ANTENNAS = 3
 
-_OLD_STATES = (RxState.DISCONNECTED, RxState.STALE)
+_NO_STATS = WindowStats(None, None, None, None, 0)
 # PRD 6.2: these states show no loss value, whatever the record holds.
 _NO_LOSS_STATES = (RxState.NO_SESSION, RxState.ERRORS, RxState.NO_OUTPUT)
 _NO_OLD_LOSS_STATES = (*_NO_LOSS_STATES, RxState.NO_SIGNAL, RxState.UNKNOWN)
@@ -161,14 +163,18 @@ class LinkPage(QWidget):
 
     def _apply_tiles(self, link: LinkSnapshot) -> None:
         view = link.primary
-        metrics = None if view is None else view.metrics
-        best = None if view is None else view.best
-        stats = link.plots.stats
-        old = view is None or view.state in _OLD_STATES
+        gone = view is not None and view.state == RxState.DISCONNECTED
+        old = view is None or gone or view.state == RxState.STALE
         age: list[str] = []
         if old and view is not None and (view.rx or view.tx) and view.age_s is not None:
             age = [f"{view.age_s:.0f} s old"]
         self._stale_text = " ".join([view.state, *age]) if old and view is not None else ""
+        if gone:  # PRD 6.2: no last values. Only the plots keep the history, with its age.
+            link = _without_values(link)
+            view, age = None, []
+        metrics = None if view is None else view.metrics
+        best = None if view is None else view.best
+        stats = link.plots.stats
 
         rssi = None if best is None else best.entry.rssi_avg
         self.rssi_tile.set_value(_number(rssi), dim=old)
@@ -352,12 +358,25 @@ def _loss_text(view: StreamView | None, loss: float | None) -> str:
     if view.state == RxState.NO_SIGNAL:
         return NO_SIGNAL_LOSS
     # An old record must not show a loss that its state while live did not support.
-    if view.state in _OLD_STATES and _state_while_live(view) in _NO_OLD_LOSS_STATES:
+    if view.state == RxState.STALE and _state_while_live(view) in _NO_OLD_LOSS_STATES:
         return theme.NO_VALUE
     # Without a known state, a computed 0 is not evidence of a link without loss.
     if view.state == RxState.UNKNOWN and not loss:
         return theme.NO_VALUE
     return _percent(None if loss is None else loss * 100)
+
+
+def _without_values(link: LinkSnapshot) -> LinkSnapshot:
+    stats = dict.fromkeys(link.plots.stats, _NO_STATS)
+    return replace(
+        link,
+        primary=None,
+        freq_mhz=None,
+        mcs=None,
+        bw_mhz=None,
+        interval_assumed=False,
+        plots=replace(link.plots, stats=stats),
+    )
 
 
 def _state_while_live(view: StreamView) -> RxState:

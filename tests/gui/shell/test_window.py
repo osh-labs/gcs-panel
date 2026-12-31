@@ -295,17 +295,57 @@ def test_strip_values(window: MainWindow, snap: MakeSnapshot) -> None:
         assert theme.NO_VALUE in label.text() and "0" not in label.text()
 
 
-@pytest.mark.parametrize("state", ["STALE", "DISCONNECTED"])
-def test_old_strip_values_are_dimmed_with_their_age(
-    window: MainWindow, snap: MakeSnapshot, state: str
+def test_stale_strip_values_are_dimmed_with_their_age(
+    window: MainWindow, snap: MakeSnapshot
 ) -> None:
     window.apply(snap())
     assert theme.TEXT in window.strip.channel_label.styleSheet()
-    window.apply(snap(state, 12.0, channel_mismatch=True, freq_mhz=5805))
+    window.apply(snap("STALE", 12.0, channel_mismatch=True, freq_mhz=5805))
     assert window.strip.badge.detail_text() == "12 s old"
     for label in (window.strip.channel_label, window.strip.freq_label, window.strip.snr_label):
         assert theme.TEXT_DIM in label.styleSheet()
+    assert window.strip.channel_label.text() == "Channel 165"
     assert window.strip.mismatch_badge.isHidden()
+
+
+def test_disconnected_shows_no_last_values(window: MainWindow, snap: MakeSnapshot) -> None:
+    strip = window.strip
+    window.apply(snap())
+    window.apply(snap("DISCONNECTED", 12.0, channel_mismatch=True, freq_mhz=5805))
+    window.check_feed()  # aging the snapshot brings nothing back
+    assert (strip.badge.state_text(), strip.badge.detail_text()) == ("DISCONNECTED", "")
+    for label in (
+        strip.channel_label,
+        strip.freq_label,
+        strip.bandwidth_label,
+        strip.bitrate_label,
+        strip.snr_label,
+    ):
+        assert theme.NO_VALUE in label.text()
+        assert not any(char.isdigit() for char in label.text())
+    assert strip.mismatch_badge.isHidden()
+    assert stream_texts(window) == [("video rx", "DISCONNECTED")]
+
+
+def test_close_button_must_be_held(qtbot: QtBot, window: MainWindow, cfg: LoadedConfig) -> None:
+    button = window.close_button
+    assert "hold" in button.text().lower()
+    assert min(button.width(), button.height()) >= cfg.config.ui.touch_target_px
+    button._progress.setDuration(100)
+    window.show()
+    click(button)
+    QTest.qWait(150)
+    assert window.isVisible()
+
+    QTest.mousePress(button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: button.progress() > 0, timeout=1000)
+    QTest.mouseMove(button, QPoint(-50, -50))  # sliding off cancels
+    QTest.qWait(150)
+    assert window.isVisible() and button.progress() == 0
+    QTest.mouseRelease(button, Qt.MouseButton.LeftButton, pos=QPoint(-50, -50))
+
+    QTest.mousePress(button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: not window.isVisible(), timeout=1000)
 
 
 def test_channel_mismatch_shows_both_values(window: MainWindow, snap: MakeSnapshot) -> None:
@@ -467,7 +507,7 @@ def test_the_window_notices_a_silent_engine_by_itself(
 
 
 @pytest.mark.parametrize("title", ["Link", "Preflight", "Telemetry", "Settings"])
-@pytest.mark.parametrize("case", ["mismatch", "stale", "failed"])
+@pytest.mark.parametrize("case", ["mismatch", "stale", "disconnected", "failed"])
 def test_sizes_and_no_clipping_at_the_minimum_size(
     window: MainWindow,
     session: Session,
@@ -481,7 +521,7 @@ def test_sizes_and_no_clipping_at_the_minimum_size(
     window.show()
     click(tab(window, title))
     many = 5 if case == "mismatch" else 64
-    state = "NO SESSION" if case == "mismatch" else "DISCONNECTED"
+    state = {"mismatch": "NO SESSION", "disconnected": "DISCONNECTED"}.get(case, "STALE")
     live = snap(
         state,
         0.5 if case == "mismatch" else 99_999.0,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetrics
@@ -15,7 +16,6 @@ from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
 from gcspanel_app.widgets import Pager, StateBadge
 
-OLD_STATES = (RxState.DISCONNECTED, RxState.STALE)
 _ROWS = 2
 _COLUMNS = 4
 _COLUMNS_WITH_PAGER = 3
@@ -23,7 +23,10 @@ _WIDEST_ID = "mavlink rx 0"  # a wider stream id is cut, so that four badges fit
 
 
 class StatusStrip(QWidget):
-    """Values of a stale or disconnected link are dimmed, next to the age of the last record."""
+    """Values of a stale link are dimmed, next to the age of the last record.
+
+    A disconnected link shows no values (PRD 6.2).
+    """
 
     def __init__(self, *, stale_after_s: float, show_armed: bool) -> None:
         super().__init__()
@@ -68,12 +71,16 @@ class StatusStrip(QWidget):
     def apply(self, snap: EngineSnapshot) -> None:
         link = snap.link
         view = link.primary
-        old = view is None or view.state in OLD_STATES
+        gone = view is not None and view.state == RxState.DISCONNECTED
+        old = view is None or gone or view.state == RxState.STALE
         age = ""
-        if old and view is not None and (view.rx or view.tx) and view.age_s is not None:
+        if view is not None and old and (view.rx or view.tx) and view.age_s is not None:
             age = f"{view.age_s:.0f} s old"
-        self.badge.set_state("" if view is None else view.state, age)
+        self.badge.set_state("" if view is None else view.state, "" if gone else age)
 
+        if gone:
+            link = replace(link, channel=None, freq_mhz=None, bw_mhz=None)
+            view = None
         channel, freq = _text(link.channel), _text(link.freq_mhz, "MHz")
         # A warning says something about now, so old values do not raise one.
         mismatch = link.channel_mismatch and not old

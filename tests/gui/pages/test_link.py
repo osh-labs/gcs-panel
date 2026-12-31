@@ -26,7 +26,7 @@ from gcspanel.wfb.model import (
 )
 from gcspanel_app import theme
 from gcspanel_app.pages.link import LinkPage
-from gcspanel_app.widgets import PlotPanel, TouchButton
+from gcspanel_app.widgets import PlotPanel, Tile, TouchButton
 
 DASH = theme.NO_VALUE
 NO_METRICS = RxMetrics(None, None, None, None, None, 1.0, False)
@@ -171,7 +171,7 @@ def test_small_loss_is_not_rounded_to_zero(page: LinkPage) -> None:
 @pytest.mark.parametrize(
     ("state", "after", "before"),
     [
-        (RxState.DISCONNECTED, "0.0 %", "5.0 %"),
+        (RxState.DISCONNECTED, DASH, DASH),
         (RxState.STALE, "0.0 %", "5.0 %"),
         (RxState.NO_SIGNAL, "no value", "no value"),
         (RxState.NO_SESSION, DASH, DASH),
@@ -211,20 +211,40 @@ def test_error_count(page: LinkPage) -> None:
     assert "12 errors" in page.loss_after_tile.lines_text()
 
 
-@pytest.mark.parametrize("state", [RxState.DISCONNECTED, RxState.STALE])
-def test_old_values_are_dimmed_with_age(page: LinkPage, state: RxState) -> None:
-    page.apply(snapshot(state, age_s=7.2))
+def test_stale_values_are_dimmed_with_age(page: LinkPage) -> None:
+    page.apply(snapshot(RxState.STALE, age_s=7.2))
+    assert page.rssi_tile.value_text() == "-50"
     for tile in (page.rssi_tile, page.snr_tile, page.loss_after_tile, page.bitrate_tile):
         assert theme.TEXT_DIM in tile._value.styleSheet()
         assert "7 s old" in tile.lines_text()
     assert page.rssi_meter.isHidden()
     assert "7 s old" in page.session_label.text()
     assert theme.TEXT_DIM in page.session_label.styleSheet()
-    assert overlay_texts(page) == [f"{state.value} 7 s old"] * 2
+    assert overlay_texts(page) == ["STALE 7 s old"] * 2
     page.apply(snapshot())
     assert theme.TEXT_DIM not in page.rssi_tile._value.styleSheet()
     assert not page.rssi_meter.isHidden()
     assert overlay_texts(page) == ["", ""]
+
+
+def test_disconnected_shows_no_last_values_but_keeps_the_plots(page: LinkPage) -> None:
+    page.apply(snapshot(interval_assumed=True))
+    page.apply(snapshot(RxState.DISCONNECTED, age_s=7.2, data_seq=2, interval_assumed=True))
+    tiles = page.findChildren(Tile)
+    assert len(tiles) == 6
+    for tile in tiles:
+        assert tile.value_text() == DASH
+        assert not any(char.isdigit() for char in tile.lines_text())
+    assert page.rssi_meter.isHidden() and page.rssi_meter.fraction() is None
+    assert not any(char.isdigit() for char in page.session_label.text())
+    assert "VDM_RS" not in page.session_label.text()
+    assert "assumed" not in page.session_label.text()
+    assert page.rssi_plot.series_names() == ("rssi:0:0", "rssi:1:0")
+    assert set(page.loss_plot.series_names()) == {"loss_before", "loss_after", "fec_rec"}
+    assert overlay_texts(page) == ["DISCONNECTED 7 s old"] * 2
+    page.apply(snapshot())
+    assert page.rssi_tile.value_text() == "-50"
+    assert not page.rssi_meter.isHidden()
 
 
 def test_old_record_without_output_has_no_loss(page: LinkPage) -> None:

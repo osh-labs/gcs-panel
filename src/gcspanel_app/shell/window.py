@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from PySide6.QtCore import QElapsedTimer, QTimer
+from PySide6.QtCore import QElapsedTimer, QSize, QTimer
 from PySide6.QtWidgets import (
     QButtonGroup,
     QHBoxLayout,
@@ -29,9 +29,10 @@ from gcspanel_app.shell.export_dialog import ExportDialog
 from gcspanel_app.shell.footer import Footer
 from gcspanel_app.shell.settings_view import SettingsView
 from gcspanel_app.shell.status_strip import StatusStrip, StreamRow, telemetry_of
-from gcspanel_app.widgets import TouchButton
+from gcspanel_app.widgets import HoldButton, TouchButton
 
 _FEED_CHECK_MS = 200
+CLOSE_HOLD_MS = 1000
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,16 @@ class MainWindow(QMainWindow):
             self.page_buttons.addButton(button, index)
             bar.addWidget(button, 1)
             self.stack.addWidget(page.widget)
+        # In the page bar it costs no height. The hold keeps a missed tap on a tab harmless.
+        self.close_button = HoldButton("Hold to close", CLOSE_HOLD_MS)
+        self.close_button.setMinimumSize(
+            self.close_button.minimumSize().expandedTo(
+                QSize(ui.touch_target_px, ui.touch_target_px)
+            )
+        )
+        self.close_button.held.connect(self.close)
+        bar.addSpacing(theme.SPACING_PX * 2)
+        bar.addWidget(self.close_button)
         self.page_buttons.idClicked.connect(self.stack.setCurrentIndex)
 
         central = QWidget()
