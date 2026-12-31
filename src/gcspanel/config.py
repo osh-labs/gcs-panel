@@ -20,13 +20,16 @@ from typing import Any
 
 LOCAL_FILE = "gcspanel.local.toml"
 
-# Feature groups in display order, and whether an empty validation value locks them.
+# Feature groups in display order, and whether a group without a valid stamp is locked.
 _GROUPS = (
     ("link_monitor", False),
     ("telemetry", False),
     ("ground_controls", True),
     ("air_unit", True),
 )
+
+# The M5 stage that validates each group (docs/build-plan.md section 6).
+_STAGES = {"link_monitor": 1, "telemetry": 2, "ground_controls": 3, "air_unit": 4}
 
 # Numeric keys that may be zero or negative. Every other number must be above zero.
 _ANY_NUMBER = {
@@ -222,15 +225,16 @@ def config_rows(cfg: Config) -> tuple[tuple[str, str], ...]:
 
 
 def validation_status(cfg: Config) -> tuple[FeatureStatus, ...]:
-    """Hardware validation state per feature group. A malformed value counts as not validated."""
+    """Hardware validation state per feature group. A malformed value, or one that names
+    the stage of another group, counts as not validated.
+    """
     result = []
     for group, locks in _GROUPS:
-        passed = _parse_validation(getattr(cfg.validation, group))
-        if passed is None:
+        day = _validation_day(group, getattr(cfg.validation, group))
+        if day is None:
             result.append(FeatureStatus(group, locks, "tested against simulator"))
         else:
-            stage, day = passed
-            result.append(FeatureStatus(group, False, f"stage {stage} passed {day}"))
+            result.append(FeatureStatus(group, False, f"stage {_STAGES[group]} passed {day}"))
     return tuple(result)
 
 
@@ -298,8 +302,9 @@ def _problem(name: str, value: Any, current: Any) -> str | None:
 def _text_problem(name: str, value: str) -> str | None:
     if name == "mavlink.listen_host" and not _is_ipv4_loopback(value):
         return "must be an IPv4 loopback address"
-    if name.startswith("validation.") and value and _parse_validation(value) is None:
-        return 'must be "stage<N>:YYYY-MM-DD"'
+    section, _, group = name.partition(".")
+    if section == "validation" and value and _validation_day(group, value) is None:
+        return f'must be "stage{_STAGES[group]}:YYYY-MM-DD"'
     return None
 
 
@@ -310,15 +315,16 @@ def _is_ipv4_loopback(value: str) -> bool:
         return False
 
 
-def _parse_validation(value: str) -> tuple[int, str] | None:
-    match = re.fullmatch(r"stage([0-9]+):([0-9]{4}-[0-9]{2}-[0-9]{2})", value)
+def _validation_day(group: str, value: str) -> str | None:
+    """The day `group` passed its own stage, or None when `value` does not say so."""
+    match = re.fullmatch(rf"stage{_STAGES[group]}:([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})", value)
     if match is None:
         return None
     try:
-        date.fromisoformat(match[2])
+        date.fromisoformat(match[1])
     except ValueError:
         return None
-    return int(match[1]), match[2]
+    return match[1]
 
 
 def _build(values: _Sections) -> Config:

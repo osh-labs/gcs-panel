@@ -109,8 +109,11 @@ def test_rate() -> None:
         ((254, 255, 0, 1), 0, 0),
         ((1, 4, 5, 7), 2, 3),
         ((254, 1), 1, 2),
-        # Modulo 256, a repeated number is 255 missing messages, never -1.
-        ((5, 5), 1, 255),
+        # A repeated number is ignored, and the count continues from it.
+        ((5, 5), 0, 0),
+        ((5, 5, 5, 6), 0, 0),
+        ((5, 5, 8), 1, 2),
+        ((255, 255, 0), 0, 0),
     ],
 )
 def test_sequence_gaps(sequence: tuple[int, ...], events: int, missing: int) -> None:

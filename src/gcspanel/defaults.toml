@@ -71,7 +71,8 @@ max_rows = 512
 
 [validation]
 # Empty: not validated on hardware. Set "stage<N>:YYYY-MM-DD" in local configuration only,
-# after the stage has passed. ground_controls and air_unit stay locked while empty.
+# after the stage has passed. Each group accepts only its own stage: link_monitor 1, telemetry 2,
+# ground_controls 3, air_unit 4. ground_controls and air_unit stay locked while empty.
 link_monitor = ""
 telemetry = ""
 ground_controls = ""

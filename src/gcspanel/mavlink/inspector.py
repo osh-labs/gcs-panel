@@ -84,8 +84,7 @@ class Inspector:
         source = self._sources.get(key)
         if source is None:
             source = self._sources[key] = _Source(last_seq=msg.seq)
-        else:
-            # A repeated number reads as 255 missing: the counter alone cannot tell the two apart.
+        elif msg.seq != source.last_seq:  # A repeated number is a duplicate, not 255 missing.
             missing = (msg.seq - source.last_seq - 1) % 256
             if missing:
                 source.gap_events += 1

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 from pathlib import Path
@@ -242,18 +243,77 @@ def test_saves_are_throttled(cfg: MavlinkConfig, path: Path) -> None:
     assert store.saved == [(DISARMED, UTC), (DISARMED, UTC + 10.0), (ARMED, UTC + 15.0)]
 
 
-def test_failing_store_is_throttled_and_recovers(cfg: MavlinkConfig, path: Path) -> None:
+@pytest.mark.parametrize(("base_mode", "state", "saves"), [(0, DISARMED, 1), (128, ARMED, 10)])
+def test_only_a_failed_armed_save_is_retried_on_every_heartbeat(
+    cfg: MavlinkConfig, path: Path, base_mode: int, state: ArmedState, saves: int
+) -> None:
     store = CountingStore(path)
     store.fail = True
     tracker = ArmedTracker(cfg, store=store)
     for second in range(10):
-        tracker.on_message(beat(float(second), 128))
+        tracker.on_message(beat(float(second), base_mode))
         assert tracker.view(float(second), UTC).last_known.store_error
-    assert len(store.saved) == 1
+    assert len(store.saved) == saves
     store.fail = False
-    tracker.on_message(beat(10.0, 128))
-    assert not tracker.view(10.0, UTC).last_known.store_error
-    assert LastKnownStore(path).load() == LastKnown(ARMED, UTC + 10.0)
+    for second in range(10, 15):  # Once saved, the 10 s throttle applies again.
+        tracker.on_message(beat(float(second), base_mode))
+        assert not tracker.view(float(second), UTC).last_known.store_error
+    assert len(store.saved) == saves + 1
+    assert LastKnownStore(path).load() == LastKnown(state, UTC + 10.0)
+
+
+def test_failed_armed_save_invalidates_a_disarmed_file(cfg: MavlinkConfig, path: Path) -> None:
+    store = CountingStore(path)
+    tracker = ArmedTracker(cfg, store=store)
+    tracker.on_message(beat(0.0, 0))
+    store.fail = True
+    assert tracker.on_message(beat(1.0, 128))
+    assert path.read_bytes() == b""
+    assert LastKnownStore(path).load() == UNTRUSTED
+    view = tracker.view(1.0, UTC)
+    assert view.state is ARMED
+    assert view.last_known == LastKnown(ARMED, UTC + 1.0, store_error=True)
+
+
+def test_failed_armed_save_keeps_an_armed_file(cfg: MavlinkConfig, path: Path) -> None:
+    store = CountingStore(path)
+    store.save(ARMED, UTC)
+    store.fail = True
+    ArmedTracker(cfg, store=store).on_message(beat(1.0, 128))
+    assert LastKnownStore(path).load() == LastKnown(ARMED, UTC)
+
+
+def test_failed_truncation_removes_the_file_or_tries_again(
+    cfg: MavlinkConfig, path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = LastKnownStore(path)
+    tracker = ArmedTracker(cfg, store=store)
+    tracker.on_message(beat(0.0, 0))
+
+    def fail(*_: object, **__: object) -> None:
+        raise OSError("read-only")
+
+    def read_only(file: Path, mode: str = "r", *_: object, **__: object) -> io.FileIO:
+        if mode != "rb":
+            raise OSError("read-only")
+        return io.FileIO(file)
+
+    with monkeypatch.context() as no_write:
+        no_write.setattr(Path, "open", read_only)
+        with monkeypatch.context() as no_unlink:
+            no_unlink.setattr(Path, "unlink", fail)
+            tracker.on_message(beat(1.0, 128))  # Nothing works, and nothing is raised.
+            view = tracker.view(1.0, UTC)
+            assert view.state is ARMED
+            assert view.last_known.store_error
+            assert store.load().state is DISARMED  # the documented gap
+        tracker.on_message(beat(2.0, 128))
+        assert not path.exists()
+        assert store.load().state is UNKNOWN
+
+    tracker.on_message(beat(3.0, 128))
+    assert store.load() == LastKnown(ARMED, UTC + 3.0)
+    assert not tracker.view(3.0, UTC).last_known.store_error
 
 
 def test_clock_stepped_back_gives_no_age(cfg: MavlinkConfig, path: Path) -> None:

@@ -248,10 +248,28 @@ def test_validation_unlocks_only_the_group_that_passed(tmp_path: Path) -> None:
     assert status["air_unit"].locked
 
 
-def test_validation_stays_locked_on_a_malformed_value(tmp_path: Path) -> None:
+@pytest.mark.parametrize("stamp", ["done", "stage3:2030-01-02", "stage14:2030-01-02"])
+def test_validation_stays_locked_on_a_bad_value(tmp_path: Path, stamp: str) -> None:
     cfg = load(tmp_path).config
-    cfg = replace(cfg, validation=replace(cfg.validation, air_unit="done"))
-    assert validation_status(cfg)[3].locked
+    cfg = replace(cfg, validation=replace(cfg.validation, air_unit=stamp))
+    status = validation_status(cfg)[3]
+    assert (status.locked, status.text) == (True, "tested against simulator")
+
+
+@pytest.mark.parametrize("stage", range(6))
+def test_validation_accepts_only_the_stage_of_the_group(tmp_path: Path, stage: int) -> None:
+    # docs/build-plan.md section 6
+    stages = {"link_monitor": 1, "telemetry": 2, "ground_controls": 3, "air_unit": 4}
+    stamps = "".join(f"{group} = 'stage{stage}:2030-01-02'\n" for group in stages)
+    loaded = load_text(tmp_path, "[validation]\n" + stamps)
+    status = {entry.group: entry for entry in validation_status(loaded.config)}
+    for group, own in stages.items():
+        warned = any(f"validation.{group} " in warning for warning in loaded.warnings)
+        assert warned is (stage != own)
+        passed = status[group].text == f"stage {own} passed 2030-01-02"
+        assert passed is (stage == own)
+    assert status["ground_controls"].locked is (stage != 3)
+    assert status["air_unit"].locked is (stage != 4)
 
 
 def test_data_dir(tmp_path: Path) -> None:
