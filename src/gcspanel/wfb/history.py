@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections import deque
+from array import array
 from dataclasses import dataclass
 
 from gcspanel.wfb.model import linear_mean_db
@@ -13,18 +13,28 @@ _MAX_CAPACITY = 20000
 
 
 class Series:
-    """The newest `capacity` samples of one value. Times must not decrease between appends."""
+    """The newest `capacity` samples of one value. Times must not decrease between appends.
+
+    All memory is taken at the start, so that memory use does not grow while the window fills.
+    """
 
     def __init__(self, capacity: int) -> None:
         if capacity < 1:
             raise ValueError("capacity must be at least 1")
-        self._samples: deque[tuple[float, float | None]] = deque(maxlen=capacity)
+        self._capacity = capacity
+        self._times = array("d", bytes(8 * capacity))
+        self._values = array("d", bytes(8 * capacity))  # NaN is a gap
+        self._next = 0  # where the next sample goes; the oldest sample once the ring is full
+        self._count = 0
 
     def append(self, t_mono: float, value: float | None) -> None:
         """Add a sample. `None` draws a gap, and so does a value that is not finite."""
-        if value is not None and not math.isfinite(value):
-            value = None
-        self._samples.append((t_mono, value))
+        if value is None or not math.isfinite(value):
+            value = math.nan
+        self._times[self._next] = t_mono
+        self._values[self._next] = value
+        self._next = (self._next + 1) % self._capacity
+        self._count = min(self._count + 1, self._capacity)
 
     def window(
         self, now: float, window_s: float
@@ -33,18 +43,20 @@ class Series:
         xs: list[float] = []
         ys: list[float | None] = []
         # From the newest end, so the cost follows the window and not the capacity.
-        for t_mono, value in reversed(self._samples):
-            x = t_mono - now
+        for back in range(1, self._count + 1):
+            index = (self._next - back) % self._capacity
+            x = self._times[index] - now
             if x > 0:
                 continue
             if x < -window_s:
                 break
+            value = self._values[index]
             xs.append(x)
-            ys.append(value)
+            ys.append(None if math.isnan(value) else value)
         return tuple(reversed(xs)), tuple(reversed(ys))
 
     def __len__(self) -> int:
-        return len(self._samples)
+        return self._count
 
 
 @dataclass(frozen=True)

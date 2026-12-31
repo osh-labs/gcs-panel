@@ -318,6 +318,8 @@ class LinkMonitor:
         stream.antennas = antenna_views(record)
         stream.best = best_antenna(stream.antennas)
 
+        if record.stream_id != self._cfg.wfb.primary_stream:
+            return  # only the primary stream is plotted, so only it needs a history
         best = None if stream.best is None else stream.best.entry
         values: dict[str, float | None] = {
             "loss_before": _percent(metrics.loss_before_fec),
@@ -336,8 +338,7 @@ class LinkMonitor:
             values.setdefault(name, None)
         for name, value in values.items():
             stream.history.add(name, t_mono, value)
-        if record.stream_id == self._cfg.wfb.primary_stream:
-            self._plots = None
+        self._plots = None
 
     def _handle_tx(self, record: TxRecord, t_mono: float) -> None:
         stream = self._stream(record.stream_id)
