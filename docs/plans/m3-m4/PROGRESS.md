@@ -7,7 +7,7 @@ Current wave: 5 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S13, S17 as they finish; then S16, S20.
+Merge S13 and the S18 fix; then S16, S20.
 
 ## Slices
 
@@ -29,7 +29,7 @@ Merge S13, S17 as they finish; then S16, S20.
 | S14 | SSH transport (M4) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | eb7ccb0 | pass | Sudoers staging finding fixed in eb7ccb0; re-review pass |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
-| S17 | Bench service (M4) | 6 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S17 | | | | |
+| S17 | Bench service (M4) | 6 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | 203f800 | pass | |
 | S18 | Bench page (M4) | 6 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | ef59ec2 | pass | Review BLOCKING: an open dialog can show old file values; sent back to the slice agent |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | todo | | | | | Merges first in wave 7: M3 checkpoint |
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | todo | | | | | |
@@ -48,7 +48,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 | 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | 0f6f222 | pass (112) |
 | 4 | `tests/core/control/test_service.py` | 80e0827 | pass (47) |
 | 5 | `tests/core/test_engine_contract.py` | | |
-| 6 | `tests/core/airunit/test_service.py` | | |
+| 6 | `tests/core/airunit/test_service.py` | 203f800 | pass (45) |
 | 7 | `tests/core/test_engine_contract.py` | | |
 
 ## Integration
