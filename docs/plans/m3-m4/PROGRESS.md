@@ -25,7 +25,7 @@ Merge S16, S20 and the S18 fix; then S19, S21.
 | S10 | Ground controls service (M3) | 4 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S10 | 80e0827 | 64f34cf | pass | Early-read confirm finding fixed in 64f34cf; re-review pass |
 | S11 | Application launcher (M3) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S12 | 6aed120 | 6aed120 | pass | |
-| S13 | Ground controls in the engine (M3) | 5 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S13 | cb6e01b | cb6e01b | pass | |
+| S13 | Ground controls in the engine (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S13 | cb6e01b | cb6e01b | pass | |
 | S14 | SSH transport (M4) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | eb7ccb0 | pass | Sudoers staging finding fixed in eb7ccb0; re-review pass |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S16 | | | | |
