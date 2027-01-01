@@ -43,7 +43,7 @@ class StatusStrip(QWidget):
         self.snr_label = _label()
         self.clock_label = _label()
         self._mismatch = False
-        layout = QHBoxLayout(self)
+        self._layout = layout = QHBoxLayout(self)
         layout.setContentsMargins(theme.SPACING_PX, 0, theme.SPACING_PX, 0)
         layout.setSpacing(_GAP_PX)
         layout.addWidget(self.badge)
@@ -133,7 +133,7 @@ class StatusStrip(QWidget):
             )
             if widget is not None and not widget.isHidden()
         ]
-        inner = self.layout().contentsMargins()
+        inner = self._layout.contentsMargins()
         edges = margins.left() + margins.right() + inner.left() + inner.right()
         return edges + sum(shown) + _GAP_PX * len(shown)
 
