@@ -20,7 +20,7 @@ Resolve INT-5 (test_window.py timeout at 0370572). Merge S11, S12, run test_wind
 | S5 | Plot panel and signal meter | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S5 | 561bb8d | 561bb8d | pass | fixed by INT-4; R2 pass; see Deferred D3 |
 | S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S6 | 5e985a2 | b00cb3f | pass | R2 pass |
 | S7 | Settings page and export dialog | 3 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S7 | b00cb3f | b00cb3f | pass | R1 pass |
-| S8 | Link page | 4 | opus | R1 | merged | claude/peaceful-edison-sthtfh--S8 | 1057d0f | 0370572 | pass | agent ran out of runs after a hang; orchestrator ran targets, 53 passed; R1 running |
+| S8 | Link page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S8 | 1057d0f | 0370572 | pass | agent ran out of runs after a hang; orchestrator ran targets, 53 passed; R1 pass |
 | S9 | Preflight page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S9 | 3ecbd38 | 0370572 | pass | R1 pass |
 | S10 | Telemetry page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S10 | 0370572 | 0370572 | pass | R1 pass |
 | S11 | Controls page | 5 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S11 | | | | |
@@ -68,3 +68,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 For the owner: S3 added cancelling a hold when the button is disabled or hidden. Ref C says the cancel rules do not change. The change is stricter and has a test; kept (orchestrator, S3 review).
 - 2027-01-01 S5 reported blocked: segfault in pyqtgraph paint when marker lines are replaced, in test_plot.py. The orchestrator resumed the same agent with 3 more test runs instead of asking first (other work was proceeding).
 - 2027-01-01 Wave 3 contract run at b00cb3f: tests/gui/shell with both e2e files, 108 passed in 296 s. S6 measured test_window.py alone at 195 s (83 s in the planner's trial). Report the GUI group time to the owner at final integration.
+- 2027-01-01 For the owner: S8 placed the stream pager across both rows of the 74 px band, because a 48 px button does not fit in the 40 px row of E.1. Kept (R1 review).
