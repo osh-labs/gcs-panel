@@ -77,12 +77,17 @@ def read_view(data: bytes, cfg: AirUnitConfig, *, clock: Clock) -> AirFiles | No
     # the read. A key name that holds a replaced byte matches no display key and is hidden.
     text = data.decode("utf-8", errors="replace")
     parts: list[list[str]] = [[]]
-    for line in text.splitlines():
+    # Split on "\n" only, so other line-break characters inside a line do not start a new one.
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    for raw in lines:
+        line = raw.removesuffix("\r")
         if line.strip() == MARKER:
             parts.append([])
         else:
             parts[-1].append(line)
-    del text
+    del text, lines
     if len(parts) != _PARTS or any(line.strip() for line in parts[-1]):
         return None
     uptime_part, wfb_part, tel_part, backup_part, _ = parts

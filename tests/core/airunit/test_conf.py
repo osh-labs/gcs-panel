@@ -201,3 +201,23 @@ def test_result_is_frozen(cfg: AirUnitConfig, clock: FakeClock) -> None:
         v.hidden = 0  # type: ignore[misc]
     with pytest.raises(TypeError):
         v.wfb["channel"] = "1"  # type: ignore[index]
+
+
+@pytest.mark.parametrize(
+    "sep", ["\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
+)
+def test_only_newline_splits_lines(sep: str, cfg: AirUnitConfig, clock: FakeClock) -> None:
+    wfb = f"# comment{sep}channel=1{sep}link_id=9\nchannel=165\n"
+    tel = f"#{sep}router=evil\nrouter=mavfwd\n"
+    v = view(output(wfb=wfb, tel=tel), cfg, clock)
+    assert v.channel == 165
+    assert dict(v.wfb) == {"channel": "165"}
+    assert dict(v.telemetry) == {"router": "mavfwd"}
+    assert v.hidden == 0
+
+
+def test_crlf_lines(cfg: AirUnitConfig, clock: FakeClock) -> None:
+    data = output(wfb="channel=161\r\ndriver_txpower_override=5\r\n").replace(b"\n", b"\r\n")
+    v = view(data, cfg, clock)
+    assert v.channel == 161 and v.power_index == 5
+    assert dict(v.telemetry) == {"router": "mavfwd", "channels": "8"}

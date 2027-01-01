@@ -57,6 +57,10 @@ def check_op(op: RemoteOp, cfg: AirUnitConfig) -> str | None:
     """Return `None` when the operation is allowed, else the reason it is refused."""
     if not _path_ok(cfg.wfb_file) or not _path_ok(cfg.telemetry_file):
         return "an air unit file path in configuration is not allowed"
+    wfb, tel = cfg.wfb_file, cfg.telemetry_file
+    if tel in (wfb, wfb + BACKUP_SUFFIX) or wfb == tel + BACKUP_SUFFIX:
+        # The telemetry file would be written by Backup, SetKey, or Restore (F-405).
+        return "the air unit telemetry file and WFB file in configuration overlap"
     if isinstance(op, SetKey):
         if not isinstance(op.key, str) or op.key not in WRITABLE_KEYS:
             return "the key is not one the panel may change"
