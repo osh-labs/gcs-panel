@@ -193,8 +193,8 @@ def test_five_other_sources_are_stepped_through(page: TelemetryPage) -> None:
     for _ in range(5):
         seen.append(page._source_title.full_text)
         click(page._source_button)
-    assert seen == [f"Other {s}/1" for s in range(50, 54)] + ["Other 42/190"]
-    assert page._source_title.full_text == "Other 50/1"
+    assert seen == ["Other 42/190"] + [f"Other {s}/1" for s in range(50, 54)]
+    assert page._source_title.full_text == "Other 42/190"
     assert page._source_button.text() == "NEXT 1/5"
 
 
@@ -258,7 +258,8 @@ def test_selected_row_is_marked(page: TelemetryPage) -> None:
 
 def test_pause_freezes_table_log_and_detail_and_the_cells_stay_live(page: TelemetryPage) -> None:
     page.apply_telemetry(telemetry())
-    click(page._rows[0])
+    click(page._rows[1])  # HEARTBEAT, after ATTITUDE
+    assert page._detail.title.full_text == "HEARTBEAT"
     click(page._pause)
     assert page._pause.text() == "RESUME"
     armed = replace(DISARMED, state=ArmedState.ARMED)

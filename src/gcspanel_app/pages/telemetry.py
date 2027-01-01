@@ -196,7 +196,7 @@ class TelemetryPage(QWidget):
             self._rows.append(row)
             table.addWidget(row)
         table.addStretch(1)
-        table.addSpacing(theme.SPACING_PX)
+        table.addSpacing(theme.SPACING_PX // 2)
         footer = QHBoxLayout()
         footer.setSpacing(theme.SPACING_PX)
         self._note = ElidedLabel(dim=True)
@@ -219,7 +219,7 @@ class TelemetryPage(QWidget):
         layout.setSpacing(theme.SPACING_PX)
         self._filter_segments = Segments([text for text, _ in _FILTERS])
         self._filter_segments.chosen.connect(lambda i: self._set_filter(_FILTERS[i][1]))
-        self._filter_buttons = {
+        self._filter_buttons: dict[str, TouchButton] = {
             value: self._filter_segments.button(i) for i, (_, value) in enumerate(_FILTERS)
         }
         self._view_segments = Segments(["TYPES", "LOG"])
@@ -500,7 +500,12 @@ class _Columns(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(theme.SPACING_PX * 3 // 2, 0, theme.SPACING_PX * 3 // 2, 0)
         layout.setSpacing(theme.SPACING_PX)
-        advance = QFontMetrics(theme.body_font()).horizontalAdvance
+        metrics = QFontMetrics(theme.body_font(bold=True))
+
+        def advance(text: str) -> int:
+            # As a label measures its text, with a pixel to spare for rounding.
+            return metrics.size(0, text).width() + 2
+
         # Fixed columns, so that the numbers do not move while they change.
         self.name.setFixedWidth(advance("0" * _NAME_CHARS))
         for label, widest in (
@@ -526,7 +531,7 @@ class _TableHeader(_Columns):
         self.rate.setText("RATE")
         self.fields.show_text("FIELDS")
         self.set_log_view(False)
-        self.setFixedHeight(theme.lines_height(self.source.fontMetrics(), 1) + 4)
+        self.setFixedHeight(theme.lines_height(self.source.fontMetrics(), 1))
 
     def set_log_view(self, log_view: bool) -> None:
         self.when.setText("TIME" if log_view else "AGE")
