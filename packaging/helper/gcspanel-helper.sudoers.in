@@ -1,0 +1,11 @@
+# sudoers rule for starting the GCS Panel root helper with `sudo -n`. Template: no script installs
+# it. [PROPOSED]: not yet installed or run on the ground station (gap G10).
+#
+# Use it only when the panel's [controls] launch is "sudo" and pkexec is not used. Replace @USER@
+# with the login name of the panel user, then install the result by hand with visudo as
+# /etc/sudoers.d/gcspanel-helper, owned by root, mode 0440. Do not commit the result: it holds a
+# local user name.
+#
+# Effect: that user may run this one program as root without a password, and nothing else. The
+# helper checks its arguments and its configuration again on every call.
+@USER@ ALL=(root) NOPASSWD: /usr/local/libexec/gcspanel-helper

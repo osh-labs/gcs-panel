@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  polkit action for starting the GCS Panel root helper with pkexec. Template: no script installs
+  it. [PROPOSED]: not yet installed or run on the ground station (gap G10).
+
+  Installed by hand as /usr/share/polkit-1/actions/org.gcspanel.helper.policy, owned by root,
+  mode 0644.
+
+  Effect: the user of an active local session may run the helper, and so its five commands
+  (link-start, link-stop, link-restart, set-power, reload-driver), without a password. The owner
+  accepted this in PRD Q6. Inactive and remote sessions are refused. The action covers this one
+  program path only; the helper checks its arguments and its configuration again on every call.
+-->
+<policyconfig>
+  <vendor>GCS Panel</vendor>
+  <action id="org.gcspanel.helper">
+    <description>Run a fixed link command of the GCS Panel</description>
+    <message>GCS Panel wants to run a fixed link command as root</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/gcspanel-helper</annotate>
+  </action>
+</policyconfig>
