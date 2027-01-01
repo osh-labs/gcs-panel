@@ -289,3 +289,25 @@ def test_low_strip_shows_end_labels_without_overlap(qtbot: QtBot) -> None:
         low, high = min(values), max(values)
         # The lowest and highest labels are near the ends of the range.
         assert low <= -80 and high >= -60
+
+
+def test_markers_replaced_many_times(qtbot: QtBot) -> None:
+    """Replacing markers while the plot paints must never crash, with or without flags."""
+    panels = [strip(qtbot, 150), strip(qtbot, 150, flags=False), PlotPanel("Loss", "%")]
+    qtbot.addWidget(panels[2])
+    panels[2].show()
+    for panel in panels:
+        for i in range(60):
+            count = i % 5
+            panel.set_markers([(-10.0 * (k + 1) - i, i + k) for k in range(count)])
+            if i % 7 == 0:
+                panel.set_marker_labels({i: f"M{i:02d} FLICKER"})
+            qtbot.wait(1)
+            assert not panel.grab().isNull()
+            assert panel.marker_numbers() == tuple(i + k for k in range(count))
+        shown = [line for line in panel._marker_pool if line.isVisible()]
+        assert len(shown) == len(panel.marker_numbers())
+        assert len(panel._marker_pool) <= 4
+    flagged = panels[0]
+    flagged.set_markers([(-5.0, 9)])
+    assert flagged._markers[0].flag.toPlainText() == "M09"

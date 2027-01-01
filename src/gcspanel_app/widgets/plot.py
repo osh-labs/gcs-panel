@@ -81,8 +81,7 @@ class _Marker:
     @property
     def flag(self) -> Any:
         """The flag, or None without flags."""
-        # Only the line holds its flag, as pyqtgraph does: Python that deletes a flag after its
-        # line has already deleted it ends the process.
+        # Only the line holds its flag, as pyqtgraph does.
         return getattr(self.line, "label", None)
 
 
@@ -106,6 +105,9 @@ class PlotPanel(QWidget):
         self._flags = flags
         self._series: dict[str, _Series] = {}
         self._markers: list[_Marker] = []
+        # Marker lines are never removed or deleted, only hidden and used again: pyqtgraph ends
+        # the process when a removed line with a flag is freed while the scene still paints.
+        self._marker_pool: list[Any] = []
         self._marker_labels: dict[int, str] = {}
         self._window = 300.0
         self._y_fixed: tuple[float, float] | None = None
@@ -232,9 +234,16 @@ class PlotPanel(QWidget):
     def set_markers(self, markers: Sequence[tuple[float, int]]) -> None:
         """Show the given (x, number) markers and no others."""
         if [number for _, number in markers] != [marker.number for marker in self._markers]:
-            for marker in self._markers:
-                self._left.removeItem(marker.line)
-            self._markers = [self._create_marker(number) for _, number in markers]
+            while len(self._marker_pool) < len(markers):
+                self._marker_pool.append(self._create_marker_line())
+            self._markers = []
+            for (_, number), line in zip(markers, self._marker_pool, strict=False):
+                self._markers.append(_Marker(number, line))
+                if line.label is not None:
+                    line.label.setText(self._flag_text(number), color=theme.MARKER)
+                line.show()
+            for line in self._marker_pool[len(markers) :]:
+                line.hide()
         for (x, _), marker in zip(markers, self._markers, strict=True):
             marker.x = x
             marker.line.setValue(x)
@@ -315,7 +324,7 @@ class PlotPanel(QWidget):
         view.removeItem(series.dots)
         self._left.removeItem(series.label)
 
-    def _create_marker(self, number: int) -> _Marker:
+    def _create_marker_line(self) -> Any:
         line = pg.InfiniteLine(
             angle=90,
             movable=False,
@@ -326,7 +335,7 @@ class PlotPanel(QWidget):
             # A child of the line, so that it goes with the line.
             flag = _Flag(
                 line,
-                text=self._flag_text(number),
+                text="",
                 position=_FLAG_POSITION,
                 color=theme.MARKER,
                 border=pg.mkPen(theme.MARKER, width=1),
@@ -336,7 +345,7 @@ class PlotPanel(QWidget):
             flag.setZValue(25)
             line.label = flag
         self._left.addItem(line, ignoreBounds=True)
-        return _Marker(number, line)
+        return line
 
     def _flag_text(self, number: int) -> str:
         return self._marker_labels.get(number) or f"M{number:02d}"
