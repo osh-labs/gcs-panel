@@ -7,7 +7,7 @@ Current wave: 9 of 9 (all slices verified)   Max parallel: 3
 
 ## Next step
 
-Final integration (INT-2, mode final).
+Owner review of M3 and M4. No pull request unless the owner asks.
 
 ## Slices
 
@@ -53,15 +53,15 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Integration
 
-- [ ] All slices merged
+- [x] All slices merged
 - [x] M3 checkpoint SHA recorded (merge of S19)
-- [ ] Deferred items applied
-- [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______ wall time ______
-- [ ] Helper under Python 3.14 (information): ______
-- [ ] Informational soak: slope ______
-- [ ] Tracked defaults confirmed locked (PLAN.md 6.3 step 7)
-- [ ] Acceptance documents filled (`docs/m3-acceptance.md`, `docs/m4-acceptance.md`)
-- [ ] Stopped for owner review. Pull request only if the owner asks
+- [x] Deferred items applied (D6; D1 to D5 deliberately left open for the owner)
+- [x] Full suite run (gui group, then core group without PySide6): SHA 0e2d422 result pass, no re-run; wall time gui 211 s (soak running at the same time), core 23 s
+- [x] Helper under Python 3.14 (information): 3.14.6, one JSON line with code USAGE, exit 2
+- [x] Informational soak: slope 0.483 MB/h (15 min after 5 min warmup, simulator; information only, not N-4 evidence)
+- [x] Tracked defaults confirmed locked (PLAN.md 6.3 step 7)
+- [x] Acceptance documents filled (`docs/m3-acceptance.md`, `docs/m4-acceptance.md`)
+- [x] Stopped for owner review. Pull request only if the owner asks
 
 ## Deferred
 
@@ -71,6 +71,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D4 (owner, not blocking) S7 review: a launcher start failure such as a permission error is reported as "no answer in time"
 - D5 (owner, not blocking) S14 review: the shell test guard checks only the first word of a command string; checking the whole string against the transport patterns would be stronger
 - D6 (applied, 0067c04) S20 review: `BenchService.close` now closes its action log
+- D7 (owner, finding) final integration: the two test groups took 211 s and 23 s, over the 3-minute CI budget; the soak ran at the same time, so the gui time is probably inflated
 
 ## Blocked
 
@@ -83,6 +84,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Integrator log
 
 - INT-1 (cross-slice): D6 applied, merged 0067c04, 70 targeted tests pass
+- INT-2 (final): full suite pass at 0e2d422; acceptance documents filled; merged 5e2e949
 
 ## Decisions
 
