@@ -70,7 +70,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D3 (owner, not blocking) S4 review: no signal handling; a SIGTERM between stop and start in `reload-driver` leaves the link stopped
 - D4 (owner, not blocking) S7 review: a launcher start failure such as a permission error is reported as "no answer in time"
 - D5 (owner, not blocking) S14 review: the shell test guard checks only the first word of a command string; checking the whole string against the transport patterns would be stronger
-- D6 (final integration) S20 review: `BenchService.close` does not close its action log, so one file handle stays open until exit
+- D6 (applied, 0067c04) S20 review: `BenchService.close` now closes its action log
 
 ## Blocked
 
@@ -82,7 +82,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Integrator log
 
-- (none)
+- INT-1 (cross-slice): D6 applied, merged 0067c04, 70 targeted tests pass
 
 ## Decisions
 
