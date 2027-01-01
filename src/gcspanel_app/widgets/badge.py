@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from gcspanel_app import theme
 
-_ICON_PX = 24
+_ICON_PX = 18
 
 
 class _ShapeIcon(QWidget):
@@ -21,7 +21,7 @@ class _ShapeIcon(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color = QColor(self.style_.color)
-        box = QRectF(self.rect()).adjusted(3, 3, -3, -3)
+        box = QRectF(self.rect()).adjusted(2, 2, -2, -2)
         shape = self.style_.shape
         if shape in ("circle", "square", "triangle", "diamond"):
             painter.setPen(Qt.PenStyle.NoPen)
@@ -39,7 +39,7 @@ class _ShapeIcon(QWidget):
                 top = QPointF(box.center().x(), box.top())
                 painter.drawPolygon(QPolygonF([top, box.bottomRight(), box.bottomLeft()]))
         else:
-            painter.setPen(QPen(color, 4))
+            painter.setPen(QPen(color, 3))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             if shape == "ring":
                 painter.drawEllipse(box.adjusted(1, 1, -1, -1))
@@ -72,6 +72,16 @@ class StateBadge(QWidget):
             layout.addWidget(label)
         layout.addStretch(1)
         self.set_state("")
+
+    def set_small(self, small: bool) -> None:
+        """Use the 14 px text, for a badge in a dense row, or the 16 px text again."""
+        if small:
+            self._text.setFont(theme.small_font(bold=True))
+            self._detail.setFont(theme.small_font())
+        else:
+            self._text.setFont(theme.body_font(bold=True))
+            self._detail.setFont(theme.body_font())
+        self.updateGeometry()
 
     def set_state(self, state: str, detail: str = "") -> None:
         style = theme.state_style(state)
