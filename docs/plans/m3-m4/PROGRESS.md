@@ -20,7 +20,7 @@ Merge S7, S9, S11 as they finish; then S10, S12, S14.
 | S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S7 | | | | |
-| S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 8196dd8 | pass | |
+| S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 8196dd8 | pass | Review pass; two minor defects sent back to the slice agent |
 | S9 | Controls page (M3) | 3 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S9 | | | | |
 | S10 | Ground controls service (M3) | 4 | opus | R2 | todo | | | | | |
 | S11 | Application launcher (M3) | 4 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S11 | | | | Dropped first if the session is cut |
