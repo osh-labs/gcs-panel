@@ -48,7 +48,7 @@ from gcspanel.sim.wfb_server import SimServer
 from gcspanel.system.readers import SystemReaders
 from gcspanel.wfb.client import StatsClient
 from gcspanel_app.app import build_window
-from gcspanel_app.pages.bench import PROPS_TEXT, READ_TEXT, RESTORE_TEXT, BenchPage
+from gcspanel_app.pages.bench import PROPS_TEXT, READ_TEXT, RESTORE_BUTTON_TEXT, BenchPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow
 from gcspanel_app.widgets import ConfirmHoldDialog, HoldButton, TouchButton
@@ -294,7 +294,7 @@ class Panel:
         assert hold.isEnabled()
         signal = (
             self.page.restoreRequested
-            if button.text() == RESTORE_TEXT
+            if button.text() == RESTORE_BUTTON_TEXT
             else self.page.changeRequested
         )
         with self.qtbot.waitSignal(signal, timeout=1000):
@@ -379,11 +379,10 @@ def test_opening_reads_once_and_shows_display_keys_only(
         panel.pump(beat="disarmed", advance_s=0.5)
     assert _reads(panel) == 1
     assert panel.fake.ops == [ReadFiles()]
-    wfb = panel.page._wfb_values.full_text
-    assert f"{KEY_CHANNEL}: 132" in wfb
-    assert f"{KEY_POWER}: 58" in wfb
-    telemetry = panel.page._telemetry_values.full_text
-    assert "router: mavfwd" in telemetry and "channels: 8" in telemetry
+    rows = panel.page._values.texts()
+    assert (KEY_CHANNEL, "132") in rows
+    assert (KEY_POWER, "58") in rows
+    assert ("router", "mavfwd") in rows and ("channels", "8") in rows
     text = panel.window_text()
     assert "SYNTHETIC" not in text
     assert "link_id" not in text
@@ -396,14 +395,14 @@ def test_change_buttons_need_the_propellers_confirmation(
 ) -> None:
     panel = make_panel()
     _disarmed(panel)
-    change = panel.button("165")
+    change = panel.button("TO 165...")
     assert not change.isEnabled()
     QTest.mouseClick(change, LEFT)
     panel.pump(beat="disarmed")
     assert panel.page._dialog is None or not panel.page._dialog.isVisible()
     assert panel.fake.ops == [ReadFiles()]
     panel.props_off()
-    assert panel.button("165").isEnabled()
+    assert panel.button("TO 165...").isEnabled()
 
 
 def test_channel_change_shows_each_step_and_ends_confirmed(
@@ -412,7 +411,7 @@ def test_channel_change_shows_each_step_and_ends_confirmed(
     panel = make_panel()
     _disarmed(panel)
     panel.props_off()
-    panel.confirm(panel.button("165"))
+    panel.confirm(panel.button("TO 165..."))
     seen: set[str] = set()
     last: BenchResult | None = None
     for _ in range(MAX_PUMPS):
@@ -443,7 +442,7 @@ def test_channel_change_without_the_simulator_ends_file_only(
     panel = make_panel(link=False)
     _disarmed(panel)
     panel.props_off()
-    panel.confirm(panel.button("165"))
+    panel.confirm(panel.button("TO 165..."))
     last = panel.run_to_end()
     assert last.outcome is BenchOutcome.FILE_ONLY, last.detail
     assert panel.page._result_badge.state_text() == "FILE ONLY"
@@ -457,7 +456,7 @@ def test_power_change_shows_the_file_value_first_and_the_ground_note_below(
     panel = make_panel(channel=165, power_index=5)
     _disarmed(panel)
     panel.props_off()
-    panel.confirm(panel.button("index 10"))
+    panel.confirm(panel.button("TO 10..."))
     last = panel.run_to_end()
     assert last.op is BenchOp.SET_POWER
     assert last.outcome is BenchOutcome.CONFIRMED, last.detail
@@ -480,12 +479,12 @@ def test_restore_after_a_power_change_returns_the_earlier_value(
     panel = make_panel(channel=165, power_index=5)
     _disarmed(panel)
     panel.props_off()
-    panel.confirm(panel.button("index 10"))
+    panel.confirm(panel.button("TO 10..."))
     assert panel.run_to_end().outcome is BenchOutcome.CONFIRMED
     assert panel.fake.radio_power_index == 10
     if not panel.bench().props_off:
         panel.props_off()
-    panel.confirm(panel.button(RESTORE_TEXT))
+    panel.confirm(panel.button(RESTORE_BUTTON_TEXT))
     last = panel.run_to_end()
     assert last.op is BenchOp.RESTORE
     assert last.outcome is BenchOutcome.CONFIRMED, last.detail
@@ -499,7 +498,7 @@ def test_restore_of_a_backup_with_channel_132_fails_at_the_read_step_with_the_re
     panel = make_panel(power_index=5)
     _disarmed(panel)
     panel.props_off()
-    panel.confirm(panel.button("165"))
+    panel.confirm(panel.button("TO 165..."))
     assert panel.run_to_end().outcome is BenchOutcome.CONFIRMED
     files = panel.bench().files
     assert files is not None and files.backup_channel == 132
@@ -507,7 +506,7 @@ def test_restore_of_a_backup_with_channel_132_fails_at_the_read_step_with_the_re
         panel.props_off()
     before = list(panel.fake.ops)
     wfb_before = panel.fake.wfb_text
-    panel.confirm(panel.button(RESTORE_TEXT))
+    panel.confirm(panel.button(RESTORE_BUTTON_TEXT))
     last = panel.run_to_end()
     assert last.op is BenchOp.RESTORE
     # Ref F.4: the read step checks the backup against the allowlists and ends FAILED (O13).
@@ -545,7 +544,7 @@ def test_last_known_armed_blocks_until_a_disarmed_heartbeat(
     panel.pump()
     assert panel.badges()[1] == "UNKNOWN"
     assert panel.page._gate_badge.state_text() == "BLOCKED"
-    assert "last known state is ARMED" in panel.page._gate_reason.full_text
+    assert "last known state is ARMED" in " ".join(panel.page._banner.line_texts())
     _all_disabled(panel)
     _press_everything(panel, None)
     assert panel.fake.ops == []
@@ -556,14 +555,14 @@ def test_last_known_armed_blocks_until_a_disarmed_heartbeat(
     panel.pump_until(lambda _snap: panel.badges()[1] == "UNKNOWN", advance_s=0.1)
     panel.pump()
     assert panel.bench().gate.permit is Permit.ALLOWED
-    assert panel.page._gate_reason.full_text.startswith("no heartbeat")
+    assert panel.page._banner.line_texts()[0].startswith("no heartbeat")
     assert panel.fake.ops == []  # the read at opening was blocked
     QTest.mouseClick(panel.button(READ_TEXT), LEFT)
     panel.pump_until(lambda snap: snap.bench is not None and snap.bench.files is not None)
     assert panel.fake.ops == [ReadFiles()]
-    assert not panel.button("165").isEnabled()
+    assert not panel.button("TO 165...").isEnabled()
     panel.props_off()
-    panel.confirm(panel.button("165"))
+    panel.confirm(panel.button("TO 165..."))
     last = panel.run_to_end(beat=None)
     assert last.op is BenchOp.SET_CHANNEL
     assert last.outcome not in {BenchOutcome.REFUSED, BenchOutcome.FAILED}, last.detail
@@ -578,7 +577,14 @@ def test_tracked_defaults_show_no_control_and_run_nothing(
     panel.pump(beat="disarmed")
     assert panel.bench().locked
     texts = {b.text() for b in panel.page.findChildren(QPushButton)}
-    assert not texts & {PROPS_TEXT, READ_TEXT, RESTORE_TEXT, "165", "index 5", "index 10"}
+    assert not texts & {
+        PROPS_TEXT,
+        READ_TEXT,
+        RESTORE_BUTTON_TEXT,
+        "TO 165...",
+        "TO 5...",
+        "TO 10...",
+    }
     assert panel.page.findChildren(HoldButton) == []
     assert "LOCKED" in panel.page._lock_badge.state_text()
 
@@ -602,11 +608,11 @@ def test_action_log_holds_intent_steps_and_result_without_the_address(
     panel = make_panel(channel=165, power_index=5)
     _disarmed(panel)
     panel.props_off()
-    panel.confirm(panel.button("index 10"))
+    panel.confirm(panel.button("TO 10..."))
     panel.run_to_end()
     if not panel.bench().props_off:
         panel.props_off()
-    panel.confirm(panel.button("165"))  # already set: nothing changed on the air unit
+    panel.confirm(panel.button("TO 165..."))  # already set: nothing changed on the air unit
     panel.run_to_end()
     lines = panel.log_lines()
     numbers = sorted({line["number"] for line in lines if line["kind"] == "bench_intent"})

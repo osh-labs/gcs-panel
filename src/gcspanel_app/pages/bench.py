@@ -4,17 +4,20 @@ The page reads snapshots and emits signals. It starts no process and opens nothi
 shows as the state of the air unit is a value read from its files (rule 4). A requested value is
 shown only while its operation runs, and it is labeled "requested". No address, host name, key
 path, or file path is ever shown.
+
+Layout (Ref E.5 of the ui-signal plan): the banner with the gate, then 01 AIR UNIT beside
+02 CHANGE SETTINGS, then 03 LAST OPERATION. The lowest part of the page holds no button, so the
+marker sheet of the shell never covers a change, restore, or read button.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QHideEvent, QResizeEvent, QShowEvent
+from PySide6.QtGui import QHideEvent, QShowEvent
 from PySide6.QtWidgets import (
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -36,25 +39,36 @@ from gcspanel.control.types import Permit
 from gcspanel.mavlink.types import ArmedView
 from gcspanel_app import theme
 from gcspanel_app.widgets import ConfirmHoldDialog, Pager, StateBadge, TouchButton
+from gcspanel_app.widgets.banner import Banner
+from gcspanel_app.widgets.buttons import no_keyboard
+from gcspanel_app.widgets.labels import ElidedLabel, age_text, set_dim, text_label
+from gcspanel_app.widgets.panel import KeyValueRows, Panel
 
 NOT_AVAILABLE = "not available"
-DEMO_TEXT = "DEMO: simulated, nothing is changed"
+DEMO_TEXT = "DEMO: simulated, nothing changed"
 LOG_TEXT = "action log cannot be written: actions are refused"
 UNLOCK_TEXT = "unlocked by the M5 stage 4 validation"
-NOT_CONFIGURED_TEXT = (
-    "Air unit is not configured. Set the address, the key file, and the host key file in "
-    "local configuration."
+NOT_CONFIGURED_LINES = (
+    "Air unit is not configured.",
+    "Set the address, the key file, and the host key file in local configuration.",
 )
-PROPS_TEXT = "Propellers are off"
-READ_TEXT = "Read"
-RESTORE_TEXT = "Restore backup"
-POWER_NAME = "Air TX power index"
-CHANNEL_NAME = "Channel"
+NOT_CONFIGURED_TEXT = " ".join(NOT_CONFIGURED_LINES)
+PROPS_TEXT = "TAP: PROPELLERS ARE OFF"
+PROPS_ON_TEXT = "CONFIRMED: PROPELLERS ARE OFF"
+READ_TEXT = "READ"
+RESTORE_TEXT = "Restore backup"  # the first line of the restore dialog
+RESTORE_BUTTON_TEXT = "RESTORE..."
+POWER_NAME = "Air TX power index"  # dialog text
+CHANNEL_NAME = "Channel"  # dialog text
+POWER_ROW = "TX POWER INDEX"
+CHANNEL_ROW = "CHANNEL"
+RESTORE_ROW = "RESTORE BACKUP"
 NO_POWER_TEXT = "no power value is allowlisted"
 NOT_READ = "not read yet"
+NO_OPERATION_TEXT = "No operation in this session."
 DIALOG_TITLE = "Change air unit setting"
 RESTART_TEXT = "The air unit restarts. Video and telemetry stop for about 20 s."
-HOLD_TEXT = "Hold to apply"
+HOLD_TEXT = "HOLD TO APPLY"
 
 REASON_PROPS = "confirm that the propellers are off"
 REASON_BUSY = "an operation is running"
@@ -68,8 +82,18 @@ _OP_NAMES: dict[BenchOp, str] = {
     BenchOp.RESTORE: "Restore backup",
 }
 _STEP_COLUMNS = 3
-_PER_PAGE = 6  # change buttons per row before the row is paged
+_MAX_BUTTONS = 5  # change buttons in a row without a pager
+_PER_PAGE = 3  # change buttons per page of a paged row
 _MAX_STEPS = 9
+_MAX_ROWS = 7  # rows of panel 01: display keys, the hidden count, and the backup
+_MAX_KEYS = _MAX_ROWS - 2
+
+# Ref E.5 heights at the minimum window, and the width of panel 01.
+_MIDDLE_PX = 386
+_BOTTOM_PX = 178
+_AIR_UNIT_PX = 500
+_LINE_PX = 34  # the line of a change row that shows the value read
+_BOTTOM_PADDING_PX = 8
 
 
 class BenchPage(QWidget):
@@ -97,14 +121,11 @@ class BenchPage(QWidget):
         self._read_button: TouchButton | None = None
         self._restore_button: TouchButton | None = None
         self._change_buttons: list[TouchButton] = []
-        self._change_reason: _ElidedLabel | None = None
-        self._read_reason: _ElidedLabel | None = None
-        self._restore_reason: _ElidedLabel | None = None
+        self._restore_reason: ElidedLabel | None = None
         self._power_read: QLabel | None = None
         self._channel_read: QLabel | None = None
 
-        self._unavailable = _label()
-        self._unavailable.setText(NOT_AVAILABLE)
+        self._unavailable = text_label(NOT_AVAILABLE)
         self._unavailable.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._body = QWidget()
         outer = QVBoxLayout(self)
@@ -113,98 +134,94 @@ class BenchPage(QWidget):
         outer.addWidget(self._body)
 
         layout = QVBoxLayout(self._body)
-        half = theme.SPACING_PX // 2
-        layout.setContentsMargins(theme.SPACING_PX, half, theme.SPACING_PX, half)
-        layout.setSpacing(half)
+        margin = theme.SPACING_PX
+        layout.setContentsMargins(margin, margin, margin, margin)
+        layout.setSpacing(theme.SPACING_PX)
 
-        # 1. Notice line
-        self._lock_badge = StateBadge()
-        self._notice = _ElidedLabel()
-        self._notice.setStyleSheet(f"color: {theme.ORANGE};")
-        notice = QHBoxLayout()
-        notice.setSpacing(2 * theme.SPACING_PX)
-        notice.addWidget(self._lock_badge)
-        notice.addWidget(self._notice, 1)
-        layout.addLayout(notice)
+        # Banner: the gate, its reasons, why changes or reading are disabled, and the notices.
+        self._banner = Banner()
+        self._gate_badge = self._banner.badge
+        layout.addWidget(self._banner)
 
-        # 2. State line: connection, gate, and the propeller toggle (built with the controls)
+        # Middle row: 01 AIR UNIT and 02 CHANGE SETTINGS. Extra height goes here.
+        middle = QHBoxLayout()
+        middle.setSpacing(theme.SPACING_PX)
+        layout.addLayout(middle, 1)
+
+        air = Panel(1, "AIR UNIT")
+        air.setFixedWidth(_AIR_UNIT_PX)
+        air.setMinimumHeight(_MIDDLE_PX)
         self._connection_badge = StateBadge()
-        self._gate_badge = StateBadge()
-        self._gate_reason = _ElidedLabel(dim=True)
-        self._last_known = _ElidedLabel(dim=True)
-        for badge in (self._connection_badge, self._gate_badge):
-            badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-        self._state_line = QHBoxLayout()
-        self._state_line.setSpacing(2 * theme.SPACING_PX)
-        self._state_line.addWidget(self._connection_badge)
-        self._state_line.addWidget(self._gate_badge)
-        reasons = QVBoxLayout()
-        reasons.setSpacing(0)
-        reasons.addWidget(self._gate_reason)
-        reasons.addWidget(self._last_known)
-        self._state_line.addLayout(reasons, 1)
-        self._props_slot = QHBoxLayout()
-        self._props_slot.setContentsMargins(0, 0, 0, 0)
-        self._state_line.addLayout(self._props_slot)
-        layout.addLayout(self._state_line)
-
-        # 3. Values panel
-        values = QFrame()
-        values.setObjectName("tile")
-        values_layout = QHBoxLayout(values)
-        values_layout.setContentsMargins(*(half,) * 4)
-        values_layout.setSpacing(theme.SPACING_PX)
-        text_column = QVBoxLayout()
-        text_column.setSpacing(0)
-        self._wfb_values = _ElidedLabel()
-        self._telemetry_values = _ElidedLabel()
-        self._values_info = _ElidedLabel(dim=True)
-        self._backup = _ElidedLabel()
-        for widget in (self._wfb_values, self._telemetry_values, self._values_info, self._backup):
-            text_column.addWidget(widget)
-        values_layout.addLayout(text_column, 1)
-        self._read_slot = QVBoxLayout()
+        self._connection_badge.set_small(True)
+        air.add_header_widget(self._connection_badge)
+        self._values = KeyValueRows(_MAX_ROWS, row_px=_LINE_PX)
+        air.body.addWidget(self._values)
+        air.body.addStretch(1)
+        age_row = QHBoxLayout()
+        age_row.setSpacing(theme.SPACING_PX)
+        self._values_info = ElidedLabel(dim=True)
+        age_row.addWidget(self._values_info, 1, Qt.AlignmentFlag.AlignVCenter)
+        self._read_slot = QHBoxLayout()
         self._read_slot.setContentsMargins(0, 0, 0, 0)
-        values_layout.addLayout(self._read_slot)
-        layout.addWidget(values)
+        age_row.addLayout(self._read_slot)
+        air.body.addLayout(age_row)
+        middle.addWidget(air)
 
-        # 4 and 5. Change rows and restore: rebuilt when their structure changes.
+        change = Panel(2, "CHANGE SETTINGS")
+        change.setMinimumHeight(_MIDDLE_PX)
+        self._locked_box = QWidget()
+        locked = QVBoxLayout(self._locked_box)
+        locked.setContentsMargins(0, 0, 0, 0)
+        locked.setSpacing(theme.SPACING_PX)
+        self._lock_badge = StateBadge()
+        self._lock_badge.set_state("LOCKED")
+        self._lock_text = ElidedLabel()
+        self._unlock_text = ElidedLabel(dim=True)
+        self._unlock_text.show_text(UNLOCK_TEXT)
+        for widget in (self._lock_badge, self._lock_text, self._unlock_text):
+            locked.addWidget(widget)
+        locked.addStretch(1)
+        change.body.addWidget(self._locked_box)
+        # The toggle, the change rows, and restore: rebuilt when their structure changes.
         self._actions_slot = QVBoxLayout()
         self._actions_slot.setContentsMargins(0, 0, 0, 0)
         self._actions: QWidget | None = None
-        layout.addLayout(self._actions_slot)
+        change.body.addLayout(self._actions_slot, 1)
+        middle.addWidget(change, 1)
 
-        # 6. Operation panel
-        operation = QFrame()
-        operation.setObjectName("tile")
-        op_layout = QVBoxLayout(operation)
-        op_layout.setContentsMargins(*(half,) * 4)
-        op_layout.setSpacing(0)
+        # 03 LAST OPERATION: the first line, then the steps in three columns, and at the right
+        # the file value over the ground note.
+        operation = Panel(3, "LAST OPERATION", padding=_BOTTOM_PADDING_PX)
+        operation.setFixedHeight(_BOTTOM_PX)
+        operation.body.setSpacing(theme.SPACING_PX // 2)
         self._result_badge = StateBadge()
         self._result_badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-        self._result_detail = _ElidedLabel()
+        self._result_detail = ElidedLabel()
         first = QHBoxLayout()
         first.setSpacing(2 * theme.SPACING_PX)
         first.addWidget(self._result_badge)
         first.addWidget(self._result_detail, 1)
-        op_layout.addLayout(first)
-        steps = QGridLayout()
-        steps.setContentsMargins(0, 0, 0, 0)
-        steps.setHorizontalSpacing(theme.SPACING_PX)
-        steps.setVerticalSpacing(0)
-        self._steps: list[_ElidedLabel] = []
+        operation.body.addLayout(first)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(2 * theme.SPACING_PX)
+        grid.setVerticalSpacing(theme.SPACING_PX // 2)
+        self._steps: list[ElidedLabel] = []
         for index in range(_MAX_STEPS):
-            step = _ElidedLabel(dim=True)
+            step = ElidedLabel(dim=True, font=theme.label_font())
             step.hide()
             self._steps.append(step)
-            steps.addWidget(step, index // _STEP_COLUMNS, index % _STEP_COLUMNS)
-        op_layout.addLayout(steps)
-        self._result_file = _ElidedLabel(dim=True)
-        self._result_ground = _ElidedLabel(dim=True)
-        op_layout.addWidget(self._result_file)
-        op_layout.addWidget(self._result_ground)
+            grid.addWidget(step, index // _STEP_COLUMNS, index % _STEP_COLUMNS)
+        self._result_file = ElidedLabel()
+        self._result_ground = ElidedLabel(dim=True)
+        grid.addWidget(self._result_file, 0, _STEP_COLUMNS)
+        grid.addWidget(self._result_ground, 1, _STEP_COLUMNS)
+        for column in range(_STEP_COLUMNS):
+            grid.setColumnStretch(column, 2)
+        grid.setColumnStretch(_STEP_COLUMNS, 3)
+        operation.body.addLayout(grid)
+        operation.body.addStretch(1)
         layout.addWidget(operation)
-        layout.addStretch(1)
 
         self.apply_bench(None, None)
 
@@ -222,7 +239,7 @@ class BenchPage(QWidget):
         if bench is None:
             return
 
-        self._show_notice(bench)
+        self._show_lock(bench)
         self._show_state(bench, armed)
         self._show_files(bench)
         self._update_controls(bench)
@@ -240,52 +257,36 @@ class BenchPage(QWidget):
 
     # Display
 
-    def _show_notice(self, bench: BenchSnapshot) -> None:
-        if bench.locked:
-            lock = "; ".join(part for part in (bench.lock_text, UNLOCK_TEXT) if part)
-            self._lock_badge.set_state("LOCKED", lock)
-        self._lock_badge.setVisible(bench.locked)
-        shown = (
-            (bench.demo, DEMO_TEXT),
-            (not bench.configured, NOT_CONFIGURED_TEXT),
-            (not bench.log_ok, LOG_TEXT),
-        )
-        notices = [text for on, text in shown if on]
-        self._notice.show_text("  |  ".join(notices))
-        self._notice.setVisible(bool(notices))
+    def _show_lock(self, bench: BenchSnapshot) -> None:
+        self._locked_box.setVisible(bench.locked)
+        self._lock_text.show_text(bench.lock_text)
+        self._lock_text.setVisible(bool(bench.lock_text))
 
     def _show_state(self, bench: BenchSnapshot, armed: ArmedView | None) -> None:
         age = bench.connection_age_s
-        detail = "not checked yet" if age is None else f"checked {_age_text(age)}"
+        detail = "not checked yet" if age is None else f"checked {age_text(age)}"
         self._connection_badge.set_state(bench.connection.value, detail)
-        self._gate_badge.set_state(bench.gate.permit.value)
-        self._gate_reason.show_text(bench.gate.reason)
-        self._last_known.show_text(last_known_text(armed))
+        self._banner.show_state(
+            bench.gate.permit.value,
+            _banner_lines(bench, armed),
+            notice=DEMO_TEXT if bench.demo else "",
+            alarm="" if bench.log_ok else LOG_TEXT,
+        )
 
     def _show_files(self, bench: BenchSnapshot) -> None:
         files = bench.files
         dim = bench.files_stale
         if files is None:
-            self._wfb_values.show_text(NOT_READ)
-            self._telemetry_values.show_text("")
-            self._telemetry_values.hide()
+            self._values.set_rows((("values", NOT_READ), ("panel backup", NOT_READ)), dim=True)
             self._values_info.show_text("")
-            self._backup.show_text("Panel backup: " + NOT_READ)
-            for label in (self._wfb_values, self._backup):
-                _set_dim(label, True)
         else:
-            self._wfb_values.show_text(_pairs(files.wfb))
-            self._telemetry_values.show_text(_pairs(files.telemetry))
-            self._telemetry_values.setVisible(bool(files.telemetry))
-            info = [f"{files.hidden} other keys not shown"]
-            if bench.files_age_s is not None:
-                info.append(f"read {_age_text(bench.files_age_s)}")
+            self._values.set_rows(_value_rows(files), dim=dim)
+            info: list[str] = []
             if dim:
                 info.append("STALE")
+            if bench.files_age_s is not None:
+                info.append(f"read {age_text(bench.files_age_s)}")
             self._values_info.show_text("  ".join(info))
-            self._backup.show_text(_backup_text(files))
-            for label in (self._wfb_values, self._telemetry_values, self._backup):
-                _set_dim(label, dim)
         read_values = (
             (self._power_read, None if files is None else files.power_index),
             (self._channel_read, None if files is None else files.channel),
@@ -294,22 +295,27 @@ class BenchPage(QWidget):
             if read_label is None:
                 continue
             read_label.setText(_number(value))
-            _set_dim(read_label, dim or value is None)
+            set_dim(read_label, dim or value is None)
 
     def _show_result(self, last: BenchResult | None) -> None:
         if last is None:
-            self._result_badge.set_state("", "no operation yet")
-            self._result_detail.show_text("")
+            self._result_badge.set_state("")
+            self._result_badge.hide()
+            self._result_detail.show_text(NO_OPERATION_TEXT)
+            set_dim(self._result_detail, True)
             for step_label in self._steps:
                 step_label.hide()
-            self._result_file.show_text("")
-            self._result_ground.show_text("")
+            for label in (self._result_file, self._result_ground):
+                label.show_text("")
+                label.hide()
             return
         title = f"#{last.number} {_OP_NAMES[last.op]}"
         if last.value is not None:
             title += f" {last.value}"
         self._result_badge.set_state(last.outcome.value, title)
+        self._result_badge.show()
         self._result_detail.show_text(last.detail)
+        set_dim(self._result_detail, False)
         for index, label in enumerate(self._steps):
             if index < len(last.steps):
                 step = last.steps[index]
@@ -322,6 +328,8 @@ class BenchPage(QWidget):
                 label.hide()
         self._result_file.show_text(f"file value: {_number(last.file_value)}")
         self._result_ground.show_text(f"ground: {last.ground_note or theme.NO_VALUE}")
+        for label in (self._result_file, self._result_ground):
+            label.show()
 
     # Controls
 
@@ -331,7 +339,6 @@ class BenchPage(QWidget):
             return
         self._structure = structure
         for slot, widget in (
-            (self._props_slot, self._props_button),
             (self._read_slot, self._read_button),
             (self._actions_slot, self._actions),
         ):
@@ -345,43 +352,52 @@ class BenchPage(QWidget):
         self._restore_button = None
         self._actions = None
         self._change_buttons = []
-        self._change_reason = None
-        self._read_reason = None
         self._restore_reason = None
         self._power_read = None
         self._channel_read = None
         if bench is None or bench.locked:
             return
 
-        props = TouchButton(PROPS_TEXT)
-        props.setCheckable(True)
-        props.clicked.connect(self._on_props_clicked)
-        _no_keyboard(props)
-        self._props_button = props
-        self._props_slot.addWidget(props, 0, Qt.AlignmentFlag.AlignVCenter)
-
         read = TouchButton(READ_TEXT)
         read.clicked.connect(self._on_read)
-        _no_keyboard(read)
+        no_keyboard(read)
         self._read_button = read
         self._read_slot.addWidget(read, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self._actions = QWidget()
-        grid = QGridLayout(self._actions)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(theme.SPACING_PX)
-        grid.setVerticalSpacing(theme.SPACING_PX // 2)
+        column = QVBoxLayout(self._actions)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(theme.SPACING_PX)
+
+        props = TouchButton(PROPS_ON_TEXT)  # the longer text first, so the width never changes
+        props.setText(PROPS_TEXT)
+        props.setCheckable(True)
+        props.toggled.connect(_bind_props_text(props))
+        props.clicked.connect(self._on_props_clicked)
+        no_keyboard(props)
+        self._props_button = props
+        props_row = QHBoxLayout()
+        props_row.addWidget(props)
+        props_row.addStretch(1)
+        column.addLayout(props_row)
+
         rows = (
-            (POWER_NAME, BenchOp.SET_POWER, bench.power_allowlist, "index "),
-            (CHANNEL_NAME, BenchOp.SET_CHANNEL, bench.channel_allowlist, ""),
+            (CHANNEL_ROW, BenchOp.SET_CHANNEL, bench.channel_allowlist),
+            (POWER_ROW, BenchOp.SET_POWER, bench.power_allowlist),
         )
-        for row, (name, op, allowlist, prefix) in enumerate(rows):
-            title = _label(bold=True)
-            title.setText(name)
-            grid.addWidget(title, row, 0)
-            read_value = _label()
-            read_value.setFont(theme.value_font())
-            grid.addWidget(read_value, row, 1)
+        for name, op, allowlist in rows:
+            row = QVBoxLayout()
+            row.setSpacing(0)
+            line = QWidget()
+            line.setFixedHeight(_LINE_PX)
+            line_layout = QHBoxLayout(line)
+            line_layout.setContentsMargins(0, 0, 0, 0)
+            line_layout.setSpacing(2 * theme.SPACING_PX)
+            line_layout.addWidget(text_label(name, dim=True, font=theme.label_font(bold=True)))
+            read_value = text_label(bold=True)
+            line_layout.addWidget(read_value)
+            line_layout.addStretch(1)
+            row.addWidget(line)
             if op is BenchOp.SET_POWER:
                 self._power_read = read_value
             else:
@@ -389,46 +405,40 @@ class BenchPage(QWidget):
             buttons = QHBoxLayout()
             buttons.setSpacing(theme.SPACING_PX)
             if not allowlist:
-                empty = _label(dim=True)
-                empty.setText(NO_POWER_TEXT)
+                empty = text_label(NO_POWER_TEXT, dim=True)
+                empty.setMinimumHeight(theme.TOUCH_PX)
                 buttons.addWidget(empty)
             row_buttons: list[TouchButton] = []
             for value in allowlist:
-                button = TouchButton(f"{prefix}{value}")
+                button = TouchButton(f"TO {value}...")
                 button.clicked.connect(_bind(self._open_change, op, value))
-                _no_keyboard(button)
+                no_keyboard(button)
                 self._change_buttons.append(button)
                 row_buttons.append(button)
                 buttons.addWidget(button)
             buttons.addStretch(1)
-            if len(row_buttons) > _PER_PAGE:
+            if len(row_buttons) > _MAX_BUTTONS:
                 # No scrolling and no wrapping: a long allowlist is shown in pages.
                 pager = Pager()
                 pager.set_page_count(math.ceil(len(row_buttons) / _PER_PAGE))
                 pager.pageChanged.connect(_bind_page(_show_page, row_buttons))
-                for paging in (pager.prev_button, pager.next_button):
-                    _no_keyboard(paging)
                 _show_page(row_buttons, 0)
                 buttons.addWidget(pager)
-            grid.addLayout(buttons, row, 2)
+            row.addLayout(buttons)
+            column.addLayout(row)
 
-        self._change_reason = _ElidedLabel(dim=True)
-        grid.addWidget(self._change_reason, len(rows), 0, 1, 3)
-
-        restore = TouchButton(RESTORE_TEXT)
+        restore = TouchButton(RESTORE_BUTTON_TEXT)
         restore.clicked.connect(self._open_restore)
-        _no_keyboard(restore)
+        no_keyboard(restore)
         self._restore_button = restore
-        self._restore_reason = _ElidedLabel(dim=True)
+        self._restore_reason = ElidedLabel(dim=True)
         restore_row = QHBoxLayout()
         restore_row.setSpacing(2 * theme.SPACING_PX)
+        restore_row.addWidget(text_label(RESTORE_ROW, dim=True, font=theme.label_font(bold=True)))
         restore_row.addWidget(restore)
         restore_row.addWidget(self._restore_reason, 1)
-        grid.addLayout(restore_row, len(rows) + 1, 0, 1, 3)
-
-        self._read_reason = _ElidedLabel(dim=True)
-        grid.addWidget(self._read_reason, len(rows) + 2, 0, 1, 3)
-        grid.setColumnStretch(2, 1)
+        column.addLayout(restore_row)
+        column.addStretch(1)
         self._actions_slot.addWidget(self._actions)
 
     def _update_controls(self, bench: BenchSnapshot) -> None:
@@ -438,9 +448,6 @@ class BenchPage(QWidget):
         change = _change_block(bench)
         for button in self._change_buttons:
             button.setEnabled(change is None)
-        if self._change_reason is not None:
-            self._change_reason.show_text(f"Changes disabled: {change}" if change else "")
-            self._change_reason.setVisible(change is not None)
         restore = _restore_block(bench)
         if self._restore_button is not None:
             self._restore_button.setEnabled(restore is None)
@@ -449,9 +456,6 @@ class BenchPage(QWidget):
         read = _read_block(bench)
         if self._read_button is not None:
             self._read_button.setEnabled(read is None)
-        if self._read_reason is not None:
-            self._read_reason.show_text(f"Read disabled: {read}" if read else "")
-            self._read_reason.setVisible(read is not None)
         self._show_requested(bench)
 
     def _show_requested(self, bench: BenchSnapshot) -> None:
@@ -577,31 +581,6 @@ class BenchPage(QWidget):
         dialog.setParent(None)  # no reference is kept, so Python deletes it
 
 
-class _ElidedLabel(QLabel):
-    """One line that never widens its parent. Text that does not fit is cut with an ellipsis."""
-
-    def __init__(self, *, dim: bool = False) -> None:
-        super().__init__()
-        self.full_text = ""
-        self.setFont(theme.body_font())
-        self.setTextFormat(Qt.TextFormat.PlainText)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        self.setMinimumHeight(theme.lines_height(self.fontMetrics(), 1))
-        _set_dim(self, dim)
-
-    def show_text(self, text: str) -> None:
-        self.full_text = " ".join(text.split())
-        self._elide()
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        self._elide()
-
-    def _elide(self) -> None:
-        metrics = self.fontMetrics()
-        self.setText(metrics.elidedText(self.full_text, Qt.TextElideMode.ElideRight, self.width()))
-
-
 # Helpers
 
 
@@ -675,51 +654,69 @@ def _read_block(bench: BenchSnapshot) -> str | None:
     return None
 
 
-def _pairs(values: Mapping[str, str]) -> str:
-    return "   ".join(f"{key}: {value}" for key, value in values.items())
+def _banner_lines(bench: BenchSnapshot, armed: ArmedView | None) -> list[str]:
+    """At most three lines: the gate, why changes or reading are disabled, and the last known
+    state. With an alarm the first line is the alarm, which the banner draws in its place."""
+    change = _change_block(bench)
+    read = _read_block(bench)
+    alarm = not bench.log_ok
+    if alarm and change == LOG_TEXT:
+        change = None  # the alarm line says it
+    if not bench.configured and read == REASON_NOT_CONFIGURED:
+        read = None  # the not-configured lines say it
+    blocks: list[str] = []
+    if change is not None and change == read:
+        blocks.append(f"Changes and reading disabled: {change}")
+    else:
+        if change is not None:
+            blocks.append(f"Changes disabled: {change}")
+        if read is not None:
+            blocks.append(f"Reading disabled: {read}")
+    if not bench.configured:
+        head = list(NOT_CONFIGURED_LINES)
+    elif bench.gate.reason and bench.gate.reason not in (change, read):
+        head = [bench.gate.reason]
+    else:
+        head = []
+    tail = [last_known_text(armed)]
+    room = 2 if alarm else 3
+    lines = head + blocks + tail
+    if len(lines) > room:
+        lines = head + blocks
+    if len(lines) > room and len(blocks) == 2:
+        blocks = [f"{blocks[0]}; {blocks[1][0].lower()}{blocks[1][1:]}"]
+        lines = head + blocks
+    if len(lines) > room:
+        lines = head[:1] + blocks
+    lines = lines[:room]
+    return [LOG_TEXT, *lines] if alarm else lines
+
+
+def _value_rows(files: AirFiles) -> list[tuple[str, str]]:
+    keys = [*files.wfb.items(), *files.telemetry.items()]
+    if len(keys) > _MAX_KEYS:
+        kept = _MAX_KEYS - 1
+        keys = [*keys[:kept], (f"+{len(keys) - kept} more keys", "")]
+    return [
+        *keys,
+        ("other keys", f"{files.hidden} not shown"),
+        ("panel backup", _backup_text(files)),
+    ]
 
 
 def _backup_text(files: AirFiles) -> str:
     if not files.has_backup:
-        return "Panel backup: none"
-    channel = _number(files.backup_channel)
-    power = _number(files.backup_power_index)
-    return f"Panel backup: channel {channel}, power index {power}"
+        return "none"
+    return f"channel {_number(files.backup_channel)}, index {_number(files.backup_power_index)}"
 
 
 def _bind(slot: Callable[[BenchOp, int], None], op: BenchOp, value: int) -> Callable[[], None]:
     return lambda: slot(op, value)
 
 
+def _bind_props_text(button: TouchButton) -> Callable[[bool], None]:
+    return lambda checked: button.setText(PROPS_ON_TEXT if checked else PROPS_TEXT)
+
+
 def _number(value: int | None) -> str:
     return theme.NO_VALUE if value is None else str(value)
-
-
-def _age_text(age_s: float) -> str:
-    if not math.isfinite(age_s) or age_s < 0:
-        return "age unknown"
-    if age_s < 10:
-        return f"{age_s:.1f} s ago"
-    if age_s < 60:
-        return f"{int(age_s)} s ago"
-    if age_s < 3600:
-        return f"{int(age_s // 60)} min ago"
-    return f"{int(age_s // 3600)} h ago"
-
-
-def _label(*, bold: bool = False, dim: bool = False) -> QLabel:
-    label = QLabel()
-    label.setFont(theme.body_font(bold=bold))
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    _set_dim(label, dim)
-    return label
-
-
-def _set_dim(label: QLabel, dim: bool) -> None:
-    label.setStyleSheet(f"color: {theme.TEXT_DIM if dim else theme.TEXT};")
-
-
-def _no_keyboard(button: TouchButton) -> None:
-    """Keep Enter and Space from working the button."""
-    button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    button.setAutoDefault(False)
