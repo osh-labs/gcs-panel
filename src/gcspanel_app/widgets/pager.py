@@ -1,4 +1,4 @@
-"""Page selector: Prev, "n / m", Next."""
+"""Page selector: previous, "n / m", next."""
 
 from __future__ import annotations
 
@@ -6,11 +6,17 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from gcspanel_app import theme
-from gcspanel_app.widgets.buttons import TouchButton
+from gcspanel_app.widgets.buttons import TouchButton, no_keyboard
+
+_SPACING_PX = 4
 
 
 class Pager(QWidget):
-    """Pages count from 0 in the API and from 1 on the screen. There is always one page."""
+    """Pages count from 0 in the API and from 1 on the screen. There is always one page.
+
+    The buttons are icons of TOUCH_PX with the accessible names "previous page" and
+    "next page". The whole pager is at most 170 px wide up to 99 pages.
+    """
 
     pageChanged = Signal(int)
 
@@ -18,16 +24,20 @@ class Pager(QWidget):
         super().__init__(parent)
         self._count = 1
         self._page = 0
-        self.prev_button = TouchButton("Prev")
-        self.next_button = TouchButton("Next")
+        self.prev_button = TouchButton(icon="previous")
+        self.prev_button.setAccessibleName("previous page")
+        self.next_button = TouchButton(icon="next")
+        self.next_button.setAccessibleName("next page")
+        for button in (self.prev_button, self.next_button):
+            no_keyboard(button)
         self._label = QLabel()
-        self._label.setFont(theme.body_font())
+        self._label.setFont(theme.label_font())
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        # Wide enough that Next does not move when the numbers grow.
-        self._label.setMinimumWidth(self._label.fontMetrics().horizontalAdvance("999 / 999"))
+        # Wide enough that next does not move when the numbers grow.
+        self._label.setMinimumWidth(self._label.fontMetrics().horizontalAdvance("99 / 99"))
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(theme.SPACING_PX)
+        layout.setSpacing(_SPACING_PX)
         for widget in (self.prev_button, self._label, self.next_button):
             layout.addWidget(widget)
         self.prev_button.clicked.connect(lambda: self.set_page(self._page - 1))
