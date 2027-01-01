@@ -56,4 +56,6 @@ def demo_parts(cfg: Config, *, clock: Clock) -> DemoParts:
         launcher=system.launcher(helper.main),
         timeout_s=cfg.controls.helper_timeout_s,
     )
-    return DemoParts(cfg=demo_cfg, readers=system.readers, client=client, transport=FakeAirUnit(clock=clock))
+    return DemoParts(
+        cfg=demo_cfg, readers=system.readers, client=client, transport=FakeAirUnit(clock=clock)
+    )

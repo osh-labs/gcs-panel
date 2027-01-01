@@ -295,8 +295,8 @@ class Engine:
         """Apply the remaining commands, then end the connection and the session log.
 
         Queued and held `RunControl`, `RunBench`, and `LaunchApp` commands are discarded: no
-        helper, no remote operation, and no application starts during shutdown. Does not wait for a preflight run in progress. Its
-        thread cannot keep the process alive.
+        helper, no remote operation, and no application starts during shutdown. Does not
+        wait for a preflight run in progress. Its thread cannot keep the process alive.
         """
         if self._closed:
             return
@@ -373,12 +373,18 @@ class Engine:
         # The service resets the check when its gate blocks; the engine shows what it holds.
         self._set_manual(PROPS_OFF, snapshot.props_off)
         last = snapshot.last
-        if last is not None and last.outcome in _BENCH_FINAL and last.number != self._bench_reported:
+        if (
+            last is not None
+            and last.outcome in _BENCH_FINAL
+            and last.number != self._bench_reported
+        ):
             self._bench_reported = last.number
             t_utc = self._clock.utc()
             number, op, outcome = last.number, last.op.value, last.outcome.value
             self._monitor.record(
-                lambda rec: rec.write_event(t_utc, "bench", number=number, action=op, outcome=outcome)
+                lambda rec: rec.write_event(
+                    t_utc, "bench", number=number, action=op, outcome=outcome
+                )
             )
         return snapshot
 
