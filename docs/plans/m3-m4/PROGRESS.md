@@ -3,11 +3,11 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 3 of 9   Max parallel: 3
+Current wave: 4 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S7, S12, S14 as they finish; then S10.
+Merge S10, S12, S14 as they finish; then S13, S15.
 
 ## Slices
 
@@ -19,10 +19,10 @@ Merge S7, S12, S14 as they finish; then S10.
 | S4 | Root helper (M3) | 2 | opus | R2-fable | verified | claude/affectionate-hawking-kyc6ma--S4 | 756a609 | 756a609 | pass | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
-| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S7 | | | | |
+| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S7 | 0f6f222 | 0f6f222 | pass | |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 31b039b | pass | Review pass; two minor defects fixed in 31b039b |
 | S9 | Controls page (M3) | 3 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S9 | dda255e | dda255e | pass | |
-| S10 | Ground controls service (M3) | 4 | opus | R2 | todo | | | | | |
+| S10 | Ground controls service (M3) | 4 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S10 | | | | |
 | S11 | Application launcher (M3) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S12 | | | | |
 | S13 | Ground controls in the engine (M3) | 5 | opus | R2 | todo | | | | | |
@@ -45,7 +45,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 |----------|-------------------|-----|--------|
 | 1 | `tests/core/test_config.py tests/core/test_repo_rules.py tests/core/test_process_guard.py tests/core/control/test_types_contract.py tests/core/airunit/test_types_contract.py` | aabde8d | pass (343) |
 | 2 | `tests/core/control/test_helper.py tests/core/control/test_interlock.py` | 756a609 | pass (352) |
-| 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | | |
+| 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | 0f6f222 | pass (112) |
 | 4 | `tests/core/control/test_service.py` | | |
 | 5 | `tests/core/test_engine_contract.py` | | |
 | 6 | `tests/core/airunit/test_service.py` | | |
