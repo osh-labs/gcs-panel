@@ -169,7 +169,7 @@ def plot_areas(page: LinkPage) -> tuple[float, ...]:
 def test_values(page: LinkPage) -> None:
     page.apply(snapshot())
     assert page.rssi_value.value_text() == "-50 dBm"
-    assert antenna_texts(page) == ["0:0  -50 dBm", "1:0  -60 dBm"]
+    assert antenna_texts(page) == ["0:0 -50 dBm", "1:0 -60 dBm"]
     assert page.rssi_stats.text() == "MIN -70  AVG 2  MAX 12"
     assert page.rssi_meter.text() == ""
     assert page.loss_value.value_text() == "0.0 %"
@@ -353,11 +353,11 @@ def test_line_sample_equals_the_pen_of_its_series(page: LinkPage) -> None:
     ("rssi", "lines"),
     [
         ((), []),
-        ((-50,), ["0:0  -50 dBm"]),
-        ((-60, -50, -70), ["1:0  -50 dBm", "0:0  -60 dBm", "2:0  -70 dBm"]),
+        ((-50,), ["0:0 -50 dBm"]),
+        ((-60, -50, -70), ["1:0 -50 dBm", "0:0 -60 dBm", "2:0 -70 dBm"]),
         (
             (-50, -51, -52, -53, -54, -55, -56, -57),
-            ["0:0  -50 dBm", "1:0  -51 dBm", "+6 more antennas"],
+            ["0:0 -50 dBm", "1:0 -51 dBm", "+6 more antennas"],
         ),
     ],
 )

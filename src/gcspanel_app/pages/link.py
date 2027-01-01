@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Literal
 
 from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPaintEvent, QPen, QResizeEvent
@@ -51,6 +52,8 @@ _RAIL_PADDING_PX = 12
 _RAIL_GAP_PX = 4
 _SAMPLE_PX = 24
 _STREAM_ID_CHARS = 10
+
+type Role = Literal["loss_before", "loss_after", "fec_rec"]
 
 _NO_STATS = WindowStats(None, None, None, None, 0)
 # PRD 6.2: these states show no loss value, whatever the record holds.
@@ -562,13 +565,14 @@ class LinkPage(QWidget):
                 name, x, y, label=self._antenna_label(name), style_index=self._style_index(name)
             )
         self.rssi_plot.remove_missing(antennas)
-        for plot, name in (
+        roles: tuple[tuple[PlotPanel, Role], ...] = (
             (self.loss_plot, "loss_before"),
             (self.loss_plot, "loss_after"),
             (self.fec_plot, "fec_rec"),
-        ):
-            x, y = plots.series[name]
-            plot.set_series(name, x, y, label=name, style_index=0, style=theme.series_style(name))
+        )
+        for plot, role in roles:
+            x, y = plots.series[role]
+            plot.set_series(role, x, y, label=role, style_index=0, style=theme.series_style(role))
         for plot in (self.rssi_plot, self.loss_plot, self.fec_plot):
             plot.set_markers(plots.markers)
 
