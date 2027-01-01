@@ -25,7 +25,7 @@ Merge INT-5, INT-6, S13. Run test_window.py. Apply D3. Then final integration.
 | S10 | Telemetry page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S10 | 0370572 | 0370572 | pass | R1 pass |
 | S11 | Controls page | 5 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S11 | 1a844aa | 1a844aa | pass | R2 pass; see Deferred D4 |
 | S12 | Bench page | 5 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S12 | 8924ebe | 8924ebe | pass | R2 pass |
-| S13 | Cleanup and project documents | 6 | opus | R1 | merged | claude/peaceful-edison-sthtfh--S13 | 1909a35 | 1909a35 | pass | R1 running |
+| S13 | Cleanup and project documents | 6 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S13 | 1909a35 | 1909a35 | pass | R1 pass |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
 
