@@ -242,6 +242,7 @@ class BenchService:
         worker = self._worker
         if worker is not None and worker is not threading.current_thread():
             worker.join(timeout=1.0)
+        self._log.close()
 
     # ----- gates --------------------------------------------------------------------------
 

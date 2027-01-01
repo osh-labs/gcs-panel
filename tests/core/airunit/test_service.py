@@ -670,3 +670,18 @@ def test_request_keeps_a_stored_blocked_gate(make: Make) -> None:
     b.service.tick(DISARMED, LINK)
     b.service.request(BenchOp.READ, None, DISARMED)
     assert last(b.service.tick(DISARMED, LINK))[0] is BenchOutcome.CONFIRMED
+
+
+def test_close_closes_the_action_log(make: Make) -> None:
+    b = make()
+    closes: list[bool] = []
+    real_close = b.log.close
+
+    def counting_close() -> None:
+        closes.append(True)
+        real_close()
+
+    b.log.close = counting_close  # type: ignore[method-assign]
+    assert last(b.run(BenchOp.READ))[0] is BenchOutcome.CONFIRMED
+    b.service.close()
+    assert closes == [True]
