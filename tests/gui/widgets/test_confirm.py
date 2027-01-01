@@ -150,5 +150,6 @@ def test_badge_draws_the_diamond(qtbot: QtBot) -> None:
     badge.set_state("CONFIRMED")
     image = badge._icon.grab().toImage()
     color = QColor(theme.state_style("CONFIRMED").color)
-    assert image.pixelColor(12, 12) == color
-    assert image.pixelColor(5, 5) != color
+    middle = image.width() // 2
+    assert image.pixelColor(middle, middle) == color
+    assert image.pixelColor(middle // 2, middle // 2) != color
