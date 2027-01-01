@@ -67,6 +67,11 @@ class _Flag(pg.InfLineLabel):  # type: ignore[misc]  # pyqtgraph has no types
 
     left_of_line = False
 
+    def valueChanged(self) -> None:
+        # The base class writes its format text over the flag text whenever the line moves.
+        if self.isVisible():
+            self.updatePosition()
+
     def updatePosition(self) -> None:
         super().updatePosition()
         self.setAnchor((1, 0) if self.left_of_line else (0, 0))
