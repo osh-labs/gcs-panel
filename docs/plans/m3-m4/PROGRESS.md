@@ -14,11 +14,11 @@ Merge S1, S2, S3 as they finish, then wave 1 contract tests.
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Configuration, rule tests, process guard | 1 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S1 | | | | |
-| S2 | Shared types | 1 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S2 | | | | |
+| S2 | Shared types | 1 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S2 | 919743d | 919743d | pass | |
 | S3 | Theme states and confirmation dialog | 1 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S3 | | | | |
 | S4 | Root helper (M3) | 2 | opus | R2-fable | todo | | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | todo | | | | | |
-| S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | todo | | | | | |
+| S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S6 | | | | |
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | todo | | | | | |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | todo | | | | | |
 | S9 | Controls page (M3) | 3 | opus | R1 | todo | | | | | |
@@ -91,3 +91,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 Preconditions: P0 to P3 and P5 pass; P4: the MT plan was not built first (`src/gcspanel/thermal` is absent). P3 compared signatures by name
 - 2027-01-01 Agent definitions pinned to the 5.5 model versions; `slice-implementer-mechanical` (S23) and `slice-reviewer-deep` (R2) added (owner)
 - 2027-01-01 Slice and integrator branches stay local and are not pushed: this session may push only the integration branch
+- 2027-01-01 S2 reported running on the 5.6 model: wave 1 was dispatched before the new agent definitions loaded. Its work is kept. Later dispatches report their model
