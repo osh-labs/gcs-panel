@@ -25,6 +25,8 @@ _STRIP_BOTTOM_EXTRA_PX = 6
 _STRIP_Y_LABEL_GAP_PX = 4
 # In the last part of the window a flag sits left of its line, so that it is never cut off.
 _FLAG_FLIP_SHARE = 0.12
+# Place of a flag along its line, from the bottom of the view; the flag hangs down from there.
+_FLAG_POSITION = 1.0
 _UNIT_INSET_PX = 4
 _X_TICKS = 5
 _HEADROOM = 1.05
@@ -60,12 +62,28 @@ class _Series:
     right_axis: bool
 
 
+class _Flag(pg.InfLineLabel):  # type: ignore[misc]  # pyqtgraph has no types
+    """Framed text at the top of a marker line, on the side the panel chooses."""
+
+    left_of_line = False
+
+    def updatePosition(self) -> None:
+        super().updatePosition()
+        self.setAnchor((1, 0) if self.left_of_line else (0, 0))
+
+
 @dataclass
 class _Marker:
     number: int
     line: Any
-    flag: Any  # None without flags
     x: float = field(default=0.0)
+
+    @property
+    def flag(self) -> Any:
+        """The flag, or None without flags."""
+        # Only the line holds its flag, as pyqtgraph does: Python that deletes a flag after its
+        # line has already deleted it ends the process.
+        return getattr(self.line, "label", None)
 
 
 class PlotPanel(QWidget):
@@ -216,8 +234,6 @@ class PlotPanel(QWidget):
         if [number for _, number in markers] != [marker.number for marker in self._markers]:
             for marker in self._markers:
                 self._left.removeItem(marker.line)
-                if marker.flag is not None:
-                    self._left.removeItem(marker.flag)
             self._markers = [self._create_marker(number) for _, number in markers]
         for (x, _), marker in zip(markers, self._markers, strict=True):
             marker.x = x
@@ -305,33 +321,32 @@ class PlotPanel(QWidget):
             movable=False,
             pen=pg.mkPen(theme.MARKER, width=1, style=Qt.PenStyle.DashLine),
         )
-        self._left.addItem(line, ignoreBounds=True)
-        flag = None
+        line.label = None
         if self._flags:
-            flag = pg.TextItem(
-                self._flag_text(number),
+            # A child of the line, so that it goes with the line.
+            flag = _Flag(
+                line,
+                text=self._flag_text(number),
+                position=_FLAG_POSITION,
                 color=theme.MARKER,
-                anchor=(0, 0),
                 border=pg.mkPen(theme.MARKER, width=1),
                 fill=pg.mkBrush(theme.BACKGROUND),
             )
             flag.setFont(theme.small_font(bold=True))
             flag.setZValue(25)
-            self._left.addItem(flag, ignoreBounds=True)
-        return _Marker(number, line, flag)
+            line.label = flag
+        self._left.addItem(line, ignoreBounds=True)
+        return _Marker(number, line)
 
     def _flag_text(self, number: int) -> str:
         return self._marker_labels.get(number) or f"M{number:02d}"
 
     def _place_flags(self) -> None:
-        """Flags at the top, right of the line, or left of it near the end of the window."""
-        top = self._left.viewRange()[1][1]
+        """Flags sit right of the line, or left of it near the end of the window."""
         for marker in self._markers:
-            if marker.flag is None:
-                continue
-            left_of_line = marker.x > -self._window * _FLAG_FLIP_SHARE
-            marker.flag.setAnchor((1, 0) if left_of_line else (0, 0))
-            marker.flag.setPos(marker.x, top)
+            if marker.flag is not None:
+                marker.flag.left_of_line = marker.x > -self._window * _FLAG_FLIP_SHARE
+                marker.flag.updatePosition()
 
     def _apply_window(self, seconds: float) -> None:
         self._window = seconds
@@ -376,8 +391,15 @@ class PlotPanel(QWidget):
         # The view spans the range plus its padding; ticks lie in the range only.
         usable = height / (1 + 2 * _Y_PADDING) if height > 0 else 0.0
         intervals = max(1, int(usable // room))
-        ticks = _nice_ticks(low, high, intervals)
-        self._plot.getAxis("left").setTicks([[(value, f"{value:g}") for value in ticks]])
+        # The ends are always labeled; a round value between them only with room to both.
+        margin = room * (high - low) / usable if usable > 0 else high - low
+        inner = [
+            value
+            for value in _nice_ticks(low, high, intervals)
+            if low + margin <= value <= high - margin
+        ]
+        ticks = [low, *inner, high]
+        self._plot.getAxis("left").setTicks([[(value, f"{value:.4g}") for value in ticks]])
 
     def _place_labels(self) -> None:
         """Put each label at the right edge, at its last value, without overlaps."""
