@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from pytestqt.qtbot import QtBot
 
+from gcspanel.airunit.types import BenchOp
 from gcspanel.clock import FakeClock
 from gcspanel.config import Config, load_config
 from gcspanel.control.types import Action
@@ -18,7 +19,9 @@ from gcspanel.engine import (
     EngineSnapshot,
     LaunchApp,
     Mark,
+    RunBench,
     RunControl,
+    SetBenchActive,
     SetControlsActive,
     SetManual,
     SetNote,
@@ -153,6 +156,35 @@ def test_control_methods_post_commands(engine: FakeEngine, make: MakeSession) ->
 def test_an_unknown_action_posts_nothing(engine: FakeEngine, make: MakeSession, text: str) -> None:
     session = make(engine, False)
     session.run_control(text, -1, False)
+    assert engine.posted == []
+
+
+def test_bench_methods_post_commands(engine: FakeEngine, make: MakeSession) -> None:
+    session = make(engine, False)
+    session.bench_read()
+    session.bench_change("set-power", 20)
+    session.bench_change("set-channel", 165)
+    session.bench_restore()
+    session.set_bench_active(True)
+    session.set_bench_active(False)
+    session.set_manual("props_off", True)
+    assert engine.posted == [
+        RunBench(BenchOp.READ),
+        RunBench(BenchOp.SET_POWER, 20),
+        RunBench(BenchOp.SET_CHANNEL, 165),
+        RunBench(BenchOp.RESTORE),
+        SetBenchActive(True),
+        SetBenchActive(False),
+        SetManual("props_off", True),
+    ]
+
+
+@pytest.mark.parametrize("text", ["", "SET-POWER", "set-power ", "reboot", "read", "restore"])
+def test_an_unknown_bench_change_posts_nothing(
+    engine: FakeEngine, make: MakeSession, text: str
+) -> None:
+    session = make(engine, False)
+    session.bench_change(text, 1)
     assert engine.posted == []
 
 

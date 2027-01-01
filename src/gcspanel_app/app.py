@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 from gcspanel.config import LoadedConfig, load_config
 from gcspanel.engine import build_engine
 from gcspanel_app import theme
+from gcspanel_app.pages.bench import BenchPage
 from gcspanel_app.pages.controls import ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
@@ -30,6 +31,8 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
         pages.append(PageSpec("Telemetry", TelemetryPage(cfg.config)))
     controls = ControlsPage(cfg.config)
     pages.append(PageSpec("Controls", controls))
+    bench = BenchPage(cfg.config)
+    pages.append(PageSpec("Bench", bench))
     window = MainWindow(cfg, session, pages)
 
     link.markRequested.connect(session.mark)
@@ -41,6 +44,11 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     controls.actionRequested.connect(session.run_control)
     controls.launchRequested.connect(session.launch_app)
     controls.activeChanged.connect(session.set_controls_active)
+    bench.readRequested.connect(session.bench_read)
+    bench.changeRequested.connect(session.bench_change)
+    bench.restoreRequested.connect(session.bench_restore)
+    bench.propsToggled.connect(lambda value: session.set_manual("props_off", value))
+    bench.activeChanged.connect(session.set_bench_active)
 
     # The name of the current session file is known from the first snapshot on.
     link.export_button.setEnabled(False)

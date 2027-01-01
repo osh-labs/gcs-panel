@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from gcspanel.airunit.types import BenchSnapshot
 from gcspanel.config import LoadedConfig
 from gcspanel.control.types import ControlsSnapshot
 from gcspanel.engine import EngineSnapshot
@@ -22,6 +23,7 @@ from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import StreamView
 from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
+from gcspanel_app.pages.bench import BenchPage
 from gcspanel_app.pages.controls import ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
@@ -141,6 +143,8 @@ class MainWindow(QMainWindow):
                 page.apply_telemetry(telemetry)
             elif isinstance(page, ControlsPage):
                 page.apply_controls(snap.controls, armed)
+            elif isinstance(page, BenchPage):
+                page.apply_bench(snap.bench, armed)
 
     def _aged(self, snap: EngineSnapshot, silent_s: float) -> EngineSnapshot:
         """The snapshot as it looks `silent_s` later. After a failure everything is stale."""
@@ -186,6 +190,24 @@ class MainWindow(QMainWindow):
             controls=None
             if snap.controls is None or expired(None, self._stale_after_s)
             else self._aged_controls(snap.controls, silent_s),
+            bench=None
+            if snap.bench is None or expired(None, self._stale_after_s)
+            else self._aged_bench(snap.bench, silent_s),
+        )
+
+    def _aged_bench(self, bench: BenchSnapshot, silent_s: float) -> BenchSnapshot:
+        files_age_s = None if bench.files_age_s is None else bench.files_age_s + silent_s
+        connection_age_s = (
+            None if bench.connection_age_s is None else bench.connection_age_s + silent_s
+        )
+        stale = bench.files_stale or (
+            files_age_s is not None and files_age_s > self._ground_stale_after_s
+        )
+        return replace(
+            bench,
+            files_age_s=files_age_s,
+            connection_age_s=connection_age_s,
+            files_stale=stale,
         )
 
     def _aged_controls(self, controls: ControlsSnapshot, silent_s: float) -> ControlsSnapshot:
