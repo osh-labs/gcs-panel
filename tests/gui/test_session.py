@@ -11,11 +11,15 @@ from pytestqt.qtbot import QtBot
 
 from gcspanel.clock import FakeClock
 from gcspanel.config import Config, load_config
+from gcspanel.control.types import Action
 from gcspanel.engine import (
     Command,
     Engine,
     EngineSnapshot,
+    LaunchApp,
     Mark,
+    RunControl,
+    SetControlsActive,
     SetManual,
     SetNote,
     SetPreflightActive,
@@ -125,6 +129,31 @@ def test_methods_post_commands(engine: FakeEngine, make: MakeSession) -> None:
         SetPreflightActive(True),
         SetManual("antennas", True),
     ]
+
+
+def test_control_methods_post_commands(engine: FakeEngine, make: MakeSession) -> None:
+    session = make(engine, False)
+    session.run_control("link-restart", -1, False)
+    session.run_control("set-power", 2, False)
+    session.run_control("reload-driver", -1, True)
+    session.set_controls_active(True)
+    session.set_controls_active(False)
+    session.launch_app("qgc")
+    assert engine.posted == [
+        RunControl(Action.LINK_RESTART, None, False),
+        RunControl(Action.SET_POWER, 2, False),
+        RunControl(Action.RELOAD_DRIVER, None, True),
+        SetControlsActive(True),
+        SetControlsActive(False),
+        LaunchApp("qgc"),
+    ]
+
+
+@pytest.mark.parametrize("text", ["", "LINK-START", "reboot", "link-start "])
+def test_an_unknown_action_posts_nothing(engine: FakeEngine, make: MakeSession, text: str) -> None:
+    session = make(engine, False)
+    session.run_control(text, -1, False)
+    assert engine.posted == []
 
 
 def test_threaded_snapshots_arrive_on_the_gui_thread(
