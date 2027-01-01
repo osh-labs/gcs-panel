@@ -7,13 +7,13 @@ Current wave: 2 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S4, S5, S6 as they finish; S1 review pending.
+Merge S4, S5, S6 as they finish; then S7, S8, S9.
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Configuration, rule tests, process guard | 1 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S1 | 083a485 | 083a485 | pass | |
+| S1 | Configuration, rule tests, process guard | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S1 | 083a485 | 083a485 | pass | |
 | S2 | Shared types | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S2 | 919743d | 919743d | pass | |
 | S3 | Theme states and confirmation dialog | 1 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S3 | cadd058 | cadd058 | pass | S9, S18: read `dialog.hold_button` after `open_for`; it is a new object each time |
 | S4 | Root helper (M3) | 2 | opus | R2-fable | dispatched | claude/affectionate-hawking-kyc6ma--S4 | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
