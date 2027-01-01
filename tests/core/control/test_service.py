@@ -611,3 +611,66 @@ def test_threaded_tick_does_not_block(cfg: Config, tmp_path: Path) -> None:
         assert time.monotonic() - began >= 0.15
     finally:
         rig.controls.close()
+
+
+class HeldReaders(CountingReaders):
+    """The first service query takes its answer, then waits for `release`. After `changed` is
+    set, the service reads "inactive": the system did not keep the change."""
+
+    def __init__(self, inner: Readers) -> None:
+        super().__init__(inner)
+        self.changed = threading.Event()
+        self.holding = threading.Event()
+        self.release = threading.Event()
+        self.held_done = threading.Event()
+        self._held = False
+
+    def run(self, argv: tuple[str, ...]) -> CommandResult | None:
+        if argv[:2] != ("systemctl", "is-active"):
+            return super().run(argv)
+        answer = CommandResult(3, "inactive\n") if self.changed.is_set() else super().run(argv)
+        if not self._held:
+            self._held = True
+            self.holding.set()
+            self.release.wait(0.2)
+            self.held_done.set()
+        return answer
+
+
+def test_threaded_read_from_before_the_reply_does_not_confirm(cfg: Config, tmp_path: Path) -> None:
+    clock = FakeClock()
+    fake = FakeGroundSystem(clock=clock)
+    readers = HeldReaders(fake.readers)
+    replied = threading.Event()
+
+    def make(fake: FakeGroundSystem) -> Launcher:
+        def launch(argv: tuple[str, ...], timeout_s: float) -> tuple[int, str] | None:
+            readers.changed.set()
+            replied.set()
+            return _reply("OK")
+
+        return launch
+
+    rig = _rig(cfg, tmp_path, fake=fake, clock=clock, readers=readers, launcher=make, threaded=True)
+    try:
+        rig.controls.set_active(True)
+        rig.controls.tick(DISARMED)  # a periodic read starts, answers "active", and is held
+        assert readers.holding.wait(0.1)
+        rig.controls.request(Action.LINK_RESTART, None, False, DISARMED)
+        assert replied.wait(0.1)
+        time.sleep(0.01)  # the worker queues its reply
+        readers.release.set()
+        assert readers.held_done.wait(0.1)
+        time.sleep(0.01)  # the held read queues its old state
+        snap = rig.controls.tick(DISARMED)  # the reply and the old read arrive together
+        assert snap.last is not None and snap.last.outcome is Outcome.CHECKING
+        deadline = time.monotonic() + 0.1
+        while time.monotonic() < deadline:
+            snap = rig.controls.tick(DISARMED)
+            if snap.ground is not None and snap.ground.state.service == "inactive":
+                break
+            time.sleep(0.005)
+        assert snap.ground is not None and snap.ground.state.service == "inactive"
+        assert snap.last is not None and snap.last.outcome is Outcome.CHECKING
+    finally:
+        rig.controls.close()

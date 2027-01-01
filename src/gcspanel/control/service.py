@@ -77,6 +77,8 @@ class _Run:
     started_mono: float
     deadline_mono: float | None = None
     last_read: GroundState | None = None
+    # Only a read dispatched after this sequence number may confirm: it started after the reply.
+    check_after_seq: int | None = None
 
 
 class GroundControls:
@@ -108,8 +110,9 @@ class GroundControls:
         self._call_inflight = False
         self._read_inflight = False
         self._next_read_mono: float | None = None
+        self._read_seq = 0
         self._replies: queue.Queue[_Reply] = queue.Queue()
-        self._reads: queue.Queue[GroundState] = queue.Queue()
+        self._reads: queue.Queue[tuple[int, GroundState]] = queue.Queue()
 
     # Public interface
 
@@ -277,7 +280,9 @@ class GroundControls:
             return
         self._next_read_mono = now + self._cfg.controls.readback_interval_s
         self._read_inflight = True
-        self._dispatch(lambda: self._reads.put(self._read()))
+        self._read_seq += 1
+        seq = self._read_seq
+        self._dispatch(lambda: self._reads.put((seq, self._read())))
 
     def _read(self) -> GroundState:
         try:
@@ -304,23 +309,23 @@ class GroundControls:
             self._on_reply(done)
         while True:
             try:
-                state = self._reads.get_nowait()
+                seq, state = self._reads.get_nowait()
             except queue.Empty:
                 break
             self._read_inflight = False
-            self._on_read(state)
+            self._on_read(seq, state)
 
     def _on_reply(self, done: _Reply) -> None:
         run = self._run
         if done.before is not None:
-            self._ground = done.before
+            self._show(done.before)
         if run is None:
             return
         reply = done.reply
         steps = [list(step) for step in reply.steps]
         if not reply.ok:
             if done.after is not None:
-                self._ground = done.after
+                self._show(done.after)
             detail = reply.detail or "helper failed"
             run.result = replace(
                 run.result,
@@ -341,14 +346,23 @@ class GroundControls:
         )
         run.context["steps"] = steps
         run.deadline_mono = now + self._cfg.controls.confirm_timeout_s
+        # A read already in flight may have started before the change; it cannot confirm.
+        run.check_after_seq = self._read_seq
         self._last = run.result
         self._next_read_mono = now  # read again at once
 
-    def _on_read(self, state: GroundState) -> None:
-        self._ground = state
+    def _show(self, state: GroundState) -> None:
+        """Display a read unless a newer one is already shown."""
+        if self._ground is None or state.read_mono >= self._ground.read_mono:
+            self._ground = state
+
+    def _on_read(self, seq: int, state: GroundState) -> None:
+        self._show(state)
         run = self._run
         if run is None or run.result.outcome is not Outcome.CHECKING:
             return
+        if run.check_after_seq is None or seq <= run.check_after_seq:
+            return  # started before the reply arrived; a fresh read follows at once
         run.last_read = state
         run.result = replace(run.result, after=state)
         if expectation_met(run.result.action, run.result.index, state):
