@@ -62,6 +62,8 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-7: the failure was timing in the test (the feed timer fired during the size check); the test now stops the timer. 78 passed on its branch.
 - INT-8: Deferred D3, comment reworded.
 - INT-9 dispatched: PLAN.md 6.3 steps 3 to 6 (pictures, larger window, timing, page strings), before the full suite so that fixes are inside it.
+- INT-9: done, tested against simulator. Fixed: names over the source column (Telemetry), keys over values (Settings), clipped change dialog, AGE into FIELDS. Pictures of each page and state saved outside the repository. No address, path, dBm or mW on Controls or Bench.
+- INT-10 dispatched: full suite (mode final).
 - INT-4: S5 segfault. Cause older than S5: `PlotPanel._group` made each panel reference itself, so the garbage collector could free a shown, parentless panel during its own paint. Now weak references. Merged with S5 in 561bb8d; 168 passed, including the wave 2 contract run of `tests/gui/widgets`.
 
 ## Decisions
