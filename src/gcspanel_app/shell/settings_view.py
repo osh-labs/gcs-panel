@@ -160,6 +160,8 @@ class SettingsView(QWidget):
             default=0,
         )
         self.key_label.setFixedWidth(min(_KEY_MAX_PX, widest + theme.SPACING_PX))
+        # Fixed, not Ignored: a layout gives an Ignored item no width, whatever its minimum.
+        self.key_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Ignored)
         columns = QHBoxLayout(self.rows_body)
         columns.setContentsMargins(0, 0, 0, 0)
         columns.setSpacing(theme.SPACING_PX)

@@ -508,6 +508,8 @@ class _Columns(QWidget):
 
         # Fixed columns, so that the numbers do not move while they change.
         self.name.setFixedWidth(advance("0" * _NAME_CHARS))
+        # Fixed, not Ignored: a layout gives an Ignored item no width, whatever its minimum.
+        self.name.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         for label, widest in (
             (self.source, "255/255"),
             (self.rate, "9999.9 Hz"),
@@ -517,6 +519,8 @@ class _Columns(QWidget):
             label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         for label in (self.name, self.source, self.rate, self.when):
             layout.addWidget(label)
+        # A wider gap: the right-aligned AGE or TIME column ends next to the left-aligned fields.
+        layout.addSpacing(2 * theme.SPACING_PX)
         layout.addWidget(self.fields, 1)
 
     def labels(self) -> tuple[QLabel, ...]:
