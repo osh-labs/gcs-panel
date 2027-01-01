@@ -19,7 +19,7 @@ Merge S10, S12, S14 as they finish; then S13, S15.
 | S4 | Root helper (M3) | 2 | opus | R2-fable | verified | claude/affectionate-hawking-kyc6ma--S4 | 756a609 | 756a609 | pass | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
-| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S7 | 0f6f222 | 0f6f222 | pass | |
+| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S7 | 0f6f222 | 0f6f222 | pass | Review pass; two minor defects sent back to the slice agent |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 31b039b | pass | Review pass; two minor defects fixed in 31b039b |
 | S9 | Controls page (M3) | 3 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S9 | dda255e | dda255e | pass | |
 | S10 | Ground controls service (M3) | 4 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S10 | | | | |
@@ -68,6 +68,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D1 (owner, not blocking) S4 review: the state read after the steps makes the longest helper run 80 s, not the 70 s of Ref D; still under `helper_timeout_s` 90
 - D2 (owner, not blocking) S4 review: the trust check uses `lstat` and the later open follows links; `O_NOFOLLOW` with `fstat` would close the gap, which needs root or a writable parent directory
 - D3 (owner, not blocking) S4 review: no signal handling; a SIGTERM between stop and start in `reload-driver` leaves the link stopped
+- D4 (owner, not blocking) S7 review: a launcher start failure such as a permission error is reported as "no answer in time"
 
 ## Blocked
 
