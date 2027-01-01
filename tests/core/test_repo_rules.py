@@ -14,14 +14,51 @@ from pathlib import Path
 
 import pytest
 
+from gcspanel.system.readers import is_allowed_command
+
 SRC = Path(__file__).resolve().parents[2] / "src"
 SIM = "gcspanel/sim/"
 
 # An allowed entry that ends in "/" covers the directory.
-PROCESS_ALLOWED = ("gcspanel/system/readers.py",)
+PROCESS_ALLOWED = (
+    "gcspanel/system/readers.py",
+    "gcspanel/control/helper.py",
+    "gcspanel/control/client.py",
+    "gcspanel/control/launch.py",
+    "gcspanel/airunit/transport.py",
+)
 BIND_ALLOWED = (SIM, "gcspanel/mavlink/listener.py")
 SEND_ALLOWED = (SIM,)
-WRITE_ALLOWED = ("gcspanel/recorder.py", "gcspanel/mavlink/armed.py", SIM)
+WRITE_ALLOWED = (
+    "gcspanel/recorder.py",
+    "gcspanel/mavlink/armed.py",
+    "gcspanel/control/actionlog.py",
+    SIM,
+)
+
+# The root helper runs alone under the system Python, so it uses only these modules.
+HELPER = "gcspanel/control/helper.py"
+HELPER_IMPORTS = {
+    "__future__",
+    "collections.abc",
+    "dataclasses",
+    "fnmatch",
+    "json",
+    "os",
+    "re",
+    "stat",
+    "subprocess",
+    "sys",
+    "time",
+    "tomllib",
+    "typing",
+}
+# The GUI reaches these only through the engine.
+GUI_FORBIDDEN = (
+    "gcspanel.control.helper",
+    "gcspanel.control.client",
+    "gcspanel.airunit.transport",
+)
 
 # Modules whose `open` takes the mode as its second argument, as the builtin does.
 OPEN_MODULES = {"builtins", "bz2", "codecs", "gzip", "io", "lzma"}
@@ -134,6 +171,25 @@ def gui_reaches_system(tree: ast.Module) -> Iterator[int]:
     yield from module_imports(tree, {"socket", "subprocess", "pymavlink"})
 
 
+def reaches_network_or_mavlink(tree: ast.Module) -> Iterator[int]:
+    yield from module_imports(tree, {"socket", "pymavlink"})
+
+
+def gui_reaches_privileged(tree: ast.Module) -> Iterator[int]:
+    for line, _, full in imported_names(tree):
+        if any(f"{full}.".startswith(f"{module}.") for module in GUI_FORBIDDEN):
+            yield line
+
+
+def helper_imports_other(tree: ast.Module) -> Iterator[int]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name not in HELPER_IMPORTS for alias in node.names):
+                yield node.lineno
+        elif isinstance(node, ast.ImportFrom) and (node.level or node.module not in HELPER_IMPORTS):
+            yield node.lineno
+
+
 def is_allowed(module: str, allowed: tuple[str, ...]) -> bool:
     return any(module.startswith(a) if a.endswith("/") else module == a for a in allowed)
 
@@ -148,7 +204,7 @@ def violations(rule: Rule, allowed: tuple[str, ...], below: str = "") -> list[st
     return found
 
 
-def test_processes_start_only_in_system_readers() -> None:
+def test_processes_start_only_in_listed_modules() -> None:
     assert violations(starts_process, PROCESS_ALLOWED) == []
 
 
@@ -160,12 +216,46 @@ def test_only_simulators_send_on_sockets() -> None:
     assert violations(sends_on_socket, SEND_ALLOWED) == []
 
 
-def test_files_are_written_only_by_recorder_and_armed_state() -> None:
+def test_files_are_written_only_by_listed_modules() -> None:
     assert violations(writes_file, WRITE_ALLOWED) == []
 
 
 def test_gui_does_not_reach_sockets_processes_or_pymavlink() -> None:
     assert violations(gui_reaches_system, (), "gcspanel_app") == []
+
+
+def test_gui_does_not_import_helper_client_or_transport() -> None:
+    assert violations(gui_reaches_privileged, (), "gcspanel_app") == []
+
+
+@pytest.mark.parametrize("package", ["gcspanel/control", "gcspanel/airunit"])
+def test_control_packages_do_not_import_socket_or_pymavlink(package: str) -> None:
+    assert violations(reaches_network_or_mavlink, (), package) == []
+
+
+def test_helper_imports_only_listed_modules() -> None:
+    path = SRC / HELPER
+    source = path.read_text(encoding="utf-8") if path.exists() else ""
+    assert list(helper_imports_other(ast.parse(source, HELPER))) == []
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "systemctl start wifibroadcast@gs",
+        "systemctl stop wifibroadcast@gs",
+        "systemctl restart wifibroadcast@gs",
+        "modprobe 88XXau_wfb",
+        "modprobe -r 88XXau_wfb",
+        "iw dev sim0 set txpower fixed -100",
+        "iw dev sim0 set channel 165",
+        "ssh 127.0.0.2",
+        "pkexec systemctl is-active wifibroadcast@gs",
+        "sudo -n systemctl is-active wifibroadcast@gs",
+    ],
+)
+def test_system_readers_reject_commands_that_change_state(command: str) -> None:
+    assert not is_allowed_command(tuple(command.split()))
 
 
 PROBE = """
@@ -225,6 +315,15 @@ def test_every_core_module_imports_without_qt() -> None:
         (writes_file, "import shutil"),
         (gui_reaches_system, "from socket import socket"),
         (gui_reaches_system, "import pymavlink.dialects"),
+        (reaches_network_or_mavlink, "import socket"),
+        (reaches_network_or_mavlink, "from pymavlink import mavutil"),
+        (gui_reaches_privileged, "import gcspanel.control.helper as h"),
+        (gui_reaches_privileged, "from gcspanel.control import client"),
+        (gui_reaches_privileged, "from gcspanel.airunit.transport import X"),
+        (helper_imports_other, "import gcspanel.config"),
+        (helper_imports_other, "import os, shutil"),
+        (helper_imports_other, "from . import types"),
+        (helper_imports_other, "def f():\n    from collections import OrderedDict"),
     ],
 )
 def test_rule_catches(rule: Rule, source: str) -> None:
@@ -239,6 +338,8 @@ def test_rule_catches(rule: Rule, source: str) -> None:
         (writes_file, "open('f')\nopen('f', 'rb')\npath.open()\npath.open('rb')"),
         (writes_file, "'a'.replace('a', 'b')"),
         (writes_file, "dialog.open(slot)"),
+        (gui_reaches_privileged, "from gcspanel.control.types import X"),
+        (helper_imports_other, "import os, re\nfrom collections.abc import Mapping"),
     ],
 )
 def test_rule_passes(rule: Rule, source: str) -> None:
