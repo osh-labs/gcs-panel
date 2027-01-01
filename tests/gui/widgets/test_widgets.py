@@ -64,8 +64,8 @@ def test_tile_dim_and_lines(qtbot: QtBot) -> None:
     assert theme.TEXT_DIM in tile._value.styleSheet()
     tile.set_lines(["min 1", "<b>max</b> 2"])
     assert tile.lines_text() == "min 1\n<b>max</b> 2"
-    assert tile._value.font().pointSize() >= 28
-    assert tile._lines.font().pointSize() >= 14
+    assert tile._value.font().pixelSize() == theme.VALUE_PX
+    assert tile._lines.font().pixelSize() == theme.BODY_PX
 
 
 def test_bar_meter(qtbot: QtBot) -> None:

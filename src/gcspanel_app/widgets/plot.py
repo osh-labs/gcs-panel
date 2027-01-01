@@ -34,7 +34,7 @@ class _Axis(pg.AxisItem):  # type: ignore[misc]  # pyqtgraph has no types
         rect = QRectF(super().boundingRect())
         if self.orientation == "bottom":
             return rect.adjusted(-_RIGHT_AXIS_PX, 0, _RIGHT_AXIS_PX, 0)
-        return rect.adjusted(0, -theme.BODY_PT, 0, theme.BODY_PT)
+        return rect.adjusted(0, -theme.BODY_PX, 0, theme.BODY_PX)
 
 
 @dataclass
@@ -74,7 +74,7 @@ class PlotPanel(QWidget):
 
         self._plot = self._widget.getPlotItem()
         self._plot.hideButtons()
-        self._plot.setTitle(title, color=theme.TEXT, size=f"{theme.BODY_PT}pt")
+        self._plot.setTitle(title, color=theme.TEXT, size=f"{theme.BODY_PX}px")
         self._left = self._plot.getViewBox()
         self._right = pg.ViewBox(enableMenu=False)
         self._plot.scene().addItem(self._right)
@@ -96,7 +96,7 @@ class PlotPanel(QWidget):
         text_height = QFontMetrics(theme.body_font()).height()
         self._plot.getAxis("bottom").setHeight(text_height + _BOTTOM_AXIS_EXTRA_PX)
         self._plot.setLabel(
-            "left", y_label, **{"color": theme.TEXT, "font-size": f"{theme.BODY_PT}pt"}
+            "left", y_label, **{"color": theme.TEXT, "font-size": f"{theme.BODY_PX}px"}
         )
         self._plot.showGrid(x=True, y=True, alpha=0.25)
         self._left.sigResized.connect(self._on_resized)

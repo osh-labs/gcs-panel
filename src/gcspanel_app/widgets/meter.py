@@ -56,7 +56,7 @@ class BarMeter(QWidget):
         if fraction is not None:
             filled = QRectF(box)
             filled.setWidth(box.width() * fraction)
-            painter.fillRect(filled, QColor(theme.ACCENT))
+            painter.fillRect(filled, QColor(theme.GREEN))
         painter.setPen(QPen(QColor(theme.BORDER), 1))
         painter.drawRect(box)
         if fraction is None:
