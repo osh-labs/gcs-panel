@@ -17,7 +17,7 @@ Merge S5 (then run the wave 2 contract tests), S6, S7. Then wave 4 (S8, S9, S10)
 | S2 | RSSI display range | 1 | sonnet | R0 | verified | claude/peaceful-edison-sthtfh--S2 | 0038e11 | 0038e11 | pass | |
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S3 | 1fd3748 | ab912fb | pass | R2 pass; fixed by INT-1; see Deferred D2 |
 | S4 | Panels, labels, banner | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S4 | de7bfb7 | de7bfb7 | pass | R2 pass |
-| S5 | Plot panel and signal meter | 2 | opus | R2 | blocked | claude/peaceful-edison-sthtfh--S5 | | | | segfault persists after resume; INT-4 |
+| S5 | Plot panel and signal meter | 2 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S5 | 561bb8d | 561bb8d | pass | fixed by INT-4; R2 review running |
 | S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S6 | | | | |
 | S7 | Settings page and export dialog | 3 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S7 | | | | |
 | S8 | Link page | 4 | opus | R1 | todo | | | | | |
@@ -44,7 +44,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Blocked
 
-- S5: segfault in `GraphicsView.paintEvent` in the targeted run of the slice branch (5cea8eb, local). Passed to INT-4.
+- (none)
 
 ## Flaky
 
@@ -55,7 +55,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-1: cross-slice, badge diamond test fixed (geometry only), ab912fb, 42 passed.
 - INT-2: Deferred D1 and the focus rule order, 582e9df, 129 passed.
 - INT-3: Deferred D2 fixed, 54 passed.
-- INT-4 dispatched: S5 segfault.
+- INT-4: S5 segfault. Cause older than S5: `PlotPanel._group` made each panel reference itself, so the garbage collector could free a shown, parentless panel during its own paint. Now weak references. Merged with S5 in 561bb8d; 168 passed, including the wave 2 contract run of `tests/gui/widgets`.
 
 ## Decisions
 
