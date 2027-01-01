@@ -26,7 +26,7 @@ Merge S10, S15 as they finish; then S13.
 | S11 | Application launcher (M3) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S12 | 6aed120 | 6aed120 | pass | |
 | S13 | Ground controls in the engine (M3) | 5 | opus | R2 | todo | | | | | |
-| S14 | SSH transport (M4) | 5 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
+| S14 | SSH transport (M4) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S15 | | | | |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
 | S17 | Bench service (M4) | 6 | opus | R2 | todo | | | | | |
@@ -69,6 +69,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D2 (owner, not blocking) S4 review: the trust check uses `lstat` and the later open follows links; `O_NOFOLLOW` with `fstat` would close the gap, which needs root or a writable parent directory
 - D3 (owner, not blocking) S4 review: no signal handling; a SIGTERM between stop and start in `reload-driver` leaves the link stopped
 - D4 (owner, not blocking) S7 review: a launcher start failure such as a permission error is reported as "no answer in time"
+- D5 (owner, not blocking) S14 review: the shell test guard checks only the first word of a command string; checking the whole string against the transport patterns would be stronger
 
 ## Blocked
 
