@@ -1,4 +1,4 @@
-"""Status strip for the primary stream, and one compact badge per stream."""
+"""Status line for the primary stream, the vehicle state, the link settings, and the clock."""
 
 from __future__ import annotations
 
@@ -6,26 +6,24 @@ import time
 from dataclasses import replace
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtGui import QResizeEvent
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from gcspanel.engine import EngineSnapshot
 from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
-from gcspanel.monitor import StreamView
 from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
-from gcspanel_app.widgets import Pager, StateBadge
+from gcspanel_app.widgets import StateBadge
 
-_ROWS = 2
-_COLUMNS = 4
-_COLUMNS_WITH_PAGER = 3
-_WIDEST_ID = "mavlink rx 0"  # a wider stream id is cut, so that four badges fit in a row
+STATUS_PX = 36
+_GAP_PX = theme.SPACING_PX * 2
 
 
 class StatusStrip(QWidget):
-    """Values of a stale link are dimmed, next to the age of the last record.
+    """One line. Values of a stale link are dimmed, next to the age of the last record.
 
-    A disconnected link shows no values (PRD 6.2).
+    A disconnected link shows no values (PRD 6.2). When the line does not fit, the bandwidth
+    goes first and then the bitrate. A state, a warning, the SNR, and the clock always stay.
     """
 
     def __init__(self, *, stale_after_s: float, show_armed: bool) -> None:
@@ -33,6 +31,7 @@ class StatusStrip(QWidget):
         self._stale_after_s = stale_after_s
         # Text from the link must not widen the window.
         self.setMinimumWidth(1)
+        self.setFixedHeight(STATUS_PX)
         self.badge = StateBadge()
         self.armed_badge = StateBadge() if show_armed else None
         self.mismatch_badge = StateBadge()
@@ -43,21 +42,15 @@ class StatusStrip(QWidget):
         self.bitrate_label = _label()
         self.snr_label = _label()
         self.clock_label = _label()
-        # Two rows, because the states and the values do not fit side by side at the minimum width.
-        states, values = QHBoxLayout(), QHBoxLayout()
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(theme.SPACING_PX // 4)
-        for row in (states, values):
-            row.setSpacing(theme.SPACING_PX * 3)
-            layout.addLayout(row)
-        states.addWidget(self.badge)
+        self._mismatch = False
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(theme.SPACING_PX, 0, theme.SPACING_PX, 0)
+        layout.setSpacing(_GAP_PX)
+        layout.addWidget(self.badge)
         if self.armed_badge is not None:
-            states.addWidget(self.armed_badge)
+            layout.addWidget(self.armed_badge)
             self._show_armed(None)
-        states.addWidget(self.mismatch_badge)
-        states.addStretch(1)
-        states.addWidget(self.clock_label)
+        layout.addWidget(self.mismatch_badge)
         for widget in (
             self.channel_label,
             self.freq_label,
@@ -65,8 +58,9 @@ class StatusStrip(QWidget):
             self.bitrate_label,
             self.snr_label,
         ):
-            values.addWidget(widget)
-        values.addStretch(1)
+            layout.addWidget(widget)
+        layout.addStretch(1)
+        layout.addWidget(self.clock_label)
 
     def apply(self, snap: EngineSnapshot) -> None:
         link = snap.link
@@ -83,26 +77,65 @@ class StatusStrip(QWidget):
             view = None
         channel, freq = _text(link.channel), _text(link.freq_mhz, "MHz")
         # A warning says something about now, so old values do not raise one.
-        mismatch = link.channel_mismatch and not old
-        self.mismatch_badge.set_state("WARN", f"channel {channel}, but receiving on {freq}")
-        self.mismatch_badge.setVisible(mismatch)
-        self.channel_label.setVisible(not mismatch)
-        self.freq_label.setVisible(not mismatch)
+        self._mismatch = link.channel_mismatch and not old
+        self.mismatch_badge.set_state("WARN", f"CH {channel}, RX {freq}")
 
         metrics = None if view is None else view.metrics
         bitrate = None if metrics is None else metrics.out_bitrate_bps
         best = None if view is None else view.best
         for label, text in (
-            (self.channel_label, f"Channel {channel}"),
+            (self.channel_label, f"CH {channel}"),
             (self.freq_label, freq),
             (self.bandwidth_label, f"BW {_text(link.bw_mhz, 'MHz')}"),
-            (self.bitrate_label, _text(None if bitrate is None else bitrate / 1e6, "Mbit/s", 2)),
+            (
+                self.bitrate_label,
+                f"VIDEO {_text(None if bitrate is None else bitrate / 1e6, 'Mbit/s', 2)}",
+            ),
             (self.snr_label, f"SNR {_text(None if best is None else best.entry.snr_avg, 'dB')}"),
         ):
             label.setText(text)
             label.setStyleSheet(f"color: {theme.TEXT_DIM if old else theme.TEXT};")
         self.clock_label.setText(time.strftime("%H:%M:%S UTC", time.gmtime(link.t_utc)))
         self._show_armed(telemetry_of(snap))
+        self._fit()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        """Show what fits, in the order of importance."""
+        self.mismatch_badge.setVisible(self._mismatch)
+        self.channel_label.setVisible(not self._mismatch)
+        self.freq_label.setVisible(not self._mismatch)
+        optional = (self.bandwidth_label, self.bitrate_label)
+        for label in optional:
+            label.setVisible(True)
+        for label in optional:
+            if self._needed_px() <= self.width():
+                break
+            label.hide()
+
+    def _needed_px(self) -> int:
+        margins = self.contentsMargins()
+        shown = [
+            widget.sizeHint().width()
+            for widget in (
+                self.badge,
+                self.armed_badge,
+                self.mismatch_badge,
+                self.channel_label,
+                self.freq_label,
+                self.bandwidth_label,
+                self.bitrate_label,
+                self.snr_label,
+                self.clock_label,
+            )
+            if widget is not None and not widget.isHidden()
+        ]
+        inner = self.layout().contentsMargins()
+        edges = margins.left() + margins.right() + inner.left() + inner.right()
+        return edges + sum(shown) + _GAP_PX * len(shown)
 
     def _show_armed(self, telemetry: TelemetrySnapshot | None) -> None:
         if self.armed_badge is None:
@@ -119,62 +152,6 @@ class StatusStrip(QWidget):
             # The heartbeat timeout may be longer than the age at which a value is stale (rule 5).
             detail = "STALE" if age_s is None else f"STALE {age_s:.0f} s"
         self.armed_badge.set_state(armed.state, detail)
-
-
-class StreamRow(QWidget):
-    """Up to eight streams. A pager appears when there are more."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setMinimumWidth(1)
-        self._streams: tuple[StreamView, ...] = ()
-        self._shown_columns = 0
-        self.badges = [StateBadge() for _ in range(_ROWS * _COLUMNS)]
-        self._grid = QGridLayout()
-        self._grid.setSpacing(theme.SPACING_PX // 2)
-        for row in range(_ROWS):  # room for both rows, so that the page below does not move
-            self._grid.setRowMinimumHeight(row, self.badges[0].sizeHint().height())
-        self.pager = Pager()
-        self.pager.hide()
-        self.pager.pageChanged.connect(self._draw)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(theme.SPACING_PX)
-        layout.addLayout(self._grid, 1)
-        layout.addWidget(self.pager)
-        self._draw()
-
-    def apply(self, snap: EngineSnapshot) -> None:
-        self._streams = snap.link.streams
-        self._draw()
-
-    def _draw(self) -> None:
-        paged = len(self._streams) > len(self.badges)
-        columns = _COLUMNS_WITH_PAGER if paged else _COLUMNS
-        size = _ROWS * columns
-        self.pager.setVisible(paged)
-        # May emit pageChanged, which draws once more with the page that exists.
-        self.pager.set_page_count(-(-len(self._streams) // size))
-        if columns != self._shown_columns:
-            self._shown_columns = columns
-            for index, badge in enumerate(self.badges):
-                self._grid.removeWidget(badge)
-                if index < size:
-                    self._grid.addWidget(badge, index // columns, index % columns)
-            for column in range(_COLUMNS):
-                self._grid.setColumnStretch(column, 1 if column < columns else 0)
-        first = self.pager.page() * size
-        views = self._streams[first : first + size]
-        for index, badge in enumerate(self.badges):
-            badge.setVisible(index < len(views))
-            if index < len(views):
-                metrics = QFontMetrics(theme.body_font())
-                stream_id = metrics.elidedText(
-                    views[index].stream_id,
-                    Qt.TextElideMode.ElideRight,
-                    metrics.horizontalAdvance(_WIDEST_ID),
-                )
-                badge.set_state(views[index].state, stream_id)
 
 
 def telemetry_of(snap: EngineSnapshot) -> TelemetrySnapshot | None:

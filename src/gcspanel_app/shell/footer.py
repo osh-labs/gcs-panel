@@ -12,21 +12,33 @@ from gcspanel_app.shell.status_strip import shorten
 _HOST_CHARS = 24
 _FILE_CHARS = 40
 _REASON_CHARS = 30
+FOOTER_PX = 32
 
 
 class Footer(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setMinimumWidth(1)  # a long name must not widen the window
+        self.setFixedHeight(FOOTER_PX)
+        self.setObjectName("footer")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(f"QWidget#footer {{ background: {theme.CHROME}; }}")
         self._failed = False
+        self.rec_dot = _label(bold=True)
+        self.rec_dot.setText("\N{BLACK CIRCLE}")
+        self.rec_dot.setStyleSheet(f"color: {theme.RED};")
         self.rec_label = _label(bold=True)
         self.file_label = _label()  # the reason, after monitoring has stopped
         self.host_label = _label()
         self.updated_label = _label()
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(theme.SPACING_PX, 0, theme.SPACING_PX, 0)
         layout.setSpacing(theme.SPACING_PX * 3)
-        layout.addWidget(self.rec_label)
+        rec = QHBoxLayout()
+        rec.setSpacing(theme.SPACING_PX)
+        rec.addWidget(self.rec_dot)
+        rec.addWidget(self.rec_label)
+        layout.addLayout(rec)
         layout.addWidget(self.file_label)
         layout.addStretch(1)
         layout.addWidget(self.host_label)
@@ -62,10 +74,11 @@ class Footer(QWidget):
             text, color = f"REC {hours}:{minutes:02}:{seconds:02}", theme.RED
         self.rec_label.setText(text)
         self.rec_label.setStyleSheet(f"color: {color};")
+        self.rec_dot.setVisible(elapsed_s is not None)
 
 
 def _label(*, bold: bool = False) -> QLabel:
     label = QLabel()
     label.setTextFormat(Qt.TextFormat.PlainText)
-    label.setFont(theme.body_font(bold=bold))
+    label.setFont(theme.label_font(bold=bold))
     return label
