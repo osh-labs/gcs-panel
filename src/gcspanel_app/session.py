@@ -11,11 +11,15 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 
 from gcspanel.config import Config, data_dir
+from gcspanel.control.types import Action
 from gcspanel.engine import (
     Command,
     Engine,
     EngineSnapshot,
+    LaunchApp,
     Mark,
+    RunControl,
+    SetControlsActive,
     SetManual,
     SetNote,
     SetPreflightActive,
@@ -115,6 +119,20 @@ class Session(QObject):
 
     def set_manual(self, check_id: str, value: bool) -> None:
         self._post(SetManual(check_id, value))
+
+    def run_control(self, action: str, index: int, override: bool) -> None:
+        """Request a ground control. `index` -1 means none. An unknown action text is ignored."""
+        try:
+            chosen = Action(action)
+        except ValueError:
+            return
+        self._post(RunControl(chosen, None if index < 0 else index, override))
+
+    def set_controls_active(self, active: bool) -> None:
+        self._post(SetControlsActive(active))
+
+    def launch_app(self, name: str) -> None:
+        self._post(LaunchApp(name))
 
     def request_export(self, session: Path | None) -> None:
         """Export a session file, or the current session for `None`, to `exports/` as CSV."""

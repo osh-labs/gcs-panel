@@ -16,11 +16,13 @@ from PySide6.QtWidgets import (
 )
 
 from gcspanel.config import LoadedConfig
+from gcspanel.control.types import ControlsSnapshot
 from gcspanel.engine import EngineSnapshot
 from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import StreamView
 from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
+from gcspanel_app.pages.controls import ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.pages.telemetry import TelemetryPage
@@ -52,6 +54,7 @@ class MainWindow(QMainWindow):
         self._stale_after_s = cfg.config.wfb.stale_after_s
         self._check_stale_after_s = cfg.config.preflight.stale_after_s
         self._heartbeat_timeout_s = cfg.config.mavlink.heartbeat_timeout_s
+        self._ground_stale_after_s = cfg.config.controls.stale_after_s
         self._last: EngineSnapshot | None = None
         self._rec_file: str | None = None  # kept when the recording ends early
         self._failed = False
@@ -128,12 +131,16 @@ class MainWindow(QMainWindow):
         self.strip.apply(snap)
         self.stream_row.apply(snap)
         self.footer.apply(snap)
+        telemetry = telemetry_of(snap)
+        armed = None if telemetry is None else telemetry.armed
         for index in range(self.stack.count()):
             page = self.stack.widget(index)
             if isinstance(page, LinkPage | PreflightPage):
                 page.apply(snap)
             elif isinstance(page, TelemetryPage):
-                page.apply_telemetry(telemetry_of(snap))
+                page.apply_telemetry(telemetry)
+            elif isinstance(page, ControlsPage):
+                page.apply_controls(snap.controls, armed)
 
     def _aged(self, snap: EngineSnapshot, silent_s: float) -> EngineSnapshot:
         """The snapshot as it looks `silent_s` later. After a failure everything is stale."""
@@ -175,7 +182,19 @@ class MainWindow(QMainWindow):
             telemetry=None
             if telemetry is None or expired(None, self._stale_after_s)
             else self._aged_telemetry(telemetry, silent_s),
+            # No control is offered on old state.
+            controls=None
+            if snap.controls is None or expired(None, self._stale_after_s)
+            else self._aged_controls(snap.controls, silent_s),
         )
+
+    def _aged_controls(self, controls: ControlsSnapshot, silent_s: float) -> ControlsSnapshot:
+        ground = controls.ground
+        if ground is None:
+            return controls
+        age_s = ground.age_s + silent_s
+        stale = ground.stale or age_s > self._ground_stale_after_s
+        return replace(controls, ground=replace(ground, age_s=age_s, stale=stale))
 
     def _aged_telemetry(self, telemetry: TelemetrySnapshot, silent_s: float) -> TelemetrySnapshot:
         armed, inspector = telemetry.armed, telemetry.inspector
