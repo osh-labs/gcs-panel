@@ -29,7 +29,7 @@ Merge S16, S20 and the S18 fix; then S19, S21.
 | S14 | SSH transport (M4) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | eb7ccb0 | pass | Sudoers staging finding fixed in eb7ccb0; re-review pass |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S16 | | | | |
-| S17 | Bench service (M4) | 6 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | 203f800 | pass | Review BLOCKING: ground step can confirm from a link taken before the restart, gate age, gate overwrite; sent back |
+| S17 | Bench service (M4) | 6 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | c13d42b | pass | Three blocking findings fixed in c13d42b; re-review pending |
 | S18 | Bench page (M4) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | 3ef73c2 | pass | Stale dialog finding fixed in 3ef73c2; re-review pass |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | todo | | | | | Merges first in wave 7: M3 checkpoint |
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S20 | | | | |
