@@ -43,7 +43,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 | Wave end | Command (targets) | SHA | Result |
 |----------|-------------------|-----|--------|
-| 1 | `tests/core/test_config.py tests/core/test_repo_rules.py tests/core/test_process_guard.py tests/core/control/test_types_contract.py tests/core/airunit/test_types_contract.py` | | |
+| 1 | `tests/core/test_config.py tests/core/test_repo_rules.py tests/core/test_process_guard.py tests/core/control/test_types_contract.py tests/core/airunit/test_types_contract.py` | aabde8d | pass (343) |
 | 2 | `tests/core/control/test_helper.py tests/core/control/test_interlock.py` | | |
 | 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | | |
 | 4 | `tests/core/control/test_service.py` | | |
