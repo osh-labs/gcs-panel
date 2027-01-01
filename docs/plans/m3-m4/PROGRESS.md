@@ -3,11 +3,11 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 9 of 9   Max parallel: 3
+Current wave: 9 of 9 (all slices verified)   Max parallel: 3
 
 ## Next step
 
-Review S22, then final integration.
+Final integration (INT-2, mode final).
 
 ## Slices
 
@@ -34,7 +34,7 @@ Review S22, then final integration.
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S19 | 0edcda9 | 0edcda9 | pass | Merges first in wave 7: M3 checkpoint |
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S20 | af02027 | af02027 | pass | Reviewed (pass) before merge |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S21 | 382bc92 | 382bc92 | pass | |
-| S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S22 | 814ac1c | 814ac1c | pass | |
+| S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S22 | 814ac1c | 29c5cbb | pass | Review pass; two minor findings fixed in 29c5cbb |
 | S23 | Project documents | 8 | sonnet | R0 | verified | claude/affectionate-hawking-kyc6ma--S23 | 1a1558a | 1a1558a | scan ok | O1 to O19 are all confirmed; brief names any later change |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
