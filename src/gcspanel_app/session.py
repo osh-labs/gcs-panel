@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 
+from gcspanel.airunit.types import BenchOp
 from gcspanel.config import Config, data_dir
 from gcspanel.control.types import Action
 from gcspanel.engine import (
@@ -18,7 +19,9 @@ from gcspanel.engine import (
     EngineSnapshot,
     LaunchApp,
     Mark,
+    RunBench,
     RunControl,
+    SetBenchActive,
     SetControlsActive,
     SetManual,
     SetNote,
@@ -29,6 +32,7 @@ from gcspanel.recorder import ExportResult, SessionFile, export_csv, list_sessio
 
 _STOP_S = 1.8  # `stop` must return within 2 s
 _LIST_INTERVAL_S = 5.0
+_BENCH_CHANGES = (BenchOp.SET_POWER, BenchOp.SET_CHANNEL)
 
 
 class Session(QObject):
@@ -133,6 +137,25 @@ class Session(QObject):
 
     def launch_app(self, name: str) -> None:
         self._post(LaunchApp(name))
+
+    def bench_read(self) -> None:
+        self._post(RunBench(BenchOp.READ))
+
+    def bench_change(self, op: str, value: int) -> None:
+        """Request a change of one writable key. Any other operation text is ignored."""
+        try:
+            chosen = BenchOp(op)
+        except ValueError:
+            return
+        if chosen not in _BENCH_CHANGES:
+            return
+        self._post(RunBench(chosen, value))
+
+    def bench_restore(self) -> None:
+        self._post(RunBench(BenchOp.RESTORE))
+
+    def set_bench_active(self, active: bool) -> None:
+        self._post(SetBenchActive(active))
 
     def request_export(self, session: Path | None) -> None:
         """Export a session file, or the current session for `None`, to `exports/` as CSV."""
