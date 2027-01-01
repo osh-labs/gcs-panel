@@ -321,8 +321,9 @@ class ControlsPage(QWidget):
         row = QHBoxLayout(self._actions)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(theme.SPACING_PX)
-        row.addWidget(self._link_panel(controls), 1)
-        row.addWidget(self._power_panel(controls), 1)
+        # 3 : 2, so that the Stop note fits its card and two preset buttons fit side by side.
+        row.addWidget(self._link_panel(controls), 3)
+        row.addWidget(self._power_panel(controls), 2)
         self._middle.addWidget(self._actions)
 
     def _link_panel(self, controls: ControlsSnapshot) -> Panel:
