@@ -210,12 +210,19 @@ def test_locked_has_no_control_and_shows_values(page: BenchPage) -> None:
 def test_not_configured_text_and_read_disabled(page: BenchPage) -> None:
     show(page, configured=False, connection=Connection.NOT_CONFIGURED, files=None)
     lines = page._banner.line_texts()
-    assert lines[:2] == NOT_CONFIGURED_LINES  # two lines
-    # The first line also gives the reason reading is disabled.
-    assert lines == (*NOT_CONFIGURED_LINES, "Changes disabled: the air unit is NOT CONFIGURED")
+    # Two lines; the last known state joins the shorter one, as the three lines are full.
+    assert lines == (
+        f"{NOT_CONFIGURED_LINES[0]}; last heartbeat: DISARMED, 0 s ago",
+        NOT_CONFIGURED_LINES[1],
+        "Changes disabled: the air unit is NOT CONFIGURED",
+    )
     show(page, ARMED, gate=BLOCKED, configured=False, connection=Connection.NOT_CONFIGURED)
     lines = page._banner.line_texts()
-    assert lines == (*NOT_CONFIGURED_LINES, "Changes and reading disabled: vehicle is ARMED")
+    assert lines == (
+        f"{NOT_CONFIGURED_LINES[0]}; last heartbeat: ARMED, 0 s ago",
+        NOT_CONFIGURED_LINES[1],
+        "Changes and reading disabled: vehicle is ARMED",
+    )
     assert not button(page, READ_TEXT).isEnabled()
     assert not any(b.isEnabled() for b in change_buttons(page))
 
@@ -512,7 +519,7 @@ def test_log_and_demo_notices(page: BenchPage) -> None:
     assert DEMO_TEXT in text
     assert LOG_TEXT in text
     assert page._banner.notice_text() == DEMO_TEXT
-    assert page._banner.line_texts()[0] == LOG_TEXT
+    assert page._banner.line_texts()[0].startswith(LOG_TEXT)
     assert page._banner.border_color() == theme.RED
     assert not any(b.isEnabled() for b in change_buttons(page))
     show(page)
@@ -668,6 +675,40 @@ def test_change_and_read_reasons_are_both_visible(page: BenchPage) -> None:
     assert not any("Reading disabled" in line for line in lines)
     show(page, ARMED, gate=BLOCKED)
     assert "Changes and reading disabled: vehicle is ARMED" in page._banner.line_texts()
+
+
+@pytest.mark.parametrize("demo", [False, True])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"props_off": False, "busy": BenchOp.SET_CHANNEL, "log_ok": False},
+        {
+            "props_off": False,
+            "busy": BenchOp.SET_CHANNEL,
+            "gate": Decision(Permit.OVERRIDE, "no heartbeat"),
+        },
+        {"configured": False, "connection": Connection.NOT_CONFIGURED, "files": None},
+        {
+            "configured": False,
+            "connection": Connection.NOT_CONFIGURED,
+            "files": None,
+            "log_ok": False,
+        },
+    ],
+)
+def test_last_known_state_is_drawn_in_full_when_the_banner_is_full(
+    page: BenchPage, changes: dict[str, Any], demo: bool
+) -> None:
+    show(page, demo=demo, **changes)
+    drawn = [label.text() for label in page._banner.line_labels if label.isVisible()]
+    assert len(drawn) == 3
+    assert any("last heartbeat: DISARMED, 0 s ago" in text for text in drawn), drawn
+    if not changes.get("log_ok", True):
+        assert drawn[0].startswith(LOG_TEXT)
+    for full in page._banner.line_texts():
+        for reason in full.split("; "):
+            # Every reason is drawn whole: no line is elided.
+            assert reason in "\n".join(drawn), (reason, drawn)
 
 
 @pytest.mark.parametrize("size", [(PAGE_WIDTH, PAGE_HEIGHT), (1368, 836)])

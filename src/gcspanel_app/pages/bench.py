@@ -39,7 +39,7 @@ from gcspanel.control.types import Permit
 from gcspanel.mavlink.types import ArmedView
 from gcspanel_app import theme
 from gcspanel_app.widgets import ConfirmHoldDialog, Pager, StateBadge, TouchButton
-from gcspanel_app.widgets.banner import Banner
+from gcspanel_app.widgets.banner import Banner, fit_lines
 from gcspanel_app.widgets.buttons import no_keyboard
 from gcspanel_app.widgets.labels import ElidedLabel, age_text, set_dim, text_label
 from gcspanel_app.widgets.panel import KeyValueRows, Panel
@@ -266,11 +266,12 @@ class BenchPage(QWidget):
         age = bench.connection_age_s
         detail = "not checked yet" if age is None else f"checked {age_text(age)}"
         self._connection_badge.set_state(bench.connection.value, detail)
+        lines = _banner_lines(bench, armed)
         self._banner.show_state(
             bench.gate.permit.value,
-            _banner_lines(bench, armed),
+            lines,
             notice=DEMO_TEXT if bench.demo else "",
-            alarm="" if bench.log_ok else LOG_TEXT,
+            alarm="" if bench.log_ok else lines[0],
         )
 
     def _show_files(self, bench: BenchSnapshot) -> None:
@@ -656,7 +657,8 @@ def _read_block(bench: BenchSnapshot) -> str | None:
 
 def _banner_lines(bench: BenchSnapshot, armed: ArmedView | None) -> list[str]:
     """At most three lines: the gate, why changes or reading are disabled, and the last known
-    state. With an alarm the first line is the alarm, which the banner draws in its place."""
+    state. With an alarm the first line is the alarm, which the banner draws in its place. When
+    the lines do not fit, `fit_lines` joins them so that every text is drawn whole."""
     change = _change_block(bench)
     read = _read_block(bench)
     alarm = not bench.log_ok
@@ -678,18 +680,7 @@ def _banner_lines(bench: BenchSnapshot, armed: ArmedView | None) -> list[str]:
         head = [bench.gate.reason]
     else:
         head = []
-    tail = [last_known_text(armed)]
-    room = 2 if alarm else 3
-    lines = head + blocks + tail
-    if len(lines) > room:
-        lines = head + blocks
-    if len(lines) > room and len(blocks) == 2:
-        blocks = [f"{blocks[0]}; {blocks[1][0].lower()}{blocks[1][1:]}"]
-        lines = head + blocks
-    if len(lines) > room:
-        lines = head[:1] + blocks
-    lines = lines[:room]
-    return [LOG_TEXT, *lines] if alarm else lines
+    return fit_lines(LOG_TEXT if alarm else "", [*head, *blocks, last_known_text(armed)])
 
 
 def _value_rows(files: AirFiles) -> list[tuple[str, str]]:
