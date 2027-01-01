@@ -35,7 +35,7 @@ from gcspanel.control.interlock import last_known_text
 from gcspanel.control.types import Permit
 from gcspanel.mavlink.types import ArmedView
 from gcspanel_app import theme
-from gcspanel_app.widgets import ConfirmHoldDialog, StateBadge, TouchButton
+from gcspanel_app.widgets import ConfirmHoldDialog, Pager, StateBadge, TouchButton
 
 NOT_AVAILABLE = "not available"
 DEMO_TEXT = "DEMO: simulated, nothing is changed"
@@ -68,6 +68,7 @@ _OP_NAMES: dict[BenchOp, str] = {
     BenchOp.RESTORE: "Restore backup",
 }
 _STEP_COLUMNS = 3
+_PER_PAGE = 6  # change buttons per row before the row is paged
 _MAX_STEPS = 9
 
 
@@ -88,6 +89,8 @@ class BenchPage(QWidget):
         self._structure: object = None
         # What the open dialog asks for: (op, value) for a change, (RESTORE, -1) for a restore.
         self._pending: tuple[BenchOp, int] | None = None
+        # The values the open dialog shows. A snapshot with other values closes it.
+        self._shown: tuple[object, ...] | None = None
         # Made for one opening and dropped after it closes.
         self._dialog: ConfirmHoldDialog | None = None
         self._props_button: TouchButton | None = None
@@ -389,13 +392,24 @@ class BenchPage(QWidget):
                 empty = _label(dim=True)
                 empty.setText(NO_POWER_TEXT)
                 buttons.addWidget(empty)
+            row_buttons: list[TouchButton] = []
             for value in allowlist:
                 button = TouchButton(f"{prefix}{value}")
                 button.clicked.connect(_bind(self._open_change, op, value))
                 _no_keyboard(button)
                 self._change_buttons.append(button)
+                row_buttons.append(button)
                 buttons.addWidget(button)
             buttons.addStretch(1)
+            if len(row_buttons) > _PER_PAGE:
+                # No scrolling and no wrapping: a long allowlist is shown in pages.
+                pager = Pager()
+                pager.set_page_count(math.ceil(len(row_buttons) / _PER_PAGE))
+                pager.pageChanged.connect(_bind_page(_show_page, row_buttons))
+                for paging in (pager.prev_button, pager.next_button):
+                    _no_keyboard(paging)
+                _show_page(row_buttons, 0)
+                buttons.addWidget(pager)
             grid.addLayout(buttons, row, 2)
 
         self._change_reason = _ElidedLabel(dim=True)
@@ -477,6 +491,13 @@ class BenchPage(QWidget):
         allowlist = bench.power_allowlist if op is BenchOp.SET_POWER else bench.channel_allowlist
         return _change_block(bench) is None and value in allowlist
 
+    def _still_valid(self, pending: tuple[BenchOp, int]) -> bool:
+        """Usable, and the snapshot still has the values that the dialog shows."""
+        bench = self._bench
+        if bench is None or not self._usable(pending):
+            return False
+        return self._shown is not None and _shown_values(bench, pending[0]) == self._shown
+
     def _open_change(self, op: BenchOp, value: int) -> None:
         bench = self._bench
         if bench is None or not self._usable((op, value)):
@@ -507,7 +528,11 @@ class BenchPage(QWidget):
 
     def _open_dialog(self, pending: tuple[BenchOp, int], lines: tuple[str, ...]) -> None:
         self._drop_dialog()
+        bench = self._bench
+        if bench is None:
+            return
         self._pending = pending
+        self._shown = _shown_values(bench, pending[0])
         self._dialog = ConfirmHoldDialog(self)
         self._dialog.confirmed.connect(self._on_confirmed)
         self._dialog.open_for(
@@ -520,7 +545,9 @@ class BenchPage(QWidget):
 
     def _on_confirmed(self) -> None:
         pending, self._pending = self._pending, None
-        if pending is None or not self._usable(pending):
+        valid = pending is not None and self._still_valid(pending)
+        self._shown = None
+        if pending is None or not valid:
             return
         op, value = pending
         if op is BenchOp.RESTORE:
@@ -532,10 +559,12 @@ class BenchPage(QWidget):
         dialog = self._dialog
         pending = self._pending
         open_ = dialog is not None and dialog.isVisible()
-        if open_ and pending is not None and self._usable(pending):
+        if open_ and pending is not None and self._still_valid(pending):
             return
-        # The state changed, or the dialog was closed: no operation from this opening.
+        # The state or a shown value changed, or the dialog was closed: no operation from
+        # this opening.
         self._pending = None
+        self._shown = None
         self._drop_dialog()
 
     def _drop_dialog(self) -> None:
@@ -580,6 +609,36 @@ def _structure(bench: BenchSnapshot | None) -> object:
     if bench is None or bench.locked:
         return None
     return bench.power_allowlist, bench.channel_allowlist
+
+
+def _shown_values(bench: BenchSnapshot, op: BenchOp) -> tuple[object, ...]:
+    """The file values that the dialog for `op` shows."""
+    files = bench.files
+    if files is None:
+        return (op, None)
+    if op is BenchOp.SET_POWER:
+        return (op, files.power_index)
+    if op is BenchOp.SET_CHANNEL:
+        return (op, files.channel)
+    return (
+        op,
+        files.channel,
+        files.power_index,
+        files.has_backup,
+        files.backup_channel,
+        files.backup_power_index,
+    )
+
+
+def _show_page(buttons: list[TouchButton], page: int) -> None:
+    for index, button in enumerate(buttons):
+        button.setVisible(index // _PER_PAGE == page)
+
+
+def _bind_page(
+    slot: Callable[[list[TouchButton], int], None], buttons: list[TouchButton]
+) -> Callable[[int], None]:
+    return lambda page: slot(buttons, page)
 
 
 def _change_block(bench: BenchSnapshot) -> str | None:
