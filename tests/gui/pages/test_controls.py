@@ -36,6 +36,7 @@ from gcspanel_app.pages.controls import (
 )
 from gcspanel_app.widgets import HoldButton, StateBadge, Tile, TouchButton
 
+PAGE_WIDTH, PAGE_HEIGHT = 1264, 560  # a page at the minimum window size
 HOLD_MS = 30
 OVERRIDE_HOLD_MS = 40
 LEFT = Qt.MouseButton.LeftButton
@@ -177,7 +178,7 @@ def test_each_permit_renders_its_text_and_reason(
         decision = decide(action, armed)
         badge = badge_of(page, action)
         assert badge.state_text() == decision.permit.value
-        assert badge.detail_text() == decision.reason
+        assert page._reasons[action].text() == decision.reason
 
 
 def test_full_hold_emits_and_early_release_does_not(
@@ -224,6 +225,7 @@ def test_override_opens_the_dialog_and_confirms_with_override(
     assert len(overrides) == 3  # start, restart, reload
     QTest.mouseClick(overrides[0], LEFT)
     dialog = page._dialog
+    assert dialog is not None
     assert dialog.isVisible()
     lines = dialog._lines.text()
     assert "Start link" in lines
@@ -247,6 +249,7 @@ def test_a_permit_change_closes_the_dialog_without_an_action(
     show(page, NO_HEARTBEAT)
     QTest.mouseClick(buttons(page, "Override")[1], LEFT)
     dialog = page._dialog
+    assert dialog is not None
     assert dialog.isVisible()
     QTest.mouseClick(dialog.statement_button, LEFT)
     QTest.mousePress(dialog.hold_button, LEFT)
@@ -396,9 +399,9 @@ def test_sizes_and_no_clipping_at_minimum_size(page: ControlsPage) -> None:
 
         # The shell's strip, stream row, page bar, and footer also need room in the window.
         needed = page.minimumSizeHint()
-        assert needed.width() <= CONFIG.ui.min_width
-        assert needed.height() <= CONFIG.ui.min_height - 4 * theme.TOUCH_PX
-        page.resize(CONFIG.ui.min_width, needed.height())
+        assert needed.width() <= PAGE_WIDTH
+        assert needed.height() <= PAGE_HEIGHT
+        page.resize(PAGE_WIDTH, PAGE_HEIGHT)
         QApplication.processEvents()
         for child in page.findChildren(QWidget):
             if not child.isVisible():

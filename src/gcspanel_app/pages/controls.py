@@ -86,10 +86,11 @@ class ControlsPage(QWidget):
         self._override_action: Action | None = None
         self._action_buttons: list[TouchButton] = []
         self._permit_badges: dict[Action, StateBadge] = {}
+        self._reasons: dict[Action, QLabel] = {}
         self._power_requested: QLabel | None = None
-
-        self._dialog = ConfirmHoldDialog(self)
-        self._dialog.confirmed.connect(self._on_override_confirmed)
+        # Made for one opening and dropped after it closes, so that no hold button of the dialog
+        # stays in the page while no override is offered.
+        self._dialog: ConfirmHoldDialog | None = None
 
         self._unavailable = _label()
         self._unavailable.setText(NOT_AVAILABLE)
@@ -101,8 +102,9 @@ class ControlsPage(QWidget):
         outer.addWidget(self._body)
 
         layout = QVBoxLayout(self._body)
-        layout.setContentsMargins(*(theme.SPACING_PX,) * 4)
-        layout.setSpacing(theme.SPACING_PX)
+        half = theme.SPACING_PX // 2
+        layout.setContentsMargins(theme.SPACING_PX, half, theme.SPACING_PX, half)
+        layout.setSpacing(half)
 
         # 1. Notice line
         self._lock_badge = StateBadge()
@@ -137,7 +139,7 @@ class ControlsPage(QWidget):
         for tile in self._tiles.values():
             tile_layout = tile.layout()
             if tile_layout is not None:
-                tile_layout.setContentsMargins(*(theme.SPACING_PX,) * 4)
+                tile_layout.setContentsMargins(*(theme.SPACING_PX // 2,) * 4)
             tiles.addWidget(tile, 1)
         layout.addLayout(tiles)
 
@@ -159,15 +161,16 @@ class ControlsPage(QWidget):
         self._result_detail = _ElidedLabel()
         self._result_before = _ElidedLabel(dim=True)
         self._result_after = _ElidedLabel(dim=True)
-        for widget in (
-            self._result_badge,
-            self._result_detail,
-            self._result_before,
-            self._result_after,
-        ):
-            result_layout.addWidget(widget)
+        self._result_badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        first = QHBoxLayout()
+        first.setSpacing(2 * theme.SPACING_PX)
+        first.addWidget(self._result_badge)
+        first.addWidget(self._result_detail, 1)
+        result_layout.addLayout(first)
+        result_layout.addWidget(self._result_before)
+        result_layout.addWidget(self._result_after)
         bottom.addWidget(result, 1)
-        self._apps_slot = QVBoxLayout()
+        self._apps_slot = QHBoxLayout()
         self._apps_slot.setContentsMargins(0, 0, 0, 0)
         self._apps: QWidget | None = None
         bottom.addLayout(self._apps_slot)
@@ -281,6 +284,7 @@ class ControlsPage(QWidget):
             self._actions = None
         self._action_buttons = []
         self._permit_badges = {}
+        self._reasons = {}
         self._power_requested = None
         if controls is None or controls.locked:
             return
@@ -288,13 +292,15 @@ class ControlsPage(QWidget):
         self._actions = QWidget()
         grid = QGridLayout(self._actions)
         grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(2 * theme.SPACING_PX)
-        grid.setVerticalSpacing(theme.SPACING_PX)
+        grid.setHorizontalSpacing(theme.SPACING_PX)
+        grid.setVerticalSpacing(theme.SPACING_PX // 2)
         for row, (action, name, hold_text) in enumerate(LINK_ROWS):
-            extra = _label(dim=True) if action is Action.LINK_STOP else None
-            if extra is not None:
-                extra.setText(STOP_WARNING)
-            self._add_row(grid, row, action, name, extra)
+            warning = None
+            if action is Action.LINK_STOP:
+                warning = _label()
+                warning.setStyleSheet(f"color: {theme.ORANGE};")
+                warning.setText(STOP_WARNING)
+            self._add_row(grid, row, action, name, under_name=None, under_reason=warning)
             kind = _kind(action, _decision(controls, action))
             control: TouchButton
             if kind == "hold":
@@ -314,7 +320,14 @@ class ControlsPage(QWidget):
 
         power_row = len(LINK_ROWS)
         self._power_requested = _label()
-        self._add_row(grid, power_row, Action.SET_POWER, POWER_NAME, self._power_requested)
+        self._add_row(
+            grid,
+            power_row,
+            Action.SET_POWER,
+            POWER_NAME,
+            under_name=self._power_requested,
+            under_reason=None,
+        )
         presets = QHBoxLayout()
         presets.setSpacing(theme.SPACING_PX)
         power_kind = _kind(Action.SET_POWER, _decision(controls, Action.SET_POWER))
@@ -338,24 +351,40 @@ class ControlsPage(QWidget):
         self._actions_slot.addWidget(self._actions)
 
     def _add_row(
-        self, grid: QGridLayout, row: int, action: Action, name: str, extra: QLabel | None
+        self,
+        grid: QGridLayout,
+        row: int,
+        action: Action,
+        name: str,
+        *,
+        under_name: QLabel | None,
+        under_reason: QLabel | None,
     ) -> None:
+        """Name, then the permit with its reason on the line below it."""
         title = _label(bold=True)
         title.setText(name)
-        grid.addWidget(title, row, 0)
+        names = QVBoxLayout()
+        names.setSpacing(0)
+        names.addWidget(title)
+        if under_name is not None:
+            names.addWidget(under_name)
+        grid.addLayout(names, row, 0)
         badge = StateBadge()
+        reason = _label(dim=True)
         self._permit_badges[action] = badge
+        self._reasons[action] = reason
         cell = QVBoxLayout()
         cell.setSpacing(0)
-        cell.addWidget(badge)
-        if extra is not None:
-            cell.addWidget(extra)
+        for widget in (badge, reason, under_reason):
+            if widget is not None:
+                cell.addWidget(widget)
         grid.addLayout(cell, row, 1)
 
     def _update_actions(self, controls: ControlsSnapshot) -> None:
         for action, badge in self._permit_badges.items():
             decision = _decision(controls, action)
-            badge.set_state(decision.permit.value, decision.reason)
+            badge.set_state(decision.permit.value)
+            self._reasons[action].setText(decision.reason)
         usable = controls.busy is None and controls.log_ok
         for button in self._action_buttons:  # blocked controls stay disabled
             button.setEnabled(usable)
@@ -390,6 +419,9 @@ class ControlsPage(QWidget):
         if action not in _OVERRIDE_ACTIONS or not self._usable(action, Permit.OVERRIDE):
             return
         self._override_action = action
+        self._drop_dialog()
+        self._dialog = ConfirmHoldDialog(self)
+        self._dialog.confirmed.connect(self._on_override_confirmed)
         self._dialog.open_for(
             title=OVERRIDE_TITLE,
             lines=(_ACTION_NAMES[action], last_known_text(self._armed), OVERRIDE_STATE_TEXT),
@@ -404,15 +436,23 @@ class ControlsPage(QWidget):
             self.actionRequested.emit(action.value, -1, True)
 
     def _close_dialog_if_invalid(self) -> None:
+        dialog = self._dialog
         action = self._override_action
-        if action is None:
+        open_ = dialog is not None and dialog.isVisible()
+        if open_ and action is not None and self._usable(action, Permit.OVERRIDE):
             return
-        if self._dialog.isVisible() and self._usable(action, Permit.OVERRIDE):
-            return
-        # The permit changed, or the dialog is gone: no action from this opening.
+        # The permit changed, or the dialog was closed: no action from this opening.
         self._override_action = None
-        if self._dialog.isVisible():
-            self._dialog.reject()
+        self._drop_dialog()
+
+    def _drop_dialog(self) -> None:
+        dialog, self._dialog = self._dialog, None
+        if dialog is None:
+            return
+        dialog.confirmed.disconnect(self._on_override_confirmed)
+        if dialog.isVisible():
+            dialog.reject()
+        dialog.setParent(None)  # no reference is kept, so Python deletes it
 
     # Applications
 
@@ -430,7 +470,7 @@ class ControlsPage(QWidget):
         if not launchers:
             return
         self._apps = QWidget()
-        column = QVBoxLayout(self._apps)
+        column = QHBoxLayout(self._apps)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(theme.SPACING_PX)
         for view in launchers:
@@ -439,8 +479,7 @@ class ControlsPage(QWidget):
             button.setEnabled(view.available)
             button.clicked.connect(_bind_name(self.launchRequested.emit, view.name))
             _no_keyboard(button)
-            column.addWidget(button)
-        column.addStretch(1)
+            column.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
         self._apps_slot.addWidget(self._apps)
 
 
