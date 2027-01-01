@@ -34,10 +34,10 @@ A closed gap is annotated here with its evidence, not deleted. Gaps that need ha
 | G7 | Runtime power command never run on this hardware | Behaves as the driver source reads | Owner bench test by hand, then through the panel | M5 stage 3 |
 | G8 | Vehicle system and component ids, MAVLink stream rates | ArduPilot defaults (system 1, component 1), both configurable | First real MAVLink capture | M5 stage 2 |
 | G9 | pymavlink throughput on the target CPU | Adequate; benchmarked on the development machine with margin | Measure on the target | M5 stage 2 |
-| G10 | Which of `pkexec`, `polkitd`, and `sudo` variants the target provides | Helper launch is behind one small adapter; both methods are written | Check on the target | M5 stage 3 |
+| G10 | Which of `pkexec`, `polkitd`, and `sudo` variants the target provides | Helper launch is behind one small adapter; both methods are written (2027-01-01: both launch methods are written; the method on the target is still unknown) | Check on the target | M5 stage 3 |
 | G11 | Radio operating rules | Bench preset only | Owner decision | Before any flight preset |
 | G12 | GCS-loss failsafe not chosen | Stopping the link can trigger a failsafe | Owner decision | M5 stage 3 |
-| G13 | Air unit SSH authentication and host key | Key authentication, pinned host key, from local configuration | Owner sets it up | M5 stage 4 |
+| G13 | Air unit SSH authentication and host key | Key authentication, pinned host key, from local configuration (2027-01-01: fixed `ssh` options and a pinned host key file are written; not tried against the air unit) | Owner sets it up | M5 stage 4 |
 | G14 | Automatic suspend setting on the target | Unknown; preflight shows it | Owner confirms | M5 stage 1 |
 | G15 | Whether an idle low-rate stream reports `all` = 0 | Only the primary stream drives the status strip | Capture | M5 stage 0 |
 | G16 | Intended screen arrangement with QGC and the minimum window size | Full screen on its own virtual desktop | **Closed 2026-12-27:** owner accepted full screen on its own virtual desktop. The minimum logical size is still to be measured (G4) | Closed |
@@ -55,7 +55,8 @@ src/gcspanel/              Qt-free core
   system/                  Read-only checks behind injectable readers
   sim/                     Fake WFB-ng server and scenarios; later MAVLink sender, fake helper backend, fake air unit
   mavlink/                 M2
-  control/                 M3: interlock, helper client
+  control/                 M3: interlock, helper client; helper.py, the root helper (one stdlib-only file, plan decision O2)
+  airunit/                 M4: air unit client, allowlisted operations, fake transport
   cli.py                   monitor, preflight, sim, export
 src/gcspanel_app/          PySide6 shell
   session.py               Only object that calls the core; owns the worker thread
@@ -63,7 +64,7 @@ src/gcspanel_app/          PySide6 shell
   shell/                   Window, page bar, status strip, footer, settings view, export dialog
   pages/                   link, preflight (M1); telemetry, controls, bench (later)
   widgets/                 Plot adapter, tiles
-helper/                    M3
+(no top-level helper/ directory: the helper source is src/gcspanel/control/helper.py, see plan m3-m4 decision O2)
 tests/core/<area>/         Core tests, run without PySide6
 tests/gui/<area>/          Offscreen GUI tests
 docs/
@@ -321,3 +322,5 @@ See PRD section 10. The owner answered every blocking question on 2026-12-27, so
 M1 is executed with the multi-agent workflow described in `CLAUDE.md`. The slice table in 5.1 is the outline; the executable plan is written to `docs/plans/` in that workflow's format before any slice is dispatched.
 
 The executable plan for M1 and M2 together is `docs/plans/m1-m2/PLAN.md` (owner instruction, 2026-12-27: one build session for both). It supersedes the slice table in 5.1 where the two differ and replaces the separate `docs/m2-plan.md` named in section 4.
+
+The executable plan for M3 and M4 together is `docs/plans/m3-m4/PLAN.md` (owner instruction, 2026-12-31: one build session for both). Its decisions O1 to O19 are recorded in `docs/decisions.md`.

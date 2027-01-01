@@ -21,7 +21,9 @@ uv run gcspanel        # command line
 uv run gcspanel-gui    # panel
 ```
 
-Both commands are stubs that print the version until their build slices land.
+The panel has a Controls page (M3) and a Bench page (M4). Both are locked until M5 stages 3 and 4
+validate them on hardware. `uv run gcspanel-gui --demo` shows both with simulated data behind a
+DEMO banner; it cannot reach a helper or an air unit.
 
 ## Checks
 
