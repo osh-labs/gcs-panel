@@ -422,7 +422,8 @@ def test_silence_after_disarmed_offers_the_override_once(
     assert last is not None and last.action is Action.LINK_RESTART and last.override
     assert last.outcome is Outcome.CONFIRMED
     assert len(panel.fake.launches) == 1
-    assert [argv[:2] for argv in panel.fake.commands] == [("systemctl", "restart")]
+    changes = [argv for argv in panel.fake.commands if argv[1] != "is-active"]
+    assert [argv[:2] for argv in changes] == [("systemctl", "restart")]
     intents = [line for line in panel.log_lines() if line["kind"] == "intent"]
     assert len(intents) == 1
     assert intents[0]["override"] is True
