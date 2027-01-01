@@ -30,7 +30,7 @@ Merge S13, S17 as they finish; then S16, S20.
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | eb7ccb0 | pass | Sudoers staging finding fixed in eb7ccb0; re-review pass |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
 | S17 | Bench service (M4) | 6 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S17 | | | | |
-| S18 | Bench page (M4) | 6 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | ef59ec2 | pass | |
+| S18 | Bench page (M4) | 6 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | ef59ec2 | pass | Review BLOCKING: an open dialog can show old file values; sent back to the slice agent |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | todo | | | | | Merges first in wave 7: M3 checkpoint |
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | todo | | | | | |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | todo | | | | | |
