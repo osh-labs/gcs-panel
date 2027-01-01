@@ -35,7 +35,7 @@ Merge S22 and S23, review S21, then final integration.
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S20 | af02027 | af02027 | pass | Reviewed (pass) before merge |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S21 | 382bc92 | 382bc92 | pass | |
 | S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S22 | | | | |
-| S23 | Project documents | 8 | sonnet | R0 | dispatched | claude/affectionate-hawking-kyc6ma--S23 | | | | O1 to O19 are all confirmed; brief names any later change |
+| S23 | Project documents | 8 | sonnet | R0 | verified | claude/affectionate-hawking-kyc6ma--S23 | 1a1558a | 1a1558a | scan ok | O1 to O19 are all confirmed; brief names any later change |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
 
