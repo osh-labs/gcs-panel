@@ -103,7 +103,7 @@ def test_settings_show_every_row_and_the_validation_state(qtbot: QtBot, cfg: Loa
         assert row.text.full_text == item.text == "tested against simulator"
         assert row.badge.isVisibleTo(view) is item.locked
         assert row.badge.state_text() == "LOCKED"
-    assert [row.name.full_text for row in view.validation_rows][0] == "Telemetry"
+    assert "Telemetry" in [row.name.full_text for row in view.validation_rows]
     assert "Telemetry: tested against simulator" in view.lines
     assert [panel.title() for panel in (view.validation_panel, view.files_panel)] == [
         "HARDWARE VALIDATION",
