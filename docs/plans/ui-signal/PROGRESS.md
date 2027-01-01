@@ -23,7 +23,7 @@ Resolve INT-5 (test_window.py timeout at 0370572). Merge S11, S12, run test_wind
 | S8 | Link page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S8 | 1057d0f | 0370572 | pass | agent ran out of runs after a hang; orchestrator ran targets, 53 passed; R1 pass |
 | S9 | Preflight page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S9 | 3ecbd38 | 0370572 | pass | R1 pass |
 | S10 | Telemetry page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S10 | 0370572 | 0370572 | pass | R1 pass |
-| S11 | Controls page | 5 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S11 | 1a844aa | 1a844aa | pass | R2 review running |
+| S11 | Controls page | 5 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S11 | 1a844aa | 1a844aa | pass | R2 pass; see Deferred D4 |
 | S12 | Bench page | 5 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S12 | 8924ebe | 8924ebe | pass | R2 pass |
 | S13 | Cleanup and project documents | 6 | opus | R1 | todo | | | | | |
 
@@ -42,6 +42,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D1 (S1 review, non-blocking): the disabled button rule in `theme.py` fills with SURFACE; Ref C says no fill. Apply after S3 merges. Done (INT-2, 582e9df).
 - D2 (S3 review, non-blocking): the hold button redraws its text in ON_ACTION over the unfilled part too (`buttons.py`); clip to the fill. Done (INT-3).
 - D3 (S5 review, non-blocking): the marker line pool comment in `plot.py` states an unconfirmed crash cause as fact; reword, and name the reference cycle fix.
+- D4 (S11 and S12 reviews, non-blocking): with a full banner the last known state line is cut off (Controls, E.4 requires it) or dropped (Bench).
 
 ## Blocked
 
@@ -57,6 +58,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-2: Deferred D1 and the focus rule order, 582e9df, 129 passed.
 - INT-3: Deferred D2 fixed, 54 passed.
 - INT-5 dispatched: wave 4 contract run, `test_window.py` killed by its 590 s limit at 0370572. At b00cb3f it took 195 s.
+- INT-6 dispatched: Deferred D4.
 - INT-4: S5 segfault. Cause older than S5: `PlotPanel._group` made each panel reference itself, so the garbage collector could free a shown, parentless panel during its own paint. Now weak references. Merged with S5 in 561bb8d; 168 passed, including the wave 2 contract run of `tests/gui/widgets`.
 
 ## Decisions
