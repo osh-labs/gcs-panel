@@ -17,7 +17,7 @@ Merge S5 (then run the wave 2 contract tests), S6, S7. Then wave 4 (S8, S9, S10)
 | S2 | RSSI display range | 1 | sonnet | R0 | verified | claude/peaceful-edison-sthtfh--S2 | 0038e11 | 0038e11 | pass | |
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S3 | 1fd3748 | ab912fb | pass | R2 pass; fixed by INT-1; see Deferred D2 |
 | S4 | Panels, labels, banner | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S4 | de7bfb7 | de7bfb7 | pass | R2 pass |
-| S5 | Plot panel and signal meter | 2 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S5 | | | | |
+| S5 | Plot panel and signal meter | 2 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S5 | | | | reported blocked once (segfault in test_plot.py), resumed |
 | S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S6 | | | | |
 | S7 | Settings page and export dialog | 3 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S7 | | | | |
 | S8 | Link page | 4 | opus | R1 | todo | | | | | |
@@ -63,3 +63,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 Slice and integrator branches stay local to the run machine. Only the integration branch is pushed (orchestrator).
 - 2027-01-01 The public members S4 added beyond Ref C (on Panel, Banner, ValueCell) may be used by later slices (orchestrator, S4 review).
 - 2027-01-01 For the owner: S3 added cancelling a hold when the button is disabled or hidden. Ref C says the cancel rules do not change. The change is stricter and has a test; kept (orchestrator, S3 review).
+- 2027-01-01 S5 reported blocked: segfault in pyqtgraph paint when marker lines are replaced, in test_plot.py. The orchestrator resumed the same agent with 3 more test runs instead of asking first (other work was proceeding).
