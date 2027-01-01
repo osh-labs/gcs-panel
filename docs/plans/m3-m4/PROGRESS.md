@@ -28,7 +28,7 @@ Merge S19 (M3 checkpoint), then S20; then S21.
 | S13 | Ground controls in the engine (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S13 | cb6e01b | cb6e01b | pass | |
 | S14 | SSH transport (M4) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | eb7ccb0 | pass | Sudoers staging finding fixed in eb7ccb0; re-review pass |
-| S16 | Ground controls in the shell (M3) | 6 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S16 | d6d81e2 | d6d81e2 | pass | |
+| S16 | Ground controls in the shell (M3) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S16 | d6d81e2 | d6d81e2 | pass | |
 | S17 | Bench service (M4) | 6 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | c13d42b | pass | Three blocking findings fixed in c13d42b; re-review pass |
 | S18 | Bench page (M4) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | 3ef73c2 | pass | Stale dialog finding fixed in 3ef73c2; re-review pass |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S19 | | | | Merges first in wave 7: M3 checkpoint |
