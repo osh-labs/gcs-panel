@@ -17,7 +17,7 @@ Merge S4, S5, S6 as they finish; then S7, S8, S9.
 | S2 | Shared types | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S2 | 919743d | 919743d | pass | |
 | S3 | Theme states and confirmation dialog | 1 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S3 | cadd058 | cadd058 | pass | S9, S18: read `dialog.hold_button` after `open_for`; it is a new object each time |
 | S4 | Root helper (M3) | 2 | opus | R2-fable | dispatched | claude/affectionate-hawking-kyc6ma--S4 | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
-| S5 | Fake ground system (M3) | 2 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
+| S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | todo | | | | | |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S8 | | | | |
