@@ -23,7 +23,7 @@ Resolve INT-5 (test_window.py timeout at 0370572). Merge S11, S12, run test_wind
 | S8 | Link page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S8 | 1057d0f | 0370572 | pass | agent ran out of runs after a hang; orchestrator ran targets, 53 passed; R1 pass |
 | S9 | Preflight page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S9 | 3ecbd38 | 0370572 | pass | R1 pass |
 | S10 | Telemetry page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S10 | 0370572 | 0370572 | pass | R1 pass |
-| S11 | Controls page | 5 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S11 | | | | |
+| S11 | Controls page | 5 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S11 | 1a844aa | 1a844aa | pass | R2 review running |
 | S12 | Bench page | 5 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S12 | 8924ebe | 8924ebe | pass | R2 review running |
 | S13 | Cleanup and project documents | 6 | opus | R1 | todo | | | | | |
 
