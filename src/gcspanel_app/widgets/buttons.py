@@ -7,6 +7,7 @@ from typing import Literal
 from PySide6.QtCore import (
     QAbstractAnimation,
     QEvent,
+    QRect,
     QRectF,
     QSize,
     Qt,
@@ -14,7 +15,7 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import QColor, QHideEvent, QIcon, QPainter, QPaintEvent
-from PySide6.QtWidgets import QPushButton, QWidget
+from PySide6.QtWidgets import QPushButton, QStyle, QStyleOptionButton, QWidget
 
 from gcspanel_app import theme
 from gcspanel_app.widgets.icons import icon_pixmap
@@ -132,13 +133,35 @@ class HoldButton(TouchButton):
         share = self.progress()
         if share <= 0:
             return
-        # The fill covers the text that the base class drew, so the text is drawn again on top.
+        # The fill covers the text that the base class drew, so the text is drawn again on top,
+        # only inside the fill, and in the rectangle the style put the base text in.
+        filled = QRectF(0, 0, self.width() * share, self.height())
         painter = QPainter(self)
-        painter.fillRect(QRectF(0, 0, self.width() * share, self.height()), QColor(theme.ACTION))
+        painter.fillRect(filled, QColor(theme.ACTION))
+        painter.setClipRect(filled)
         painter.setFont(self.font())
         painter.setPen(QColor(theme.ON_ACTION))
-        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text())
+        painter.drawText(self._label_rect(), self._label_flags(), self.text())
         painter.end()
+
+    def _label_rect(self) -> QRect:
+        """The rectangle the style draws the label in, as in QCommonStyle's CE_PushButton."""
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        style = self.style()
+        rect = style.subElementRect(QStyle.SubElement.SE_PushButtonContents, option, self)
+        if option.state & (QStyle.StateFlag.State_On | QStyle.StateFlag.State_Sunken):
+            rect.translate(
+                style.pixelMetric(QStyle.PixelMetric.PM_ButtonShiftHorizontal, option, self),
+                style.pixelMetric(QStyle.PixelMetric.PM_ButtonShiftVertical, option, self),
+            )
+        return rect
+
+    def _label_flags(self) -> int:
+        flags = int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextShowMnemonic)
+        if not self.style().styleHint(QStyle.StyleHint.SH_UnderlineShortcut, None, self):
+            flags |= int(Qt.TextFlag.TextHideMnemonic)
+        return flags
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)

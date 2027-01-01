@@ -101,6 +101,60 @@ def test_text_is_readable_at_half_progress(qtbot: QtBot) -> None:
     assert seen == []
 
 
+def _styled_hold_button(qtbot: QtBot, tone: str) -> HoldButton:
+    button = HoldButton("HOLD TO SET INDEX 1", 60_000, tone=tone)  # type: ignore[arg-type]
+    button.setStyleSheet(theme._STYLE_SHEET)  # the style sheet draws the tone
+    qtbot.addWidget(button)
+    button.resize(400, theme.HOLD_PX)
+    button.show()
+    return button
+
+
+@pytest.mark.parametrize("tone", ["normal", "mark"])
+def test_unfilled_side_keeps_its_text_color(qtbot: QtBot, tone: str) -> None:
+    button = _styled_hold_button(qtbot, tone)
+    QTest.mousePress(button, LEFT)
+    button._progress.setCurrentTime(30_000)
+    image = button.grab().toImage()
+    right = [
+        image.pixelColor(x, y)
+        for x in range(image.width() // 2 + 4, image.width())
+        for y in range(image.height())
+    ]
+    assert right.count(QColor(theme.ON_ACTION)) == 0
+    if tone == "mark":
+        assert right.count(QColor(theme.YELLOW)) > 0
+    else:
+        assert right.count(QColor(theme.TEXT)) > 0
+    QTest.mouseRelease(button, LEFT)
+
+
+def _bright_box(button: HoldButton) -> tuple[int, int, int, int]:
+    """Bounding box of the light pixels inside the border: the text."""
+    image = button.grab().toImage()
+    points = [
+        (x, y)
+        for x in range(8, image.width() - 8)
+        for y in range(4, image.height() - 4)
+        if image.pixelColor(x, y).lightness() >= 200
+    ]
+    assert points
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def test_redrawn_text_sits_on_the_base_text(qtbot: QtBot) -> None:
+    button = _styled_hold_button(qtbot, "normal")
+    QTest.mousePress(button, LEFT)
+    button._progress.stop()  # still down, no fill: only the base class text
+    base = _bright_box(button)
+    button._progress.start()
+    button._progress.setCurrentTime(59_900)  # the fill covers the base text
+    redrawn = _bright_box(button)
+    assert all(abs(a - b) <= 1 for a, b in zip(base, redrawn, strict=True))
+    QTest.mouseRelease(button, LEFT)
+
+
 def test_button_sizes_and_keyboard(qtbot: QtBot) -> None:
     plain = TouchButton("x")
     icon = TouchButton(icon="next")
