@@ -40,7 +40,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Deferred
 
 - D1 (S1 review, non-blocking): the disabled button rule in `theme.py` fills with SURFACE; Ref C says no fill. Apply after S3 merges. Done (INT-2, 582e9df).
-- D2 (S3 review, non-blocking): the hold button redraws its text in ON_ACTION over the unfilled part too (`buttons.py`); clip to the fill.
+- D2 (S3 review, non-blocking): the hold button redraws its text in ON_ACTION over the unfilled part too (`buttons.py`); clip to the fill. Done (INT-3).
 
 ## Blocked
 
@@ -54,7 +54,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - INT-1: cross-slice, badge diamond test fixed (geometry only), ab912fb, 42 passed.
 - INT-2: Deferred D1 and the focus rule order, 582e9df, 129 passed.
-- INT-3 dispatched: Deferred D2.
+- INT-3: Deferred D2 fixed, 54 passed.
 
 ## Decisions
 
