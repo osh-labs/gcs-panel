@@ -1,20 +1,20 @@
 # PROGRESS: ui-signal
 
 Plan: docs/plans/ui-signal/PLAN.md
-Integration branch: <set by the orchestrator>   Base: main
-Updated: 2027-01-01 by planner (skeleton)
-Current wave: 0 of 6   Max parallel: 3
+Integration branch: claude/peaceful-edison-sthtfh   Base: main
+Updated: 2027-01-01 by orchestrator
+Current wave: 1 of 6   Max parallel: 3
 
 ## Next step
 
-Run preconditions P0 to P5 and dispatch S1 and S2 (wave 1).
+Wait for S1 and S2, merge, then dispatch wave 2 (S3, S4, S5).
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Theme tokens and bundled font | 1 | opus | R2 | todo | | | | | |
-| S2 | RSSI display range | 1 | sonnet | R0 | todo | | | | | |
+| S1 | Theme tokens and bundled font | 1 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S1 | | | | |
+| S2 | RSSI display range | 1 | sonnet | R0 | dispatched | claude/peaceful-edison-sthtfh--S2 | | | | |
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | todo | | | | | |
 | S4 | Panels, labels, banner | 2 | opus | R2 | todo | | | | | |
 | S5 | Plot panel and signal meter | 2 | opus | R2 | todo | | | | | |
@@ -56,3 +56,5 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Decisions
 
 - 2027-01-01 O1 to O7 of PLAN.md section 1.2 accepted as written (owner). O5: this plan is built before the MT plan
+- 2027-01-01 Preconditions P0 to P5 of PLAN.md section 1.1 passed (orchestrator).
+- 2027-01-01 Slice and integrator branches stay local to the run machine. Only the integration branch is pushed (orchestrator).
