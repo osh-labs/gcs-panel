@@ -1,13 +1,13 @@
 # PROGRESS: m3-m4
 
 Plan: docs/plans/m3-m4/PLAN.md
-Integration branch: <set by the orchestrator>   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
-Updated: 2027-01-01 by planner (skeleton, owner answers recorded)
+Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
+Updated: 2027-01-01 by orchestrator (preflight)
 Current wave: 0 of 9   Max parallel: 3
 
 ## Next step
 
-Run preconditions P0 to P5 of PLAN.md section 1.1. Then dispatch S1, S2, S3 (wave 1).
+Preconditions passed. Owner to decide the agent model pinning (Decisions, OPEN). Then dispatch S1, S2, S3 (wave 1).
 
 ## Slices
 
@@ -88,3 +88,5 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 O17: R2-fable review approved for S4 only (owner)
 - 2027-01-01 Build order: this plan before the MT plan (owner)
 - 2027-01-01 O2, O4 to O6, O8 to O11, O14 to O16, O18, and O19 of PLAN.md section 1.2 confirmed as written. Every item O1 to O19 now has the owner's answer (owner)
+- 2027-01-01 Preconditions: P0 to P3 and P5 pass; P4: the MT plan was not built first (`src/gcspanel/thermal` is absent). P3 compared signatures by name
+- 2027-01-01 OPEN: agent definitions in `.claude/agents/` name model aliases; the implement-plan skill requires pinned versions before the first dispatch
