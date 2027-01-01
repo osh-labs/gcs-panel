@@ -1,8 +1,8 @@
 # PLAN: M3 ground controls and M4 air unit bench page, one build session
 
-Status: written 2026-12-31 by the planner. The owner answered items O3, O7, O12, O13, and O17 of section 1.2 on 2027-01-01 (UTC). O12 was changed from the planner's first default. The other defaults in section 1.2 are proposals until the owner confirms them. No code for these milestones exists.
+Status: written 2026-12-31 by the planner. The owner answered every item of section 1.2 on 2027-01-01 (UTC): O12 was changed from the planner's first default, and the other items were confirmed as written. No code for these milestones exists.
 
-Base: the M1 and M2 build (`docs/plans/m1-m2/PLAN.md`), which is under review as a pull request and merges to `main` before this plan is built. This plan was written on a branch cut from `main`, which does not hold that code yet. The planner read the build at commit `0fbceea` of its build branch.
+Base: the M1 and M2 build (`docs/plans/m1-m2/PLAN.md`), which is merged to `main` (commit `eeb0468`). The planner read the build at commit `0fbceea` of its build branch. Between the two, the code changed only in how three GUI files measure text: `theme.py` gained `lines_height(metrics, lines)`, and no signature in Ref B changed.
 
 Requirements: `docs/prd.md` (F-301 to F-312, F-401 to F-408, F-501, F-502). Outline: `docs/build-plan.md` sections 3, 4, and 6. This file is the executable plan. Where it is more specific than the build plan, this file governs.
 
@@ -29,35 +29,35 @@ A slice agent reads `CLAUDE.md`, its own slice in section 5, and the reference s
 | P2 | `uv sync --locked` succeeds | Exit code 0 |
 | P3 | Compare the signatures in Ref B with the code on the integration branch | Any difference: stop and ask for this plan to be revised |
 | P4 | Check whether the MT plan (`docs/plans/mt-thermal/`) was built and merged first. The owner's order (2027-01-01) is this plan first, then MT | `test -d src/gcspanel/thermal` is expected to fail. Record the answer in PROGRESS.md under Decisions. See note I-12 |
-| P5 | Record the owner's answers to section 1.2 in PROGRESS.md under Decisions | An item with no answer keeps its default and stays "pending" |
+| P5 | Check that PROGRESS.md under Decisions holds the owner's answers to section 1.2 | Every item O1 to O19 is confirmed. An answer that the owner changes later is recorded there first |
 
 The build container's login can be root. That matters here more than in M1 and M2: see section 1.3.
 
 ### 1.2 Owner decisions used by this plan
 
-All are [PROPOSED] defaults unless the Source column names the owner. The build may start on them. S23 records them in `docs/decisions.md` as pending or confirmed.
+The owner confirmed every item on 2027-01-01 (UTC). O12 is the owner's own, stricter choice. The Source column keeps who proposed each item. A confirmed item is a design decision, not a hardware observation: what is tagged [PROPOSED] or [SOURCE] in the reference sections stays so until M5. S23 records the items in `docs/decisions.md`.
 
 | # | Item | Default used | Source |
 |---|---|---|---|
 | O1 | M3 and M4 in one session | The gate "M3 accepted" before M4 becomes a recorded checkpoint commit (S19). The owner reviews both at the end | Owner instruction, 2026-12-31 ("if we can do both"). Planner: feasible |
-| O2 | Where the helper source lives | `src/gcspanel/control/helper.py`, one file that imports only the standard library. The build plan (3.1) sketched a top-level `helper/` directory. Inside the package, the existing lint, type, and rule stages cover it, and tests and the demo run the same code. The installed copy is a root-owned file outside any user-writable path, as F-301 requires | Planner |
+| O2 | Where the helper source lives | `src/gcspanel/control/helper.py`, one file that imports only the standard library. The build plan (3.1) sketched a top-level `helper/` directory. Inside the package, the existing lint, type, and rule stages cover it, and tests and the demo run the same code. The installed copy is a root-owned file outside any user-writable path, as F-301 requires | Owner confirmed, 2027-01-01. Proposed by the planner |
 | O3 | Adapter rule per helper command | F-302 says the helper refuses unless there is exactly one adapter. That would block `reload-driver` when the adapter has disappeared, which is the case it exists for. Default: `set-power`, `link-start`, `link-restart` need exactly one adapter. `link-stop` needs none. `reload-driver` refuses when there is more than one, and requires exactly one after the reload | Owner confirmed, 2027-01-01. Deviation from the letter of F-302 |
-| O4 | Helper launch | `pkexec` by default, `sudo -n` selectable in configuration. Both are written (gap G10). No password prompt per call (PRD Q6, accepted 2026-12-27) | Owner (Q6). Planner (default method) |
-| O5 | Press-and-hold | Every link-affecting control is a hold button (1.0 s). The recovery override is a dialog with a confirmation statement and a longer hold (2.0 s). Both times are configuration values | Planner. Rule 3 requires the hold only for the override |
-| O6 | Action log | A separate append-only file, written and synced before the helper or the air unit is called. If the line cannot be written, the action is refused. This applies to normal actions and to the override | Planner. Rule 3 and F-309 require the log. The refusal is the proposal |
+| O4 | Helper launch | `pkexec` by default, `sudo -n` selectable in configuration. Both are written (gap G10). No password prompt per call (PRD Q6, accepted 2026-12-27) | Owner confirmed, 2027-01-01. Q6 accepted 2026-12-27. Default method proposed by the planner |
+| O5 | Press-and-hold | Every link-affecting control is a hold button (1.0 s). The recovery override is a dialog with a confirmation statement and a longer hold (2.0 s). Both times are configuration values | Owner confirmed, 2027-01-01. Proposed by the planner. Rule 3 requires the hold only for the override |
+| O6 | Action log | A separate append-only file, written and synced before the helper or the air unit is called. If the line cannot be written, the action is refused. This applies to normal actions and to the override | Owner confirmed, 2027-01-01. Proposed by the planner. Rule 3 and F-309 require the log. The refusal is the proposal |
 | O7 | Removed last-known file | The M2 store loads a missing file as "never seen", which permits the override. Default: the store writes a marker file at its first save. A missing state file beside an existing marker loads as ARMED with `store_error`. This closes the case that the M1 and M2 progress record names for M3. To clear a stuck state by hand, both files are removed | Owner confirmed, 2027-01-01. Changes `mavlink/armed.py` |
-| O8 | Telemetry disabled in configuration | Every ground control is BLOCKED, with the reason shown. There is no armed state to judge, so there is no override either | Planner |
-| O9 | Application launch (F-308, priority S) | Outside the validation lock, because it does not affect the link. The buttons are absent until the owner sets the commands in local configuration. It is the first slice to drop if the session must be cut (S11) | Planner |
-| O10 | Air unit connection | The system `ssh` client as a subprocess, with fixed options, a pinned host key file, and key authentication. No new dependency. The fake is a transport object, not an SSH server in a container, so CI needs no new job | Planner. F-407 allows either fake |
-| O11 | Air unit allowlists | Channel: `[165]` (decision of 2026-12-26). Power index: empty in tracked defaults, so the power control is absent until the owner lists values in local configuration | Planner. Rule 8: only the owner sets presets |
+| O8 | Telemetry disabled in configuration | Every ground control is BLOCKED, with the reason shown. There is no armed state to judge, so there is no override either | Owner confirmed, 2027-01-01. Proposed by the planner |
+| O9 | Application launch (F-308, priority S) | Outside the validation lock, because it does not affect the link. The buttons are absent until the owner sets the commands in local configuration. It is the first slice to drop if the session must be cut (S11) | Owner confirmed, 2027-01-01. Proposed by the planner |
+| O10 | Air unit connection | The system `ssh` client as a subprocess, with fixed options, a pinned host key file, and key authentication. No new dependency. The fake is a transport object, not an SSH server in a container, so CI needs no new job | Owner confirmed, 2027-01-01. Proposed by the planner. F-407 allows either fake |
+| O11 | Air unit allowlists | Channel: `[165]` (decision of 2026-12-26). Power index: empty in tracked defaults, so the power control is absent until the owner lists values in local configuration | Owner confirmed, 2027-01-01. Proposed by the planner. Rule 8: only the owner sets presets |
 | O12 | Bench gate | Blocked while a current heartbeat reports ARMED, and also while there is no heartbeat and the last known state is ARMED. A DISARMED heartbeat unblocks it. With no heartbeat and a last known state of DISARMED or "never seen", changes need the propellers-off confirmation. Reason: the panel cannot tell a bench Ethernet address from an address that is reachable over the radio link, so the cable is not an interlock. With telemetry disabled in configuration the stored state is not read, so the page is blocked in that mode too, as the ground controls are (O8). The bench page therefore needs `mavlink.enabled = true`, which is the default | Owner, 2027-01-01. Stricter than the letter of F-406, and it replaces the planner's first default (warn and permit) |
 | O13 | Restore | The panel keeps one backup of the WFB file on the air unit, beside the file, with its own suffix. Restore is refused when the backup holds a channel or power value outside the allowlists. The first change away from a factory value therefore cannot be undone from the panel | Owner confirmed, 2027-01-01. F-402 does not say what restore does with a value that is not allowlisted |
-| O14 | Air unit values | Read on demand and after each operation, not polled. Each value shows its age and is shown stale after 3 s (rule 5). A poll would start an SSH session on the air unit every few seconds | Planner |
-| O15 | Demo mode | `gcspanel-gui --demo` runs the controls and the bench page against the fakes, behind a permanent "DEMO" banner. It cannot reach the helper or an air unit. It lets the owner review both pages before M5 | Planner |
-| O16 | Applying an air unit change | One fixed command, `reboot`, as in the owner's current method. The panel confirms the restart from the air unit's uptime | Planner. [SOURCE: research file 2.2] |
+| O14 | Air unit values | Read on demand and after each operation, not polled. Each value shows its age and is shown stale after 3 s (rule 5). A poll would start an SSH session on the air unit every few seconds | Owner confirmed, 2027-01-01. Proposed by the planner |
+| O15 | Demo mode | `gcspanel-gui --demo` runs the controls and the bench page against the fakes, behind a permanent "DEMO" banner. It cannot reach the helper or an air unit. It lets the owner review both pages before M5 | Owner confirmed, 2027-01-01. Proposed by the planner |
+| O16 | Applying an air unit change | One fixed command, `reboot`, as in the owner's current method. The panel confirms the restart from the air unit's uptime | Owner confirmed, 2027-01-01. Proposed by the planner. [SOURCE: research file 2.2] |
 | O17 | Deep review of the helper | S4 is reviewed at `R2-fable`. The approval covers S4 only | Owner approved, 2027-01-01 |
-| O18 | Command line | No `gcspanel` subcommand for controls or the bench page. The helper can be called directly for the M5 stage 3 checks | Planner |
-| O19 | Old commands | A control command that waits more than 2.0 s in the engine's queue is refused as expired | Planner |
+| O18 | Command line | No `gcspanel` subcommand for controls or the bench page. The helper can be called directly for the M5 stage 3 checks | Owner confirmed, 2027-01-01. Proposed by the planner |
+| O19 | Old commands | A control command that waits more than 2.0 s in the engine's queue is refused as expired | Owner confirmed, 2027-01-01. Proposed by the planner |
 
 ### 1.3 Things a slice must not do
 
@@ -174,7 +174,7 @@ build_engine(cfg, *, clock=None, record=True) -> Engine
 # The telemetry snapshot is built last. A preflight run uses one daemon thread and a result queue. Follow that pattern.
 
 # gcspanel_app
-theme: TOUCH_PX, SPACING_PX, colors, body_font(), value_font(), NO_VALUE, StateStyle(text, shape, color, dim), state_style(text)
+theme: TOUCH_PX, SPACING_PX, colors, body_font(), value_font(), lines_height(metrics, lines), NO_VALUE, StateStyle(text, shape, color, dim), state_style(text)
 #   shapes: "circle", "triangle", "square", "cross", "dash", "ring". No two states share a shape and color pair.
 widgets: TouchButton, HoldButton(text, hold_ms).held, StateBadge.set_state(state, detail), Tile, BarMeter, Pager, PlotPanel
 Session(engine, cfg, *, threaded=True): snapshot, exportFinished, failed signals; mark(), set_manual(check_id, value), ...; _post(command)
@@ -1250,7 +1250,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
 ### S23: Project documents
 
 - Goal: record this plan's decisions and point the project documents at what was built.
-- Read first: section 1.2 of this plan, `docs/decisions.md`, `docs/build-plan.md` sections 2, 3.1, and 8, `README.md`. The orchestrator's brief gives the status of each item O1 to O19: confirmed, changed, or pending.
+- Read first: section 1.2 of this plan, `docs/decisions.md`, `docs/build-plan.md` sections 2, 3.1, and 8, `README.md`. Every item O1 to O19 is confirmed by the owner (2027-01-01, UTC), and O12 was changed by the owner. The orchestrator's brief names any item that the owner changed after that date.
 - Files (modify): `docs/decisions.md`, `docs/build-plan.md`, `docs/prd.md`, `README.md`.
 - Interfaces exposed: none.
 - Content:

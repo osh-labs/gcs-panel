@@ -35,7 +35,7 @@ Run preconditions P0 to P5 of PLAN.md section 1.1. Then dispatch S1, S2, S3 (wav
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | todo | | | | | |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | todo | | | | | |
 | S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | todo | | | | | |
-| S23 | Project documents | 8 | sonnet | R0 | todo | | | | | Brief must give the status of O1 to O19 |
+| S23 | Project documents | 8 | sonnet | R0 | todo | | | | | O1 to O19 are all confirmed; brief names any later change |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
 
@@ -87,4 +87,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 O12, second answer: the bench page is also blocked while telemetry is disabled in configuration (owner)
 - 2027-01-01 O17: R2-fable review approved for S4 only (owner)
 - 2027-01-01 Build order: this plan before the MT plan (owner)
-- 2027-01-01 O2, O4 to O6, O8 to O11, O14 to O16, O18, and O19 of PLAN.md section 1.2 stay proposed defaults, pending the owner's answers (planner)
+- 2027-01-01 O2, O4 to O6, O8 to O11, O14 to O16, O18, and O19 of PLAN.md section 1.2 confirmed as written. Every item O1 to O19 now has the owner's answer (owner)
