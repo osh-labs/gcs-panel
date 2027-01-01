@@ -91,6 +91,10 @@ class ConfirmHoldDialog(QDialog):
         self.statement_button.setVisible(self._needs_statement)
         self._enable()
         self.adjustSize()
+        # A window does not ask its layout for the height of wrapped lines at its own width;
+        # without this the first and last lines are cut.
+        width = self.width()
+        self.resize(width, max(self.height(), self.heightForWidth(width)))
         self.show()
 
     def _new_hold_button(self, text: str, hold_ms: int) -> HoldButton:

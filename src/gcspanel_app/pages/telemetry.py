@@ -508,6 +508,8 @@ class _Columns(QWidget):
 
         # Fixed columns, so that the numbers do not move while they change.
         self.name.setFixedWidth(advance("0" * _NAME_CHARS))
+        # Fixed, not Ignored: a layout gives an Ignored item no width, whatever its minimum.
+        self.name.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         for label, widest in (
             (self.source, "255/255"),
             (self.rate, "9999.9 Hz"),
