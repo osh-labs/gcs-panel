@@ -17,8 +17,8 @@ expected_version = ""
 [plots]
 windows_min = [1, 5, 15]
 default_window_min = 5
-rssi_min_dbm = -100
-rssi_max_dbm = -20
+rssi_min_dbm = -90
+rssi_max_dbm = -30
 loss_floor_pct = 2.0
 loss_fixed_pct = 20.0
 
