@@ -317,7 +317,7 @@ def test_the_window_has_a_controls_page_connected_to_the_session(
     monkeypatch.setattr(session, "_post", posted.append)
     window.show()
     page = controls_page(window)
-    assert "Controls" in [button.text() for button in window.page_buttons.buttons()]
+    assert "CONTROLS" in [button.text() for button in window.page_buttons.buttons()]
     click(tab(window, "Controls"))
     page.actionRequested.emit("set-power", 0, False)
     page.actionRequested.emit("link-start", -1, True)
@@ -438,7 +438,7 @@ def test_the_bench_page_follows_controls_and_is_connected_to_the_session(
     monkeypatch.setattr(session, "_post", posted.append)
     window.show()
     titles = [button.text() for button in window.page_buttons.buttons()]
-    assert titles.index("Bench") == titles.index("Controls") + 1
+    assert titles.index("BENCH") == titles.index("CONTROLS") + 1
     page = bench_page(window)
     click(tab(window, "Bench"))
     page.readRequested.emit()

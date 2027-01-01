@@ -28,10 +28,15 @@ def empty(cfg: LoadedConfig) -> LinkSnapshot:
 
 
 @pytest.fixture
-def sheet(qtbot: QtBot) -> MarkerSheet:
-    parent = QWidget()
-    qtbot.addWidget(parent)
-    parent.resize(1280, 200)
+def parent(qtbot: QtBot) -> QWidget:
+    widget = QWidget()
+    qtbot.addWidget(widget)
+    widget.resize(1280, 200)
+    return widget
+
+
+@pytest.fixture
+def sheet(parent: QWidget) -> MarkerSheet:
     sheet = MarkerSheet(NOTES, parent)
     sheet.setGeometry(8, 100, 1264, SHEET_PX)
     parent.show()
