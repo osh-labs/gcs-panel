@@ -7,7 +7,7 @@ Current wave: 6 of 6   Max parallel: 3
 
 ## Next step
 
-INT-9 (pictures and checks), then the full suite (INT mode final), then stop for owner review.
+Owner review. No pull request has been opened. All results are tested against simulator.
 
 ## Slices
 
@@ -33,9 +33,9 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - [x] All slices merged
 - [x] Deferred items applied
-- [ ] Full suite run: SHA ______ result ______
-- [ ] Pictures of every page and state sent to the owner (not committed)
-- [ ] Stopped for owner review
+- [x] Full suite run: SHA e86a296 result pass
+- [x] Pictures of every page and state sent to the owner (not committed)
+- [x] Stopped for owner review
 
 ## Deferred
 
@@ -63,7 +63,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-8: Deferred D3, comment reworded.
 - INT-9 dispatched: PLAN.md 6.3 steps 3 to 6 (pictures, larger window, timing, page strings), before the full suite so that fixes are inside it.
 - INT-9: done, tested against simulator. Fixed: names over the source column (Telemetry), keys over values (Settings), clipped change dialog, AGE into FIELDS. Pictures of each page and state saved outside the repository. No address, path, dBm or mW on Controls or Bench.
-- INT-10 dispatched: full suite (mode final).
+- INT-10: full suite at e86a296, one run. GUI group 589 passed in 426 s; core group without PySide6 1852 passed in 27 s. Checks I-7, I-9, I-10 and the public repository check passed.
 - INT-4: S5 segfault. Cause older than S5: `PlotPanel._group` made each panel reference itself, so the garbage collector could free a shown, parentless panel during its own paint. Now weak references. Merged with S5 in 561bb8d; 168 passed, including the wave 2 contract run of `tests/gui/widgets`.
 
 ## Decisions
@@ -77,3 +77,6 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 Wave 3 contract run at b00cb3f: tests/gui/shell with both e2e files, 108 passed in 296 s. S6 measured test_window.py alone at 195 s (83 s in the planner's trial). Report the GUI group time to the owner at final integration.
 - 2027-01-01 For the owner: S8 placed the stream pager across both rows of the 74 px band, because a 48 px button does not fit in the 40 px row of E.1. Kept (R1 review).
 - 2027-01-01 For the owner: the Bench banner drops the last-known-state line when its three lines are full (controls stay disabled; the status line still shows the vehicle state when telemetry is on). S12 review, non-blocking.
+- 2027-01-01 For the owner: the GUI test group takes 426 s (211 s before this plan), above the 3-minute budget (m3-m4 D7). Measured once.
+- 2027-01-01 For the owner, OPEN, all already true at 7d21168: (a) between 3 s and 5 s without a heartbeat the status line shows STALE while link controls stay allowed; (b) the Telemetry page shows "telemetry not available" instead of stale values when snapshots stop; (c) HOLD TO APPLY on Bench stays enabled while the air unit read is shown STALE.
+- 2027-01-01 For the owner, visual, not fixed: large empty gaps on Controls and Bench at 1368 x 912; Link plot axis maxima are not round numbers; Settings wraps a path inside a word; the locked Bench banner reads "configured.; last heartbeat".
