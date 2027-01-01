@@ -13,28 +13,28 @@ local configuration, after the owner's check at M5 stage 3 (`docs/validation/sta
 
 | ID | Requirement | Evidence | Result | SHA |
 |---|---|---|---|---|
-| F-301 | Root helper with a fixed command list, installed root-owned outside any user-writable path | `tests/core/control/test_helper.py`, `tests/core/control/test_helper_with_fake.py`, `tests/core/test_packaging.py`, `packaging/helper/README.md` | | |
-| F-302 | No interface, unit, module, or path argument; the helper finds the adapter itself (adapter rule per command: section 1.2 item O3 of the plan) | `tests/core/control/test_helper.py`, `tests/core/control/test_helper_with_fake.py` | | |
-| F-303 | Power index checked against a root-owned allowlist, shipped with the bench index only; 0 and values outside 1 to 63 refused | `tests/core/control/test_helper.py`, `tests/core/control/test_helper_with_fake.py`, `tests/core/test_packaging.py` | | |
-| F-304 | Interlock on every link-affecting control, with the reason shown | `tests/core/control/test_interlock.py`, `tests/core/control/test_service.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | | |
-| F-305 | Recovery override: press-and-hold, logged, only for the recovery commands, never while the last known state is ARMED | `tests/core/control/test_interlock.py`, `tests/core/control/test_service.py`, `tests/gui/widgets/test_confirm.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | | |
-| F-306 | Ground power labeled "index", applied at runtime, not persisted | `tests/core/control/test_helper.py`, `tests/gui/pages/test_controls.py` | | |
-| F-307 | Read-back after every action; the read-back is what is displayed | `tests/core/control/test_readback.py`, `tests/core/control/test_service.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | | |
-| F-308 | Launch QGroundControl and the video viewer; refuse a second consumer of the video port | `tests/core/control/test_launch.py`, `tests/core/test_engine_controls.py`, `tests/gui/pages/test_controls.py` | | |
-| F-309 | Action log: every helper call, its arguments, result, and read-back | `tests/core/control/test_actionlog.py`, `tests/core/control/test_service.py`, `tests/core/test_engine_controls.py`, `tests/gui/test_app_e2e_controls.py` | | |
-| F-310 | Written firewall proposal for the statistics ports, not applied | `docs/proposals/stats-port-firewall.md` | | |
-| F-311 | Helper test backend: every command, refusal, and read-back path tested without root or hardware | `tests/core/sim/test_ground.py`, `tests/core/control/test_helper_with_fake.py`, `tests/core/control/test_client.py`, `tests/gui/test_app_e2e_controls.py` | | |
-| F-312 | Ground controls locked by default | `tests/core/test_config.py`, `tests/core/control/test_service.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | | |
+| F-301 | Root helper with a fixed command list, installed root-owned outside any user-writable path | `tests/core/control/test_helper.py`, `tests/core/control/test_helper_with_fake.py`, `tests/core/test_packaging.py`, `packaging/helper/README.md` | pass, tested against simulator | 0e2d422 |
+| F-302 | No interface, unit, module, or path argument; the helper finds the adapter itself (adapter rule per command: section 1.2 item O3 of the plan) | `tests/core/control/test_helper.py`, `tests/core/control/test_helper_with_fake.py` | pass, tested against simulator | 0e2d422 |
+| F-303 | Power index checked against a root-owned allowlist, shipped with the bench index only; 0 and values outside 1 to 63 refused | `tests/core/control/test_helper.py`, `tests/core/control/test_helper_with_fake.py`, `tests/core/test_packaging.py` | pass, tested against simulator | 0e2d422 |
+| F-304 | Interlock on every link-affecting control, with the reason shown | `tests/core/control/test_interlock.py`, `tests/core/control/test_service.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
+| F-305 | Recovery override: press-and-hold, logged, only for the recovery commands, never while the last known state is ARMED | `tests/core/control/test_interlock.py`, `tests/core/control/test_service.py`, `tests/gui/widgets/test_confirm.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
+| F-306 | Ground power labeled "index", applied at runtime, not persisted | `tests/core/control/test_helper.py`, `tests/gui/pages/test_controls.py` | pass, tested against simulator | 0e2d422 |
+| F-307 | Read-back after every action; the read-back is what is displayed | `tests/core/control/test_readback.py`, `tests/core/control/test_service.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
+| F-308 | Launch QGroundControl and the video viewer; refuse a second consumer of the video port | `tests/core/control/test_launch.py`, `tests/core/test_engine_controls.py`, `tests/gui/pages/test_controls.py` | pass, tested against simulator | 0e2d422 |
+| F-309 | Action log: every helper call, its arguments, result, and read-back | `tests/core/control/test_actionlog.py`, `tests/core/control/test_service.py`, `tests/core/test_engine_controls.py`, `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
+| F-310 | Written firewall proposal for the statistics ports, not applied | `docs/proposals/stats-port-firewall.md` | pass: proposal written, not applied; tested against simulator (document review) | 0e2d422 |
+| F-311 | Helper test backend: every command, refusal, and read-back path tested without root or hardware | `tests/core/sim/test_ground.py`, `tests/core/control/test_helper_with_fake.py`, `tests/core/control/test_client.py`, `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
+| F-312 | Ground controls locked by default | `tests/core/test_config.py`, `tests/core/control/test_service.py`, `tests/gui/pages/test_controls.py`, `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
 
 ## M3 exit evidence
 
 | Exit item (build plan section 4) | Evidence | Result | SHA |
 |---|---|---|---|
-| Every helper command, refusal, and read-back path tested on the fake backend | `tests/core/control/test_helper_with_fake.py`, `tests/core/control/test_client.py`, `tests/core/control/test_readback.py`, `tests/core/sim/test_ground.py` | | |
-| Interlock matrix tested row by row | `tests/core/control/test_interlock.py` | | |
-| Controls locked in tracked defaults | `tests/core/test_config.py`, `tests/gui/test_app_e2e_controls.py` | | |
-| End to end through the window: hold, read-back, armed block, override, not confirmed | `tests/gui/test_app_e2e_controls.py` | | |
-| Demo mode runs against the fakes only | `tests/core/sim/test_demo.py` | | |
+| Every helper command, refusal, and read-back path tested on the fake backend | `tests/core/control/test_helper_with_fake.py`, `tests/core/control/test_client.py`, `tests/core/control/test_readback.py`, `tests/core/sim/test_ground.py` | pass, tested against simulator | 0e2d422 |
+| Interlock matrix tested row by row | `tests/core/control/test_interlock.py` | pass, tested against simulator | 0e2d422 |
+| Controls locked in tracked defaults | `tests/core/test_config.py`, `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
+| End to end through the window: hold, read-back, armed block, override, not confirmed | `tests/gui/test_app_e2e_controls.py` | pass, tested against simulator | 0e2d422 |
+| Demo mode runs against the fakes only | `tests/core/sim/test_demo.py` | pass, tested against simulator | 0e2d422 |
 
 The end-to-end tests in `tests/gui/test_app_e2e_controls.py` run the root helper's `main` in the
 test process against `FakeGroundSystem`. They show, tested against simulator:
