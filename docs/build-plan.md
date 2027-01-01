@@ -27,7 +27,7 @@ A closed gap is annotated here with its evidence, not deleted. Gaps that need ha
 |---|---|---|---|---|
 | G1 | No live capture from the installed WFB-ng; installed package version unconfirmed | Output matches the `release-26.11` source reading; parser is tolerant | Capture, 6.1 | M5 stage 0 |
 | G2 | License: the repository carries GPL-3.0; the earlier default was proprietary | None | **Closed 2026-12-27:** owner confirmed GPL-3.0 | Closed |
-| G3 | pyqtgraph 0.14.0 not verified on PySide6 6.12 | Works; a plot adapter allows a custom-widget fallback | Smoke test | M1.0 |
+| G3 | pyqtgraph 0.14.0 not verified on PySide6 6.12 | Works; a plot adapter allows a custom-widget fallback | Smoke test. **Evidence 2026-12-30:** `tests/gui/test_plot_smoke.py` passes with pyqtgraph 0.14.0 on PySide6 6.12.1, on the offscreen platform in the build container. Drawing on the target display is not observed | M1.0 |
 | G4 | Touch behavior of wheel-bundled Qt Widgets on Plasma Wayland (scrolling, on-screen keyboard, display scale, logical resolution) | Design needs no text entry, no scrolling, no hover in M1; large fixed targets | Touch check on the ground station | M5 stage 1 (earlier if 6.6 is possible) |
 | G5 | Content of the `settings` record is untested | Stored through an allowlist regardless | Inspect key names | M5 stage 0 |
 | G6 | Unprivileged reads (`iw dev info`, module parameter, `systemctl`) not observed on the target | They work; a failed read reports UNKNOWN | `gcspanel preflight` on the target | M5 stage 1 |
