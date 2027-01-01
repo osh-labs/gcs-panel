@@ -3,21 +3,21 @@
 Plan: docs/plans/ui-signal/PLAN.md
 Integration branch: claude/peaceful-edison-sthtfh   Base: main
 Updated: 2027-01-01 by orchestrator
-Current wave: 1 of 6   Max parallel: 3
+Current wave: 2 of 6   Max parallel: 3
 
 ## Next step
 
-Wait for S1 and S2, merge, then dispatch wave 2 (S3, S4, S5).
+Finish the S1 review. Merge S3, S4, S5, then dispatch wave 3 (S6, S7).
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Theme tokens and bundled font | 1 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S1 | | | | |
+| S1 | Theme tokens and bundled font | 1 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S1 | 6f03c40 | 6f03c40 | pass | R2 review running |
 | S2 | RSSI display range | 1 | sonnet | R0 | verified | claude/peaceful-edison-sthtfh--S2 | 0038e11 | 0038e11 | pass | |
-| S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | todo | | | | | |
-| S4 | Panels, labels, banner | 2 | opus | R2 | todo | | | | | |
-| S5 | Plot panel and signal meter | 2 | opus | R2 | todo | | | | | |
+| S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S3 | | | | |
+| S4 | Panels, labels, banner | 2 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S4 | | | | |
+| S5 | Plot panel and signal meter | 2 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S5 | | | | |
 | S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | todo | | | | | |
 | S7 | Settings page and export dialog | 3 | opus | R1 | todo | | | | | |
 | S8 | Link page | 4 | opus | R1 | todo | | | | | |
