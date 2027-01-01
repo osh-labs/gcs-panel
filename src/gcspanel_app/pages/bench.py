@@ -287,18 +287,18 @@ class BenchPage(QWidget):
             (self._power_read, None if files is None else files.power_index),
             (self._channel_read, None if files is None else files.channel),
         )
-        for label, value in read_values:
-            if label is None:
+        for read_label, value in read_values:
+            if read_label is None:
                 continue
-            label.setText(_number(value))
-            _set_dim(label, dim or value is None)
+            read_label.setText(_number(value))
+            _set_dim(read_label, dim or value is None)
 
     def _show_result(self, last: BenchResult | None) -> None:
         if last is None:
             self._result_badge.set_state("", "no operation yet")
             self._result_detail.show_text("")
-            for step in self._steps:
-                step.hide()
+            for step_label in self._steps:
+                step_label.hide()
             self._result_file.show_text("")
             self._result_ground.show_text("")
             return
