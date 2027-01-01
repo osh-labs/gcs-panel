@@ -33,7 +33,7 @@ Merge S22 and S23, review S21, then final integration.
 | S18 | Bench page (M4) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | 3ef73c2 | pass | Stale dialog finding fixed in 3ef73c2; re-review pass |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S19 | 0edcda9 | 0edcda9 | pass | Merges first in wave 7: M3 checkpoint |
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S20 | af02027 | af02027 | pass | Reviewed (pass) before merge |
-| S21 | Bench page in the shell (M4) | 8 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S21 | 382bc92 | 382bc92 | pass | |
+| S21 | Bench page in the shell (M4) | 8 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S21 | 382bc92 | 382bc92 | pass | |
 | S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S22 | | | | |
 | S23 | Project documents | 8 | sonnet | R0 | dispatched | claude/affectionate-hawking-kyc6ma--S23 | | | | O1 to O19 are all confirmed; brief names any later change |
 
