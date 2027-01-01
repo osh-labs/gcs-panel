@@ -15,23 +15,23 @@ local configuration, after the owner's check at M5 stage 4
 
 | ID | Requirement | Evidence | Result | SHA |
 |---|---|---|---|---|
-| F-401 | SSH with key authentication and a pinned host key; address, key location, and host key from local configuration; no password stored | `tests/core/test_config.py`, `tests/core/airunit/test_transport.py` | | |
-| F-402 | A fixed list of remote operations: read two files, write one allowlisted key, one fixed restart command, restore the panel's own backup | `tests/core/airunit/test_ops.py`, `tests/core/airunit/test_templates_shell.py`, `tests/core/airunit/test_transport.py`, `tests/core/airunit/test_service.py` | | |
-| F-403 | Only allowlisted keys are shown; no key material is returned | `tests/core/airunit/test_conf.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | | |
-| F-404 | Power index and channel change with backup, apply, read-back, and verify on the file and on the ground link | `tests/core/airunit/test_service.py`, `tests/core/test_engine_bench.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | | |
-| F-405 | The RC channel monitoring setting is never written, factory backups are never overwritten, key files are never read or moved | `tests/core/airunit/test_ops.py`, `tests/core/airunit/test_templates_shell.py`, `tests/core/sim/test_airunit.py` | | |
-| F-406 | Bench only: propellers-off confirmation, blocked while a heartbeat reports ARMED (and, by O12, while the last known state is ARMED with no heartbeat) | `tests/core/airunit/test_service.py`, `tests/core/test_engine_bench.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | | |
-| F-407 | Tested against a fake transport that holds synthetic copies of the two files | `tests/core/sim/test_airunit.py`, `tests/core/airunit/test_templates_shell.py`, `tests/gui/test_app_e2e_bench.py` | | |
-| F-408 | The bench page is locked by default (F-501) | `tests/core/test_config.py`, `tests/core/airunit/test_service.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | | |
+| F-401 | SSH with key authentication and a pinned host key; address, key location, and host key from local configuration; no password stored | `tests/core/test_config.py`, `tests/core/airunit/test_transport.py` | pass, tested against simulator | 0e2d422 |
+| F-402 | A fixed list of remote operations: read two files, write one allowlisted key, one fixed restart command, restore the panel's own backup | `tests/core/airunit/test_ops.py`, `tests/core/airunit/test_templates_shell.py`, `tests/core/airunit/test_transport.py`, `tests/core/airunit/test_service.py` | pass, tested against simulator | 0e2d422 |
+| F-403 | Only allowlisted keys are shown; no key material is returned | `tests/core/airunit/test_conf.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | pass, tested against simulator | 0e2d422 |
+| F-404 | Power index and channel change with backup, apply, read-back, and verify on the file and on the ground link | `tests/core/airunit/test_service.py`, `tests/core/test_engine_bench.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | pass, tested against simulator | 0e2d422 |
+| F-405 | The RC channel monitoring setting is never written, factory backups are never overwritten, key files are never read or moved | `tests/core/airunit/test_ops.py`, `tests/core/airunit/test_templates_shell.py`, `tests/core/sim/test_airunit.py` | pass, tested against simulator | 0e2d422 |
+| F-406 | Bench only: propellers-off confirmation, blocked while a heartbeat reports ARMED (and, by O12, while the last known state is ARMED with no heartbeat) | `tests/core/airunit/test_service.py`, `tests/core/test_engine_bench.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | pass, tested against simulator | 0e2d422 |
+| F-407 | Tested against a fake transport that holds synthetic copies of the two files | `tests/core/sim/test_airunit.py`, `tests/core/airunit/test_templates_shell.py`, `tests/gui/test_app_e2e_bench.py` | pass, tested against simulator | 0e2d422 |
+| F-408 | The bench page is locked by default (F-501) | `tests/core/test_config.py`, `tests/core/airunit/test_service.py`, `tests/gui/pages/test_bench.py`, `tests/gui/test_app_e2e_bench.py` | pass, tested against simulator | 0e2d422 |
 
 ## M4 exit evidence
 
 | Exit item (build plan section 4) | Evidence | Result | SHA |
 |---|---|---|---|
-| Read, backup, apply, read-back, verify, and restore tested against the fake air unit | `tests/core/airunit/test_service.py`, `tests/core/test_engine_bench.py`, `tests/gui/test_app_e2e_bench.py` | | |
-| The command strings checked against real `sh`, `cat`, `cp`, and `sed` on local files | `tests/core/airunit/test_templates_shell.py` | | |
-| Page locked in tracked defaults | `tests/core/test_config.py`, `tests/gui/test_app_e2e_bench.py` | | |
-| Demo mode runs against the fakes only | `tests/core/sim/test_demo.py` | | |
+| Read, backup, apply, read-back, verify, and restore tested against the fake air unit | `tests/core/airunit/test_service.py`, `tests/core/test_engine_bench.py`, `tests/gui/test_app_e2e_bench.py` | pass, tested against simulator | 0e2d422 |
+| The command strings checked against real `sh`, `cat`, `cp`, and `sed` on local files | `tests/core/airunit/test_templates_shell.py` | pass, tested against simulator | 0e2d422 |
+| Page locked in tracked defaults | `tests/core/test_config.py`, `tests/gui/test_app_e2e_bench.py` | pass, tested against simulator | 0e2d422 |
+| Demo mode runs against the fakes only | `tests/core/sim/test_demo.py` | pass, tested against simulator | 0e2d422 |
 
 The end-to-end tests in `tests/gui/test_app_e2e_bench.py` run a real engine with the bench
 service, `FakeAirUnit` in place of SSH, and `SimServer` for the WFB-ng link. They show, tested
