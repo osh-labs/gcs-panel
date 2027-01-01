@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 
 import pytest
@@ -24,11 +24,16 @@ from gcspanel.mavlink.types import (
 )
 from gcspanel_app import theme
 from gcspanel_app.pages.telemetry import (
-    DETAIL_LINES,
+    DETAIL_ROW_PX,
+    DETAIL_ROWS,
+    ROW_PX,
     ROWS_PER_PAGE,
     TelemetryPage,
-    _ElidedLabel,
+    _ShortLabel,
 )
+from gcspanel_app.shell.footer import FOOTER_PX
+from gcspanel_app.shell.status_strip import STATUS_PX
+from gcspanel_app.shell.window import NAV_PX
 
 T0 = 1_700_000_000.0  # 22:13:20 UTC
 CONFIG = load_config(env={"HOME": "/nonexistent"}).config
@@ -103,6 +108,23 @@ def names(page: TelemetryPage) -> list[str]:
     return [r.name.full_text for r in page._rows if r.isVisible()]
 
 
+def detail_pages(page: TelemetryPage) -> list[tuple[str, str]]:
+    """Every row of the detail, page by page, from the first page."""
+    detail = page._detail
+    detail.pager.set_page(0)
+    seen = detail.shown_rows()
+    while detail.pager.next_button.isEnabled():
+        click(detail.pager.next_button)
+        seen += detail.shown_rows()
+    return seen
+
+
+def assert_no_overlap(widgets: Sequence[QWidget], parent: QWidget) -> None:
+    rects = [w.rect().translated(w.mapTo(parent, QPoint(0, 0))) for w in widgets]
+    for first, second in zip(rects, rects[1:], strict=False):
+        assert not first.intersects(second), (first, second)
+
+
 def test_none_shows_unavailable(page: TelemetryPage) -> None:
     assert page_text(page) == "telemetry not available"
     page.apply_telemetry(telemetry())
@@ -135,7 +157,7 @@ def test_none_shows_unavailable(page: TelemetryPage) -> None:
 def test_armed_header(page: TelemetryPage, view: ArmedView, detail: str) -> None:
     page.apply_telemetry(telemetry(armed=view))
     assert page._armed.state_text() == view.state.value
-    assert page._armed.detail_text() == detail
+    assert page._armed_text.full_text == detail
 
 
 def test_listener_state(page: TelemetryPage) -> None:
@@ -149,40 +171,52 @@ def test_listener_state(page: TelemetryPage) -> None:
 
 def test_sources_and_gaps(page: TelemetryPage) -> None:
     page.apply_telemetry(telemetry())
-    vehicle = page._source_labels[0].text()
-    assert vehicle.startswith("Vehicle")
-    assert "received 100\nMAVLink gaps: 2 events, 7 messages" in vehicle
-    assert page._source_labels[1].text().startswith("Other 42/190")
-    assert all("WFB-ng" not in label.text() for label in page._source_labels)
-    assert page._radio_title.text().startswith("WFB-ng injected")
-    assert "received 50, MAVLink gaps: 2 events, 7 messages" in page._radio_stats.text()
+    assert page._vehicle_id.full_text == "1/1"
+    assert page._vehicle_stats.full_text == "received 100, MAVLink gaps: 2 events, 7 messages"
+    assert page._source_title.full_text == "Other 42/190"
+    assert "WFB-ng" not in page._source_title.full_text
+    assert not page._source_button.isVisible()
+    assert page._radio_title.full_text.startswith("3/68")
+    assert page._radio_stats.full_text == "received 50, MAVLink gaps: 2 events, 7 messages"
     assert "packet loss" not in page_text(page).lower()
+    page.apply_telemetry(telemetry(sources=()))
+    assert page._vehicle_stats.full_text == "nothing received"
+    assert page._radio_stats.full_text == "nothing received"
 
 
-def test_more_sources_than_lines(page: TelemetryPage) -> None:
+def test_five_other_sources_are_stepped_through(page: TelemetryPage) -> None:
     others = tuple(stats((s, 1), "other") for s in range(50, 54))
     page.apply_telemetry(telemetry(sources=(*others, *SOURCES)))
-    assert page._source_labels[0].text().startswith("Vehicle")
+    assert page._vehicle_id.full_text == "1/1"
+    assert page._source_button.isVisible()
     seen = []
-    for _ in range(3):
-        seen += [label.text() for label in page._source_labels]
+    for _ in range(5):
+        seen.append(page._source_title.full_text)
         click(page._source_button)
-    assert len({text for text in seen if text}) == 6
-    assert page._source_labels[0].text().startswith("Vehicle")
+    assert seen == ["Other 42/190"] + [f"Other {s}/1" for s in range(50, 54)]
+    assert page._source_title.full_text == "Other 42/190"
+    assert page._source_button.text() == "NEXT 1/5"
 
 
-def test_radio_panel(page: TelemetryPage) -> None:
+def test_radio_cell(page: TelemetryPage) -> None:
     page.apply_telemetry(telemetry())
-    assert page._radio_signal.text() == "RSSI -52 dBm, remote RSSI -60 dBm, noise -95 dBm"
-    assert page._radio_flags.text() == "link lost: no, link jammed: YES, rxerrors 3, fixed 12"
+    assert page._radio_signal.full_text == "RSSI -52 dBm, remote -60 dBm, noise -95 dBm"
+    assert (page._lost.text(), page._jammed.text()) == ("no", "YES")
+    assert theme.ORANGE in page._jammed.styleSheet()
+    assert theme.ORANGE not in page._lost.styleSheet()
+    assert page._radio_counters.full_text == "rxerrors 3, fixed 12"
     old = replace(RADIO_VIEW, rssi_dbm=None, link_lost=True, link_jammed=False, age_s=12.0)
     page.apply_telemetry(telemetry(radio=old))
-    assert "RSSI \N{EM DASH}," in page._radio_signal.text()
-    assert "link lost: YES, link jammed: no" in page._radio_flags.text()
-    assert "STALE, 12 s ago" in page._radio_title.text()
+    assert page._radio_signal.full_text.startswith("RSSI \N{EM DASH},")
+    assert (page._lost.text(), page._jammed.text()) == ("YES", "no")
+    assert "STALE, 12 s ago" in page._radio_title.full_text
     assert theme.TEXT_DIM in page._radio_signal.styleSheet()
+    assert theme.TEXT_DIM in page._lost.styleSheet()
+    page.apply_telemetry(telemetry(radio=replace(RADIO_VIEW, link_lost=True)))
+    assert theme.ORANGE in page._lost.styleSheet()
     page.apply_telemetry(telemetry(radio=None))
     assert "dBm" not in page_text(page)
+    assert page._lost.text() == "\N{EM DASH}"
 
 
 def test_filters_and_order(page: TelemetryPage) -> None:
@@ -205,31 +239,61 @@ def test_row_text_and_stale_row(page: TelemetryPage) -> None:
     fresh, stale = page._rows[:2]
     assert fresh.fields.full_text == "roll=0.25 pitch=\N{EM DASH}"
     assert (fresh.rate.text(), fresh.when.text()) == ("4.0 Hz", "0.2 s ago")
-    assert stale.when.text() == "STALE, 8.0 s ago"
+    assert theme.TEXT_DIM not in fresh.fields.styleSheet()
+    assert stale.when.text() == "8.0 s ago"
+    assert stale.fields.full_text.startswith("STALE")
     assert theme.TEXT_DIM in stale.fields.styleSheet()
+    assert fresh.height() == ROW_PX
 
 
-def test_pause_and_resume(page: TelemetryPage) -> None:
+def test_selected_row_is_marked(page: TelemetryPage) -> None:
     page.apply_telemetry(telemetry())
+    assert not any(r.selected for r in page._rows)
+    click(page._rows[1])
+    assert [r.selected for r in page._rows[:4]] == [False, True, False, False]
+    assert theme.SELECTED_ROW in page._rows[1].styleSheet()
+    page.apply_telemetry(telemetry())
+    assert page._rows[1].selected
+
+
+def test_pause_freezes_table_log_and_detail_and_the_cells_stay_live(page: TelemetryPage) -> None:
+    page.apply_telemetry(telemetry())
+    click(page._rows[1])  # HEARTBEAT, after ATTITUDE
+    assert page._detail.title.full_text == "HEARTBEAT"
     click(page._pause)
+    assert page._pause.text() == "RESUME"
     armed = replace(DISARMED, state=ArmedState.ARMED)
-    page.apply_telemetry(telemetry(armed=armed, rows=ROWS[:1], log=(message(1),)))
+    changed = (row(VEHICLE, "HEARTBEAT", {"a": 2}),)
+    live = replace(
+        telemetry(
+            armed=armed, rows=changed, log=(message(1),), radio=replace(RADIO_VIEW, fixed=99)
+        ),
+        datagrams=999,
+    )
+    page.apply_telemetry(live)
     assert page._armed.state_text() == "ARMED"
+    assert page._listener_text.full_text.startswith("999 datagrams")
+    assert page._radio_counters.full_text == "rxerrors 3, fixed 99"
     assert len(names(page)) == 4
-    assert "PAUSED" in page._note.text()
+    assert page._detail.shown_rows() == [("a", "1")]
+    assert page._paused_tag.isVisible()
     assert theme.TEXT_DIM in page._rows[0].name.styleSheet()
     click(page._log_button)
     assert names(page) == []
     click(page._types_button)
     click(page._pause)
     assert names(page) == ["HEARTBEAT"]
-    assert "PAUSED" not in page._note.text()
+    assert page._detail.shown_rows() == [("a", "2")]
+    assert not page._paused_tag.isVisible()
+    assert page._pause.text() == "PAUSE"
 
 
 def test_paging(page: TelemetryPage) -> None:
     rows = tuple(row(VEHICLE, f"TYPE_{i:02}") for i in range(ROWS_PER_PAGE + 2))
     page.apply_telemetry(telemetry(rows=rows))
+    assert ROWS_PER_PAGE == 7
     assert page._pager.text() == "1 / 2"
+    assert_no_overlap(page._rows, page)
     click(page._pager.next_button)
     assert names(page) == [r.name for r in rows[ROWS_PER_PAGE:]]
     page.apply_telemetry(telemetry(rows=rows))
@@ -238,41 +302,69 @@ def test_paging(page: TelemetryPage) -> None:
     assert names(page) == ["TYPE_00"]
 
 
-def test_detail_shows_all_fields_and_follows_updates(page: TelemetryPage) -> None:
-    fields: dict[str, object] = {f"field_{i}": i for i in range(DETAIL_LINES + 3)}
+def test_detail_shows_all_of_40_fields_and_follows_updates(page: TelemetryPage) -> None:
+    fields: dict[str, object] = {f"field_{i}": i for i in range(40)}
     page.apply_telemetry(telemetry(rows=(row(VEHICLE, "BIG", fields), *ROWS)))
     click(page._rows[1])
     detail = page._detail
     assert detail.title.full_text == "BIG"
-    seen = detail.text.text().split("\n")
-    click(detail.pager.next_button)
-    seen += detail.text.text().split("\n")
-    assert seen == [f"field_{i}: {i}" for i in range(DETAIL_LINES + 3)]
+    assert detail.pager.text() == f"1 / {40 // DETAIL_ROWS}"
+    assert detail_pages(page) == [(f"field_{i}", str(i)) for i in range(40)]
     page.apply_telemetry(telemetry(rows=(row(VEHICLE, "BIG", {"field_0": 99}), *ROWS)))
-    assert detail.text.text() == "field_0: 99"
+    assert detail.shown_rows() == [("field_0", "99")]
+    assert not detail.pager.isVisible()
 
 
-def test_detail_wraps_long_values(page: TelemetryPage) -> None:
-    data = "0123456789abcdef" * 8
-    page.apply_telemetry(telemetry(rows=(row(VEHICLE, "DATA", {"data": data}),)))
+def test_last_row_of_a_full_detail_page_is_visible(page: TelemetryPage) -> None:
+    fields: dict[str, object] = {f"field_{i}": 1.5 * i for i in range(DETAIL_ROWS)}
+    page.apply_telemetry(telemetry(rows=(row(VEHICLE, "FULL", fields),)))
     click(page._rows[0])
-    lines = page._detail.text.text().split("\n")
-    assert len(lines) > 2
-    assert "".join(lines).replace(" ", "") == f"data:{data}"
+    QApplication.processEvents()
+    detail = page._detail
+    rows = [r for r in detail.rows if r.isVisible()]
+    assert len(rows) == DETAIL_ROWS
+    assert_no_overlap(rows, detail)
+    last = rows[-1]
+    corner = last.mapTo(detail, QPoint(0, 0))
+    assert detail.contentsRect().contains(last.rect().translated(corner))
+    assert last.height() == DETAIL_ROW_PX
+    for label in (last.key, last.value):
+        assert label.width() >= label.sizeHint().width()
+        assert label.height() >= label.sizeHint().height()
+    assert last.key.text() == f"field_{DETAIL_ROWS - 1}"
+
+
+def test_detail_wraps_a_300_character_value(page: TelemetryPage) -> None:
+    data = ("0123456789abcdef" * 19)[:300]
+    page.apply_telemetry(telemetry(rows=(row(VEHICLE, "DATA", {"data": data, "next": 7}),)))
+    click(page._rows[0])
+    QApplication.processEvents()
+    seen = detail_pages(page)
+    assert seen[0] == ("data", "")
+    assert seen[-1] == ("next", "7")
+    parts = seen[1:-1]
+    assert len(parts) > 2
+    assert all(key == "" for key, _ in parts)
+    assert "".join(value for _, value in parts) == data
+    for detail_row in page._detail.rows:
+        if detail_row.isVisible():
+            assert detail_row.value.width() >= detail_row.value.sizeHint().width()
 
 
 def test_injected_radio_fields_are_labeled_as_raw(page: TelemetryPage) -> None:
     page.apply_telemetry(telemetry())
     click(page._filter_buttons["radio"])
     click(page._rows[0])
-    assert page._detail.text.text() == "rssi (raw byte): 204\nremnoise (flag bits): 2"
+    assert page._detail.shown_rows() == [("rssi (raw byte)", "204"), ("remnoise (flag bits)", "2")]
 
 
 def test_log_view_is_newest_first(page: TelemetryPage) -> None:
     log = (*(message(i) for i in range(6)), message(6, OTHER))
     page.apply_telemetry(telemetry(log=log))
     click(page._log_button)
-    assert names(page) == ["LOG_6", "LOG_5", "LOG_4", "LOG_3", "LOG_2"]
+    assert names(page) == [f"LOG_{i}" for i in range(6, -1, -1)]
+    assert page._header.when.text() == "TIME"
+    assert not page._header.rate.isVisible()
     assert page._rows[0].when.text() == "22:13:26.000"
     click(page._rows[0])
     page.apply_telemetry(telemetry(log=(*log, message(7))))
@@ -306,10 +398,10 @@ def test_sizes_and_no_clipping_at_minimum_size(page: TelemetryPage) -> None:
     click(page._rows[0])
     QApplication.processEvents()
 
-    # The shell's strip, stream row, page bar, and footer also need room in the window.
+    # The navigation bar, status line, and footer take the rest of the window.
     needed = page.minimumSizeHint()
     assert needed.width() <= CONFIG.ui.min_width
-    assert needed.height() <= CONFIG.ui.min_height - 4 * theme.TOUCH_PX
+    assert needed.height() <= CONFIG.ui.min_height - NAV_PX - STATUS_PX - FOOTER_PX
     page.resize(CONFIG.ui.min_width, needed.height())
     QApplication.processEvents()
     assert page.size().width() == CONFIG.ui.min_width
@@ -323,14 +415,16 @@ def test_sizes_and_no_clipping_at_minimum_size(page: TelemetryPage) -> None:
         if isinstance(child, QLabel):
             assert child.height() >= child.sizeHint().height(), child.text()
             assert child.width() >= child.sizeHint().width(), child.text()
+    assert_no_overlap([r for r in page._rows if r.isVisible()], page)
+    assert_no_overlap([r for r in page._detail.rows if r.isVisible()], page)
 
 
 def test_a_line_that_is_too_wide_is_abbreviated_before_it_is_cut(qtbot: QtBot) -> None:
-    label = _ElidedLabel(abbreviate=True)
+    label = _ShortLabel()
     qtbot.addWidget(label)
     label.show()
     full = "received 9999999, MAVLink gaps: 99999 events, 999999 messages"
-    short = "received 9999999, MAVLink gaps: 99999 ev, 999999 msg"
+    short = "received 9999999, gaps: 99999 ev, 999999 msg"
     metrics = label.fontMetrics()
     label.show_text(full)
     for width, shown in (

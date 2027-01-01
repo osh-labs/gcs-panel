@@ -233,13 +233,14 @@ def test_the_injected_radio_source_is_a_separate_block(panel: Panel) -> None:
     for _ in panel.play(mav_scenario("radio", cycles=4), link=False):
         pass
     panel.pump()
-    sources = "\n".join(label.text() for label in panel.page._source_labels)
-    assert "Vehicle 1/1: received 36" in sources
-    assert "MAVLink gaps: 0 events, 0 messages" in sources
-    assert "3/68" not in sources
-    assert panel.page._radio_title.text().startswith("WFB-ng injected 3/68")
-    assert "received 4" in panel.page._radio_stats.text()
-    assert "link lost: YES" in panel.page._radio_flags.text()
+    page = panel.page
+    assert page._vehicle_id.full_text == "1/1"
+    assert page._vehicle_stats.full_text == "received 36, MAVLink gaps: 0 events, 0 messages"
+    assert page._source_title.full_text == "no other MAVLink source"
+    assert "3/68" not in page._source_stats.full_text
+    assert page._radio_title.full_text.startswith("3/68")
+    assert "received 4" in page._radio_stats.full_text
+    assert page._lost.text() == "YES"
 
 
 def test_buffers_are_bounded(panel: Panel) -> None:
@@ -262,6 +263,6 @@ def test_buffers_are_bounded(panel: Panel) -> None:
     assert len(telemetry.inspector.log) == limits.log_ring
     dropped = cycles * TYPES_PER_SOURCE - limits.max_rows
     assert f"Message types: {limits.max_rows}, {dropped} more not shown" in panel.page_text()
-    panel.click("Log")
+    panel.click("LOG")
     assert f"Log, newest first: {limits.log_ring} messages" in panel.page_text()
     assert len(panel.page._rows) == ROWS_PER_PAGE
