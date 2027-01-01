@@ -50,7 +50,7 @@ All are [PROPOSED] defaults unless the Source column names the owner. The build 
 | O9 | Application launch (F-308, priority S) | Outside the validation lock, because it does not affect the link. The buttons are absent until the owner sets the commands in local configuration. It is the first slice to drop if the session must be cut (S11) | Planner |
 | O10 | Air unit connection | The system `ssh` client as a subprocess, with fixed options, a pinned host key file, and key authentication. No new dependency. The fake is a transport object, not an SSH server in a container, so CI needs no new job | Planner. F-407 allows either fake |
 | O11 | Air unit allowlists | Channel: `[165]` (decision of 2026-12-26). Power index: empty in tracked defaults, so the power control is absent until the owner lists values in local configuration | Planner. Rule 8: only the owner sets presets |
-| O12 | Bench gate | Blocked while a current heartbeat reports ARMED, and also while there is no heartbeat and the last known state is ARMED. A DISARMED heartbeat unblocks it. With no heartbeat and a last known state of DISARMED or "never seen", changes need the propellers-off confirmation. Reason: the panel cannot tell a bench Ethernet address from an address that is reachable over the radio link, so the cable is not an interlock. Still open: with telemetry disabled in configuration the stored state is not read, and the gate is ALLOWED | Owner, 2027-01-01. Stricter than the letter of F-406, and it replaces the planner's first default (warn and permit) |
+| O12 | Bench gate | Blocked while a current heartbeat reports ARMED, and also while there is no heartbeat and the last known state is ARMED. A DISARMED heartbeat unblocks it. With no heartbeat and a last known state of DISARMED or "never seen", changes need the propellers-off confirmation. Reason: the panel cannot tell a bench Ethernet address from an address that is reachable over the radio link, so the cable is not an interlock. With telemetry disabled in configuration the stored state is not read, so the page is blocked in that mode too, as the ground controls are (O8). The bench page therefore needs `mavlink.enabled = true`, which is the default | Owner, 2027-01-01. Stricter than the letter of F-406, and it replaces the planner's first default (warn and permit) |
 | O13 | Restore | The panel keeps one backup of the WFB file on the air unit, beside the file, with its own suffix. Restore is refused when the backup holds a channel or power value outside the allowlists. The first change away from a factory value therefore cannot be undone from the panel | Owner confirmed, 2027-01-01. F-402 does not say what restore does with a value that is not allowlisted |
 | O14 | Air unit values | Read on demand and after each operation, not polled. Each value shows its age and is shown stale after 3 s (rule 5). A poll would start an SSH session on the air unit every few seconds | Planner |
 | O15 | Demo mode | `gcspanel-gui --demo` runs the controls and the bench page against the fakes, behind a permanent "DEMO" banner. It cannot reach the helper or an air unit. It lets the owner review both pages before M5 | Planner |
@@ -681,13 +681,13 @@ class BenchService:
 
 | Order | Condition | Permit | Reason text starts with |
 |---|---|---|---|
-| 1 | `armed` is `None` (telemetry is off) | ALLOWED | "telemetry is off" |
+| 1 | `armed` is `None` (telemetry is off) | BLOCKED | "telemetry is off" |
 | 2 | State ARMED | BLOCKED | "vehicle is ARMED" |
 | 3 | State DISARMED | ALLOWED | "vehicle is DISARMED" |
 | 4 | State UNKNOWN, last known ARMED | BLOCKED | "last known state is ARMED" |
 | 5 | State UNKNOWN, last known DISARMED or never seen | ALLOWED | "no heartbeat" |
 
-Row 4 includes a stored state that cannot be trusted, because the store loads it as ARMED. Its reason adds the age of the last known state and "a DISARMED heartbeat unblocks the bench page". `store_error` alone does not block: with a last known DISARMED state it is row 5. The gate never gives OVERRIDE ONLY. There is no override on the bench page.
+Row 1 exists because the stored state is not read while telemetry is off, so a last known ARMED state could not block. Its reason adds "enable telemetry to use the bench page". A bench air unit with no flight controller is row 5, not row 1: telemetry is on and no heartbeat arrives (F-406). Row 4 includes a stored state that cannot be trusted, because the store loads it as ARMED. Its reason adds the age of the last known state and "a DISARMED heartbeat unblocks the bench page". `store_error` alone does not block: with a last known DISARMED state it is row 5. The gate never gives OVERRIDE ONLY. There is no override on the bench page.
 
 `request` applies these gates in order. The first that fails makes the result REFUSED with that reason.
 
@@ -1126,7 +1126,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
 - Contract tests: `tests/core/airunit/test_service.py` (S20 and S22 must also pass it). It is the M4 exit evidence.
 - Tests, with `FakeClock`, `FakeAirUnit`, an injected `sleep` that advances the clock, a temporary log directory, hand-built `LinkSnapshot`s, a configuration whose `power_allowlist` is `[5, 10]`, and `threaded=False` unless stated:
   - Lock: with tracked defaults every request is REFUSED, including READ, and `fake.ops` stays empty. Stage 4 stamp and `demo=True` pass gate 2, and with `demo=True` the snapshot has `locked` false.
-  - Gate: every row of the `bench_gate` table in Ref F.4, with the expected permit stated in the test. Precedence: state ARMED is row 2 whatever the last known state is, and state DISARMED is row 3 also after a last known ARMED state. A stored state that cannot be trusted is row 4. `store_error` with last known DISARMED is row 5. No input gives ALLOWED for an ARMED state, or for no heartbeat with a last known ARMED state. A BLOCKED view (rows 2 and 4) refuses every operation, READ included, leaves `fake.ops` empty, and sets `props_off` back to false.
+  - Gate: every row of the `bench_gate` table in Ref F.4, with the expected permit stated in the test. Precedence: state ARMED is row 2 whatever the last known state is, and state DISARMED is row 3 also after a last known ARMED state. A stored state that cannot be trusted is row 4. `store_error` with last known DISARMED is row 5. No input gives ALLOWED for an ARMED state, for no heartbeat with a last known ARMED state, or for `None`. A BLOCKED view (rows 1, 2, and 4) refuses every operation, READ included, leaves `fake.ops` empty, and sets `props_off` back to false.
   - Gates 3 to 8 in order, one test each. A changing operation without `props_off` is REFUSED and `fake.ops` is empty. READ needs no confirmation.
   - SET_CHANNEL to 165 from 132: the operations are exactly ReadFiles, Backup, SetKey, ReadFiles, Apply, then ReadFiles until the uptime drops. With a link snapshot that receives on 5825 MHz the outcome is CONFIRMED. On another frequency: NOT CONFIRMED. With no link within `link_wait_s`: FILE ONLY.
   - SET_POWER: CONFIRMED with a `ground_note` that holds both RSSI values and the words "not proof". FILE ONLY with no link.
@@ -1200,7 +1200,8 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
 - Tests in `test_engine_bench.py`, with a scripted client, a fake listener, `FakeAirUnit`, and `BenchService(threaded=False)`:
   - `RunBench(READ)` fills `bench.files`. `SetManual("props_off", True)` then `RunBench(SET_CHANNEL, 165)` ends CONFIRMED when the scripted client reports the primary stream on 5825 MHz.
   - Armed heartbeats: `bench.gate` is BLOCKED, the request is REFUSED, and `manual["props_off"]` is false again.
-  - No telemetry at all (`mavlink.enabled = false`): the gate is ALLOWED, and a change still needs `props_off` (F-406).
+  - No telemetry at all (`mavlink.enabled = false`): `bench.gate` is BLOCKED, "telemetry is off", and a `RunBench`, READ included, sends no operation.
+  - Telemetry on and no heartbeat ever (a bench air unit with no flight controller): the gate is ALLOWED, and a change still needs `props_off` (F-406).
   - A stored ARMED state and no heartbeat: `bench.gate` is BLOCKED, "last known state is ARMED", and a `RunBench` sends no operation. After one DISARMED heartbeat and then silence, the gate is ALLOWED.
   - An old `RunBench` is REFUSED, "command expired". A `RunBench` that is still queued at `close` sends no operation.
   - `build_engine(cfg)` with tracked defaults: `bench.locked` is true, `configured` is false, and no `SshTransport` is built (the class is replaced to raise). `build_engine(cfg, demo=True)`: a full change runs against the fake with `subprocess.Popen` replaced to raise.

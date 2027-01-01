@@ -84,6 +84,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2026-12-31 M3 and M4 are planned for one build session; the end-of-M3 stop is a recorded checkpoint (owner instruction; planner judged it feasible)
 - 2027-01-01 O3 (adapter rule per helper command), O7 (marker for a removed last-known file), and O13 (restore refused for a value outside the allowlists) confirmed as written (owner)
 - 2027-01-01 O12 changed: the bench page is also blocked while there is no heartbeat and the last known state is ARMED, until a DISARMED heartbeat arrives (owner)
+- 2027-01-01 O12, second answer: the bench page is also blocked while telemetry is disabled in configuration (owner)
 - 2027-01-01 O17: R2-fable review approved for S4 only (owner)
 - 2027-01-01 Build order: this plan before the MT plan (owner)
 - 2027-01-01 O2, O4 to O6, O8 to O11, O14 to O16, O18, and O19 of PLAN.md section 1.2 stay proposed defaults, pending the owner's answers (planner)
