@@ -1,6 +1,6 @@
 # PLAN: M3 ground controls and M4 air unit bench page, one build session
 
-Status: written 2026-12-31 by the planner. Not yet reviewed by the owner. The defaults in section 1.2 are proposals until the owner confirms them. No code for these milestones exists.
+Status: written 2026-12-31 by the planner. The owner answered items O3, O7, O12, O13, and O17 of section 1.2 on 2027-01-01 (UTC). O12 was changed from the planner's first default. The other defaults in section 1.2 are proposals until the owner confirms them. No code for these milestones exists.
 
 Base: the M1 and M2 build (`docs/plans/m1-m2/PLAN.md`), which is under review as a pull request and merges to `main` before this plan is built. This plan was written on a branch cut from `main`, which does not hold that code yet. The planner read the build at commit `0fbceea` of its build branch.
 
@@ -13,7 +13,7 @@ Requirements: `docs/prd.md` (F-301 to F-312, F-401 to F-408, F-501, F-502). Outl
 - M3 checkpoint: the merge commit of S19 in wave 7. The build does not stop there. The owner reviews M3 and M4 together at the end (section 1.2, O1).
 - Both feature groups stay locked in tracked defaults (F-501). The build installs nothing, runs no privileged command, and opens no connection to an air unit. Every test uses a fake.
 - Everything is accepted as "tested against simulator". No statement in this plan is a claim about the target hardware. The runtime power command, the helper launch method, and the air unit's SSH behavior stay [SOURCE] or [PROPOSED] until M5 stages 3 and 4.
-- Three planner findings change the outline in the PRD. They are in section 1.2 as O3, O7, and O13, and each needs the owner's decision.
+- Four items change or tighten what the PRD says. They are in section 1.2 as O3, O7, O12, and O13. The owner confirmed all four on 2027-01-01.
 - No pull request is opened unless the owner asks.
 
 ## 1. How to use this plan
@@ -28,7 +28,7 @@ A slice agent reads `CLAUDE.md`, its own slice in section 5, and the reference s
 | P1 | `apt-get update && apt-get install -y --no-install-recommends libegl1` | PySide6 imports offscreen (same as the M1 and M2 plan, P0) |
 | P2 | `uv sync --locked` succeeds | Exit code 0 |
 | P3 | Compare the signatures in Ref B with the code on the integration branch | Any difference: stop and ask for this plan to be revised |
-| P4 | Check whether the MT plan (`docs/plans/mt-thermal/`) was built and merged first | `test -d src/gcspanel/thermal`. Record the answer in PROGRESS.md under Decisions. See note I-12 |
+| P4 | Check whether the MT plan (`docs/plans/mt-thermal/`) was built and merged first. The owner's order (2027-01-01) is this plan first, then MT | `test -d src/gcspanel/thermal` is expected to fail. Record the answer in PROGRESS.md under Decisions. See note I-12 |
 | P5 | Record the owner's answers to section 1.2 in PROGRESS.md under Decisions | An item with no answer keeps its default and stays "pending" |
 
 The build container's login can be root. That matters here more than in M1 and M2: see section 1.3.
@@ -41,21 +41,21 @@ All are [PROPOSED] defaults unless the Source column names the owner. The build 
 |---|---|---|---|
 | O1 | M3 and M4 in one session | The gate "M3 accepted" before M4 becomes a recorded checkpoint commit (S19). The owner reviews both at the end | Owner instruction, 2026-12-31 ("if we can do both"). Planner: feasible |
 | O2 | Where the helper source lives | `src/gcspanel/control/helper.py`, one file that imports only the standard library. The build plan (3.1) sketched a top-level `helper/` directory. Inside the package, the existing lint, type, and rule stages cover it, and tests and the demo run the same code. The installed copy is a root-owned file outside any user-writable path, as F-301 requires | Planner |
-| O3 | Adapter rule per helper command | F-302 says the helper refuses unless there is exactly one adapter. That would block `reload-driver` when the adapter has disappeared, which is the case it exists for. Default: `set-power`, `link-start`, `link-restart` need exactly one adapter. `link-stop` needs none. `reload-driver` refuses when there is more than one, and requires exactly one after the reload | Planner. Deviation from the letter of F-302 |
+| O3 | Adapter rule per helper command | F-302 says the helper refuses unless there is exactly one adapter. That would block `reload-driver` when the adapter has disappeared, which is the case it exists for. Default: `set-power`, `link-start`, `link-restart` need exactly one adapter. `link-stop` needs none. `reload-driver` refuses when there is more than one, and requires exactly one after the reload | Owner confirmed, 2027-01-01. Deviation from the letter of F-302 |
 | O4 | Helper launch | `pkexec` by default, `sudo -n` selectable in configuration. Both are written (gap G10). No password prompt per call (PRD Q6, accepted 2026-12-27) | Owner (Q6). Planner (default method) |
 | O5 | Press-and-hold | Every link-affecting control is a hold button (1.0 s). The recovery override is a dialog with a confirmation statement and a longer hold (2.0 s). Both times are configuration values | Planner. Rule 3 requires the hold only for the override |
 | O6 | Action log | A separate append-only file, written and synced before the helper or the air unit is called. If the line cannot be written, the action is refused. This applies to normal actions and to the override | Planner. Rule 3 and F-309 require the log. The refusal is the proposal |
-| O7 | Removed last-known file | The M2 store loads a missing file as "never seen", which permits the override. Default: the store writes a marker file at its first save. A missing state file beside an existing marker loads as ARMED with `store_error`. This closes the case that the M1 and M2 progress record names for M3 | Planner. Changes `mavlink/armed.py` |
+| O7 | Removed last-known file | The M2 store loads a missing file as "never seen", which permits the override. Default: the store writes a marker file at its first save. A missing state file beside an existing marker loads as ARMED with `store_error`. This closes the case that the M1 and M2 progress record names for M3. To clear a stuck state by hand, both files are removed | Owner confirmed, 2027-01-01. Changes `mavlink/armed.py` |
 | O8 | Telemetry disabled in configuration | Every ground control is BLOCKED, with the reason shown. There is no armed state to judge, so there is no override either | Planner |
 | O9 | Application launch (F-308, priority S) | Outside the validation lock, because it does not affect the link. The buttons are absent until the owner sets the commands in local configuration. It is the first slice to drop if the session must be cut (S11) | Planner |
 | O10 | Air unit connection | The system `ssh` client as a subprocess, with fixed options, a pinned host key file, and key authentication. No new dependency. The fake is a transport object, not an SSH server in a container, so CI needs no new job | Planner. F-407 allows either fake |
 | O11 | Air unit allowlists | Channel: `[165]` (decision of 2026-12-26). Power index: empty in tracked defaults, so the power control is absent until the owner lists values in local configuration | Planner. Rule 8: only the owner sets presets |
-| O12 | Bench gate | Blocked only while a current heartbeat reports ARMED (the letter of F-406). With no heartbeat, changes need the propellers-off confirmation. A last known ARMED state is shown as a warning and does not block | Planner. Alternative: block until a DISARMED heartbeat arrives |
-| O13 | Restore | The panel keeps one backup of the WFB file on the air unit, beside the file, with its own suffix. Restore is refused when the backup holds a channel or power value outside the allowlists. The first change away from a factory value therefore cannot be undone from the panel | Planner. F-402 does not say what restore does with a value that is not allowlisted |
+| O12 | Bench gate | Blocked while a current heartbeat reports ARMED, and also while there is no heartbeat and the last known state is ARMED. A DISARMED heartbeat unblocks it. With no heartbeat and a last known state of DISARMED or "never seen", changes need the propellers-off confirmation. Reason: the panel cannot tell a bench Ethernet address from an address that is reachable over the radio link, so the cable is not an interlock. Still open: with telemetry disabled in configuration the stored state is not read, and the gate is ALLOWED | Owner, 2027-01-01. Stricter than the letter of F-406, and it replaces the planner's first default (warn and permit) |
+| O13 | Restore | The panel keeps one backup of the WFB file on the air unit, beside the file, with its own suffix. Restore is refused when the backup holds a channel or power value outside the allowlists. The first change away from a factory value therefore cannot be undone from the panel | Owner confirmed, 2027-01-01. F-402 does not say what restore does with a value that is not allowlisted |
 | O14 | Air unit values | Read on demand and after each operation, not polled. Each value shows its age and is shown stale after 3 s (rule 5). A poll would start an SSH session on the air unit every few seconds | Planner |
 | O15 | Demo mode | `gcspanel-gui --demo` runs the controls and the bench page against the fakes, behind a permanent "DEMO" banner. It cannot reach the helper or an air unit. It lets the owner review both pages before M5 | Planner |
 | O16 | Applying an air unit change | One fixed command, `reboot`, as in the owner's current method. The panel confirms the restart from the air unit's uptime | Planner. [SOURCE: research file 2.2] |
-| O17 | Deep review of the helper | S4 requests `R2-fable`. The orchestrator asks the owner before it runs and uses Opus if the owner does not approve | Planner request |
+| O17 | Deep review of the helper | S4 is reviewed at `R2-fable`. The approval covers S4 only | Owner approved, 2027-01-01 |
 | O18 | Command line | No `gcspanel` subcommand for controls or the bench page. The helper can be called directly for the M5 stage 3 checks | Planner |
 | O19 | Old commands | A control command that waits more than 2.0 s in the engine's queue is refused as expired | Planner |
 
@@ -677,7 +677,17 @@ class BenchService:
     def close(self) -> None: ...
 ```
 
-`bench_gate` (O12): state ARMED is BLOCKED, "vehicle is ARMED". Every other case is ALLOWED. The reason says "vehicle is DISARMED", or "no heartbeat", and for a last known ARMED state it adds "last heartbeat reported ARMED" with the age.
+`bench_gate` (O12), first match wins:
+
+| Order | Condition | Permit | Reason text starts with |
+|---|---|---|---|
+| 1 | `armed` is `None` (telemetry is off) | ALLOWED | "telemetry is off" |
+| 2 | State ARMED | BLOCKED | "vehicle is ARMED" |
+| 3 | State DISARMED | ALLOWED | "vehicle is DISARMED" |
+| 4 | State UNKNOWN, last known ARMED | BLOCKED | "last known state is ARMED" |
+| 5 | State UNKNOWN, last known DISARMED or never seen | ALLOWED | "no heartbeat" |
+
+Row 4 includes a stored state that cannot be trusted, because the store loads it as ARMED. Its reason adds the age of the last known state and "a DISARMED heartbeat unblocks the bench page". `store_error` alone does not block: with a last known DISARMED state it is row 5. The gate never gives OVERRIDE ONLY. There is no override on the bench page.
 
 `request` applies these gates in order. The first that fails makes the result REFUSED with that reason.
 
@@ -692,7 +702,7 @@ class BenchService:
 
 `BenchSnapshot.locked` is `is_locked(cfg, "air_unit") and not demo`. `configured` is true when a transport exists.
 
-The gate is checked again while an operation runs. `tick` stores the newest `bench_gate` result where the worker can read it. The worker reads it before the backup, before the write or the restore, and before the restart. A BLOCKED gate ends the operation as FAILED, "vehicle is ARMED", and the detail says whether the file was already changed.
+The gate is checked again while an operation runs. `tick` stores the newest `bench_gate` result where the worker can read it. The worker reads it before the backup, before the write or the restore, and before the restart. A BLOCKED gate ends the operation as FAILED with the gate's reason, and the detail says whether the file was already changed.
 
 One worker thread runs the remote steps and reports each step through a queue. `tick` turns the queue into `BenchResult.steps`. With `threaded=False` the remote steps run inside `tick`, which is for tests only.
 
@@ -1116,7 +1126,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
 - Contract tests: `tests/core/airunit/test_service.py` (S20 and S22 must also pass it). It is the M4 exit evidence.
 - Tests, with `FakeClock`, `FakeAirUnit`, an injected `sleep` that advances the clock, a temporary log directory, hand-built `LinkSnapshot`s, a configuration whose `power_allowlist` is `[5, 10]`, and `threaded=False` unless stated:
   - Lock: with tracked defaults every request is REFUSED, including READ, and `fake.ops` stays empty. Stage 4 stamp and `demo=True` pass gate 2, and with `demo=True` the snapshot has `locked` false.
-  - Gate: `bench_gate` for ARMED, DISARMED, no heartbeat, last known ARMED, and `None`. An ARMED view refuses every operation and sets `props_off` back to false.
+  - Gate: every row of the `bench_gate` table in Ref F.4, with the expected permit stated in the test. Precedence: state ARMED is row 2 whatever the last known state is, and state DISARMED is row 3 also after a last known ARMED state. A stored state that cannot be trusted is row 4. `store_error` with last known DISARMED is row 5. No input gives ALLOWED for an ARMED state, or for no heartbeat with a last known ARMED state. A BLOCKED view (rows 2 and 4) refuses every operation, READ included, leaves `fake.ops` empty, and sets `props_off` back to false.
   - Gates 3 to 8 in order, one test each. A changing operation without `props_off` is REFUSED and `fake.ops` is empty. READ needs no confirmation.
   - SET_CHANNEL to 165 from 132: the operations are exactly ReadFiles, Backup, SetKey, ReadFiles, Apply, then ReadFiles until the uptime drops. With a link snapshot that receives on 5825 MHz the outcome is CONFIRMED. On another frequency: NOT CONFIRMED. With no link within `link_wait_s`: FILE ONLY.
   - SET_POWER: CONFIRMED with a `ground_note` that holds both RSSI values and the words "not proof". FILE ONLY with no link.
@@ -1145,7 +1155,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
   4. Change rows. "Air TX power index": the value read from the file, then one `TouchButton` per entry of `power_allowlist`, or the text "no power value is allowlisted" when the list is empty. "Channel": the value read, then one button per entry of `channel_allowlist`. A button opens the dialog.
   5. A `TouchButton` "Restore backup", which opens the dialog. Disabled with a reason when there is no backup.
   6. Operation panel: the steps with their states, the outcome badge, the detail, the file value, and the ground note.
-- Dialog for a change: title "Change air unit setting". Lines: the key, the value read and the new value, "The air unit restarts. Video and telemetry stop for about 20 s.", and for a last known ARMED state the warning from the gate reason. No statement. Hold text "Hold to apply", time `controls.override_hold_ms`. `confirmed` emits `changeRequested`. Restore uses the same dialog with the backup values and emits `restoreRequested`.
+- Dialog for a change: title "Change air unit setting". Lines: the key, the value read and the new value, and "The air unit restarts. Video and telemetry stop for about 20 s." No statement. Hold text "Hold to apply", time `controls.override_hold_ms`. `confirmed` emits `changeRequested`. Restore uses the same dialog with the backup values and emits `restoreRequested`.
 - Change and restore controls are disabled, with the reason, when the gate is BLOCKED, when `props_off` is false ("confirm that the propellers are off"), while `busy` is set, and when the connection is not CONNECTED. "Read" is disabled only when the gate is BLOCKED, while busy, or when not configured.
 - Depends on: S2, S3, S6. Wave: 6. Model: opus. Review tier: R1.
 - Test targets: `uv run pytest tests/gui/pages/test_bench.py -q`
@@ -1191,6 +1201,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
   - `RunBench(READ)` fills `bench.files`. `SetManual("props_off", True)` then `RunBench(SET_CHANNEL, 165)` ends CONFIRMED when the scripted client reports the primary stream on 5825 MHz.
   - Armed heartbeats: `bench.gate` is BLOCKED, the request is REFUSED, and `manual["props_off"]` is false again.
   - No telemetry at all (`mavlink.enabled = false`): the gate is ALLOWED, and a change still needs `props_off` (F-406).
+  - A stored ARMED state and no heartbeat: `bench.gate` is BLOCKED, "last known state is ARMED", and a `RunBench` sends no operation. After one DISARMED heartbeat and then silence, the gate is ALLOWED.
   - An old `RunBench` is REFUSED, "command expired". A `RunBench` that is still queued at `close` sends no operation.
   - `build_engine(cfg)` with tracked defaults: `bench.locked` is true, `configured` is false, and no `SshTransport` is built (the class is replaced to raise). `build_engine(cfg, demo=True)`: a full change runs against the fake with `subprocess.Popen` replaced to raise.
   - A final result writes one `bench` event to the session file.
@@ -1223,7 +1234,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
   - A power change ends with the file value shown as the primary number and the ground note below it.
   - Restore after a power change returns the earlier value. Restore of a backup that holds channel 132 is refused with the reason.
   - Armed heartbeats: the gate shows BLOCKED, every control is disabled, and `fake.ops` gains nothing.
-  - No heartbeat, last known ARMED: the page shows the warning and permits a change after the confirmation (O12).
+  - No heartbeat, last known ARMED: the gate shows BLOCKED with "last known state is ARMED", every control is disabled, and `fake.ops` gains nothing. After a DISARMED heartbeat and then silence, a change is permitted after the confirmation (O12).
   - With tracked defaults: the page has no read, change, or restore control, and `fake.ops` stays empty.
   - The action log holds `bench_intent`, the steps, and `bench_result` for each change, and no line holds the address.
 - Documents:
@@ -1259,7 +1270,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
 - Waves: 1 (S1, S2, S3). 2 (S4, S5, S6). 3 (S7, S8, S9). 4 (S10, S11, S12). 5 (S13, S14, S15). 6 (S16, S17, S18). 7 (S19, S20). 8 (S21, S23). 9 (S22).
 - Contract test runs at wave ends (testing policy 7): wave 1 `tests/core/test_config.py tests/core/test_repo_rules.py tests/core/test_process_guard.py tests/core/control/test_types_contract.py tests/core/airunit/test_types_contract.py`. Wave 2 `tests/core/control/test_helper.py tests/core/control/test_interlock.py`. Wave 3 `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py`. Wave 4 `tests/core/control/test_service.py`. Wave 5 `tests/core/test_engine_contract.py`. Wave 6 `tests/core/airunit/test_service.py`. Wave 7 `tests/core/test_engine_contract.py`.
 - `tests/core/test_repo_rules.py` is part of the targeted run after every merge that adds a file under `src/`.
-- S4 requests `R2-fable`. Ask the owner before that review runs. If the owner does not approve, run R2 on Opus and record the decision in PROGRESS.md.
+- S4 is reviewed at `R2-fable`. The owner approved this on 2027-01-01, for S4 only (O17). Do not ask again, and do not use that tier for another slice without a new approval.
 - M3 checkpoint: after S19 merges and its targeted tests pass, record the merge SHA in PROGRESS.md under Decisions as `M3 checkpoint: <sha>`. Do not stop. Then merge S20.
 - If the session cannot finish: M3 slices take priority over M4 slices in any wave that must be cut. S11 is dropped first. A session that ends at the M3 checkpoint is a valid stop: record it and leave the M4 slices as todo.
 - A slice agent that needs a real `ssh`, `sudo`, `pkexec`, or `systemctl` call to finish is blocked by definition. Do not approve such a call.
@@ -1280,7 +1291,7 @@ Lint and type commands, used in every Acceptance line as "lint and types pass fo
 | I-9 | `session.py`, `app.py`, `window.py` | S16, then S21 | Entry points still resolve. `gcspanel-gui --windowed --exit-after 2` and the same with `--demo` exit 0 offscreen as a user other than root. No page was removed to make the page bar fit |
 | I-10 | Theme and dialog | S3. S9, S18 | No page defines a color, font, or size. Both pages use `ConfirmHoldDialog` and no dialog of their own |
 | I-11 | Air unit commands | S8. S12, S14, S17 | `render` is the only source of a remote command string (grep for `sed -i`, `reboot`, and `cp -p` under `src/`). `test_templates_shell.py` passes. The fake interprets operations and holds no command string |
-| I-12 | The MT plan (`docs/plans/mt-thermal/`) | S1, S13, S16, S20, S21, S23 | Both plans add to `config.py`, `defaults.toml`, `test_config.py`, `test_repo_rules.py`, `engine.py`, `session.py`, `app.py`, `window.py`, `docs/decisions.md`, `docs/build-plan.md`, and `README.md`. All additions are independent. If MT was merged first (precondition P4), each slice keeps MT's additions, and the integrator checks that MT's contract tests still pass. If MT is built after this plan, its planner revises its Ref T-A against this build |
+| I-12 | The MT plan (`docs/plans/mt-thermal/`) | S1, S13, S16, S20, S21, S23 | Both plans add to `config.py`, `defaults.toml`, `test_config.py`, `test_repo_rules.py`, `engine.py`, `session.py`, `app.py`, `window.py`, `docs/decisions.md`, `docs/build-plan.md`, and `README.md`. All additions are independent. If MT was merged first (precondition P4), each slice keeps MT's additions, and the integrator checks that MT's contract tests still pass. The owner's order (2027-01-01) is this plan first. MT's planner then revises its Ref T-A against this build before MT is dispatched |
 | I-13 | `docs/validation/README.md` | S19, then S22 | Both sheets are listed. No completed sheet, log, or screenshot from hardware is in the repository |
 | I-14 | `docs/decisions.md` | S23 | Rows are appended only. Each O item has one row. The status matches PROGRESS.md |
 

@@ -2,7 +2,7 @@
 
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: <set by the orchestrator>   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
-Updated: 2026-12-31 by planner (skeleton)
+Updated: 2027-01-01 by planner (skeleton, owner answers recorded)
 Current wave: 0 of 9   Max parallel: 3
 
 ## Next step
@@ -16,7 +16,7 @@ Run preconditions P0 to P5 of PLAN.md section 1.1. Then dispatch S1, S2, S3 (wav
 | S1 | Configuration, rule tests, process guard | 1 | opus | R2 | todo | | | | | |
 | S2 | Shared types | 1 | opus | R2 | todo | | | | | |
 | S3 | Theme states and confirmation dialog | 1 | opus | R1 | todo | | | | | |
-| S4 | Root helper (M3) | 2 | opus | R2-fable | todo | | | | | Ask the owner before the R2-fable review; Opus if not approved |
+| S4 | Root helper (M3) | 2 | opus | R2-fable | todo | | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | todo | | | | | |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | todo | | | | | |
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | todo | | | | | |
@@ -82,4 +82,8 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 ## Decisions
 
 - 2026-12-31 M3 and M4 are planned for one build session; the end-of-M3 stop is a recorded checkpoint (owner instruction; planner judged it feasible)
-- 2026-12-31 Items O2 to O19 of PLAN.md section 1.2 are proposed defaults, pending the owner's answers (planner)
+- 2027-01-01 O3 (adapter rule per helper command), O7 (marker for a removed last-known file), and O13 (restore refused for a value outside the allowlists) confirmed as written (owner)
+- 2027-01-01 O12 changed: the bench page is also blocked while there is no heartbeat and the last known state is ARMED, until a DISARMED heartbeat arrives (owner)
+- 2027-01-01 O17: R2-fable review approved for S4 only (owner)
+- 2027-01-01 Build order: this plan before the MT plan (owner)
+- 2027-01-01 O2, O4 to O6, O8 to O11, O14 to O16, O18, and O19 of PLAN.md section 1.2 stay proposed defaults, pending the owner's answers (planner)
