@@ -24,7 +24,7 @@ Merge S10, S15 as they finish; then S13.
 | S9 | Controls page (M3) | 3 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S9 | dda255e | dda255e | pass | |
 | S10 | Ground controls service (M3) | 4 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S10 | | | | |
 | S11 | Application launcher (M3) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
-| S12 | Fake air unit (M4) | 4 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S12 | 6aed120 | 6aed120 | pass | |
+| S12 | Fake air unit (M4) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S12 | 6aed120 | 6aed120 | pass | |
 | S13 | Ground controls in the engine (M3) | 5 | opus | R2 | todo | | | | | |
 | S14 | SSH transport (M4) | 5 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S15 | | | | |
