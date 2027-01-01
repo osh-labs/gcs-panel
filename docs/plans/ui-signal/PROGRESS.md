@@ -17,7 +17,7 @@ Merge S5 (then run the wave 2 contract tests), S6, S7. Then wave 4 (S8, S9, S10)
 | S2 | RSSI display range | 1 | sonnet | R0 | verified | claude/peaceful-edison-sthtfh--S2 | 0038e11 | 0038e11 | pass | |
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S3 | 1fd3748 | ab912fb | pass | R2 pass; fixed by INT-1; see Deferred D2 |
 | S4 | Panels, labels, banner | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S4 | de7bfb7 | de7bfb7 | pass | R2 pass |
-| S5 | Plot panel and signal meter | 2 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S5 | 561bb8d | 561bb8d | pass | fixed by INT-4; R2 review running |
+| S5 | Plot panel and signal meter | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S5 | 561bb8d | 561bb8d | pass | fixed by INT-4; R2 pass; see Deferred D3 |
 | S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S6 | | | | |
 | S7 | Settings page and export dialog | 3 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S7 | | | | |
 | S8 | Link page | 4 | opus | R1 | todo | | | | | |
@@ -41,6 +41,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - D1 (S1 review, non-blocking): the disabled button rule in `theme.py` fills with SURFACE; Ref C says no fill. Apply after S3 merges. Done (INT-2, 582e9df).
 - D2 (S3 review, non-blocking): the hold button redraws its text in ON_ACTION over the unfilled part too (`buttons.py`); clip to the fill. Done (INT-3).
+- D3 (S5 review, non-blocking): the marker line pool comment in `plot.py` states an unconfirmed crash cause as fact; reword, and name the reference cycle fix.
 
 ## Blocked
 
