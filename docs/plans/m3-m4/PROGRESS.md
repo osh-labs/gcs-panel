@@ -7,7 +7,7 @@ Current wave: 3 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S7, S8, S9 as they finish.
+Merge S7, S9, S11 as they finish; then S10, S12, S14.
 
 ## Slices
 
@@ -20,10 +20,10 @@ Merge S7, S8, S9 as they finish.
 | S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S7 | | | | |
-| S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S8 | | | | |
+| S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 8196dd8 | pass | |
 | S9 | Controls page (M3) | 3 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S9 | | | | |
 | S10 | Ground controls service (M3) | 4 | opus | R2 | todo | | | | | |
-| S11 | Application launcher (M3) | 4 | opus | R1 | todo | | | | | Dropped first if the session is cut |
+| S11 | Application launcher (M3) | 4 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S11 | | | | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | todo | | | | | |
 | S13 | Ground controls in the engine (M3) | 5 | opus | R2 | todo | | | | | |
 | S14 | SSH transport (M4) | 5 | opus | R2 | todo | | | | | |
