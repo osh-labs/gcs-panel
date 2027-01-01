@@ -7,7 +7,7 @@ Current wave: 3 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S7, S8, S9 as they finish; S4 Fable review pending.
+Merge S7, S8, S9 as they finish.
 
 ## Slices
 
@@ -16,7 +16,7 @@ Merge S7, S8, S9 as they finish; S4 Fable review pending.
 | S1 | Configuration, rule tests, process guard | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S1 | 083a485 | 083a485 | pass | |
 | S2 | Shared types | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S2 | 919743d | 919743d | pass | |
 | S3 | Theme states and confirmation dialog | 1 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S3 | cadd058 | cadd058 | pass | S9, S18: read `dialog.hold_button` after `open_for`; it is a new object each time |
-| S4 | Root helper (M3) | 2 | opus | R2-fable | merged | claude/affectionate-hawking-kyc6ma--S4 | 756a609 | 756a609 | pass | R2-fable approved by the owner, 2027-01-01, for S4 only |
+| S4 | Root helper (M3) | 2 | opus | R2-fable | verified | claude/affectionate-hawking-kyc6ma--S4 | 756a609 | 756a609 | pass | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S7 | | | | |
@@ -65,7 +65,9 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Deferred
 
-- (none)
+- D1 (owner, not blocking) S4 review: the state read after the steps makes the longest helper run 80 s, not the 70 s of Ref D; still under `helper_timeout_s` 90
+- D2 (owner, not blocking) S4 review: the trust check uses `lstat` and the later open follows links; `O_NOFOLLOW` with `fstat` would close the gap, which needs root or a writable parent directory
+- D3 (owner, not blocking) S4 review: no signal handling; a SIGTERM between stop and start in `reload-driver` leaves the link stopped
 
 ## Blocked
 
@@ -94,4 +96,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 S2 reported running on the 5.6 model: wave 1 was dispatched before the new agent definitions loaded. Its work is kept. Later dispatches report their model
 - 2027-01-01 S6: `decide` also blocks a DISARMED view whose last known state is ARMED. Ref E.2 row 3 and the S6 test line disagree for that input; the stricter reading was built. The R2 review found that the tracker cannot produce that view, so no real vehicle state changes
 - 2027-01-01 S4 review run on Fable, as approved (O17)
-- 2027-01-01 S4 choices the plan left open (review pending): `state` is null when a run stops before any system command; a `modprobe -r` timeout also restarts the service and reports TIMEOUT; an index with a leading zero or `+` gives USAGE
+- 2027-01-01 S4 choices the plan left open : `state` is null when a run stops before any system command; a `modprobe -r` timeout also restarts the service and reports TIMEOUT; an index with a leading zero or `+` gives USAGE
