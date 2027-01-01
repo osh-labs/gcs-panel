@@ -15,7 +15,7 @@ Merge S1, S2, S3 as they finish, then wave 1 contract tests.
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Configuration, rule tests, process guard | 1 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S1 | | | | |
 | S2 | Shared types | 1 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S2 | 919743d | 919743d | pass | |
-| S3 | Theme states and confirmation dialog | 1 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S3 | | | | |
+| S3 | Theme states and confirmation dialog | 1 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S3 | cadd058 | cadd058 | pass | S9, S18: read `dialog.hold_button` after `open_for`; it is a new object each time |
 | S4 | Root helper (M3) | 2 | opus | R2-fable | todo | | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | todo | | | | | |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S6 | | | | |
