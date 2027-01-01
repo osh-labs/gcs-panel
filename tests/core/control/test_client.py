@@ -215,8 +215,30 @@ class RecordingPopen:
         return _line(), None
 
 
+class _Pipe:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
 class HangingPopen(RecordingPopen):
     killed = False
+    waited = False
+    last: HangingPopen | None = None
+
+    def __init__(self, args: Any, **kwargs: Any) -> None:
+        super().__init__(args, **kwargs)
+        self.stdout = _Pipe()
+        HangingPopen.last = self
+
+    def wait(self, timeout: float | None = None) -> int:
+        HangingPopen.waited = True
+        return 0
+
+    def send_signal(self, sig: int) -> None:
+        HangingPopen.killed = True
 
     def communicate(self, timeout: float | None = None) -> tuple[str, None]:
         raise subprocess.TimeoutExpired("x", timeout or 0)
@@ -257,6 +279,16 @@ def test_default_launcher_timeout_leaves_process(monkeypatch: pytest.MonkeyPatch
     reply = HelperClient("pkexec", timeout_s=0.01).call(Action.LINK_START)
     assert (reply.code, reply.detail) == ("LAUNCH", "no answer in time")
     assert HangingPopen.killed is False
+
+
+def test_default_launcher_timeout_closes_the_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
+    HangingPopen.killed = HangingPopen.waited = False
+    monkeypatch.setattr(subprocess, "Popen", HangingPopen)
+    for _ in range(3):
+        HangingPopen.last = None
+        assert launch_process(("pkexec", PATH, "link-start"), 0.01) is None
+        assert HangingPopen.last is not None and HangingPopen.last.stdout.closed
+    assert (HangingPopen.killed, HangingPopen.waited) == (False, False)
 
 
 def test_default_launcher_missing_program(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -99,6 +99,15 @@ def launch_process(argv: tuple[str, ...], timeout_s: float) -> tuple[int, str] |
     try:
         stdout, _ = process.communicate(timeout=timeout_s)
     except subprocess.TimeoutExpired:
+        # Leave the helper running (it is root and bounds its own steps), but release this
+        # side's pipe so that repeated timeouts do not leak file descriptors. Closing the
+        # pipe neither signals nor waits on the process.
+        pipe = process.stdout
+        if pipe is not None:
+            try:
+                pipe.close()
+            except OSError:
+                pass
         return None
     return process.returncode, stdout or ""
 

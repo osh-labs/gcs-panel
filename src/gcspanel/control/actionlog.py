@@ -33,11 +33,27 @@ def _plain(value: object) -> object:
     raise TypeError("value cannot be logged")
 
 
+def _ends_with_newline(path: Path) -> bool:
+    """Whether the file is empty or its last byte is a newline. An unreadable file counts as not."""
+    try:
+        with path.open("rb") as handle:
+            size = handle.seek(0, os.SEEK_END)
+            if size == 0:
+                return True
+            handle.seek(size - 1)
+            return handle.read(1) == b"\n"
+    except OSError:
+        return False
+
+
 class ActionLog:
     def __init__(self, directory: Path, *, clock: Clock) -> None:
         self._path = Path(directory) / "actions" / "actions.jsonl"
         self._clock = clock
         self._handle: IO[str] | None = None
+        # True when the file does not end with a newline, for example after a write that
+        # failed partway. The next line then starts with one, so it always parses.
+        self._needs_newline = False
         self._ok = True
 
     @property
@@ -59,13 +75,14 @@ class ActionLog:
             return False
         try:
             handle = self._open()
-            handle.write(line + "\n")
+            handle.write(("\n" if self._needs_newline else "") + line + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         except OSError:
             self._drop()
             self._ok = False
             return False
+        self._needs_newline = False
         self._ok = True
         return True
 
@@ -76,6 +93,7 @@ class ActionLog:
         if self._handle is None:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             self._handle = open(self._path, "a", encoding="utf-8")  # noqa: SIM115 - kept open
+            self._needs_newline = not _ends_with_newline(self._path)
         return self._handle
 
     def _drop(self) -> None:

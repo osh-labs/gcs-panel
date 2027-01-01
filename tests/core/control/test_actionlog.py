@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import IO
+
+import pytest
 
 from gcspanel.clock import FakeClock
 from gcspanel.control.actionlog import ActionLog
@@ -109,4 +112,47 @@ def test_reserved_keys_are_not_overwritten(tmp_path: Path) -> None:
     log = ActionLog(tmp_path, clock=clock)
     assert log.write("intent", t=0.0)
     assert _lines(log.path)[0]["t"] == clock.utc()
+    log.close()
+
+
+class _FailsPartway:
+    """Wraps the log's handle: writes the first half of the text, then fails."""
+
+    def __init__(self, inner: IO[str]) -> None:
+        self._inner = inner
+
+    def write(self, text: str) -> int:
+        self._inner.write(text[: len(text) // 2])
+        self._inner.flush()
+        raise OSError("disk full")
+
+    def close(self) -> None:
+        self._inner.close()
+
+
+def test_line_after_a_partial_write_starts_on_its_own_line(tmp_path: Path) -> None:
+    log = ActionLog(tmp_path, clock=FakeClock())
+    assert log.write("intent", number=1)
+    handle = log._handle
+    assert handle is not None
+    log._handle = _FailsPartway(handle)  # type: ignore[assignment]
+    assert log.write("result", number=1, detail="x" * 40) is False
+    assert not log.path.read_bytes().endswith(b"\n")  # the partial line is on disk
+    assert log.write("intent", number=2) is True
+    assert log.write("intent", number=3) is True
+    lines = log.path.read_text(encoding="utf-8").splitlines()
+    assert json.loads(lines[0])["number"] == 1
+    assert [json.loads(line)["number"] for line in lines[2:]] == [2, 3]
+    with pytest.raises(ValueError):
+        json.loads(lines[1])
+    log.close()
+
+
+def test_new_log_after_a_torn_file_starts_on_its_own_line(tmp_path: Path) -> None:
+    (tmp_path / "actions").mkdir()
+    path = tmp_path / "actions" / "actions.jsonl"
+    path.write_bytes(b'{"t": 1, "kind": "intent"}\n{"t": 2, "ki')
+    log = ActionLog(tmp_path, clock=FakeClock())
+    assert log.write("intent", number=7)
+    assert json.loads(path.read_text(encoding="utf-8").splitlines()[-1])["number"] == 7
     log.close()
