@@ -111,8 +111,9 @@ class PlotPanel(QWidget):
         self._flags = flags
         self._series: dict[str, _Series] = {}
         self._markers: list[_Marker] = []
-        # Marker lines are never removed or deleted, only hidden and used again: pyqtgraph ends
-        # the process when a removed line with a flag is freed while the scene still paints.
+        # Marker lines are never removed or deleted, only hidden and used again. Removing them
+        # coincided with a process crash while the scene painted; the cause is not confirmed. A
+        # reference cycle between linked panels (fixed with weak references) gave the same crash.
         self._marker_pool: list[Any] = []
         self._marker_labels: dict[int, str] = {}
         self._window = 300.0
