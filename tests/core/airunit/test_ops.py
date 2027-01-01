@@ -249,3 +249,21 @@ def test_bad_configured_path_refused(path: str, field: str, cfg: AirUnitConfig) 
         assert path not in reason or not path
         with pytest.raises(ValueError):
             render(op, bad)
+
+
+@pytest.mark.parametrize(
+    ("wfb", "tel"),
+    [
+        ("/etc/wfb.conf", "/etc/wfb.conf"),
+        ("/etc/wfb.conf", "/etc/wfb.conf.gcspanel.bak"),
+        ("/etc/telemetry.conf.gcspanel.bak", "/etc/telemetry.conf"),
+    ],
+)
+def test_overlapping_paths_refused(wfb: str, tel: str, cfg: AirUnitConfig) -> None:
+    bad = dataclasses.replace(cfg, wfb_file=wfb, telemetry_file=tel)
+    for op in _allowed_ops(cfg):
+        reason = check_op(op, bad)
+        assert reason is not None, op
+        assert "/etc" not in reason and ".conf" not in reason
+        with pytest.raises(ValueError):
+            render(op, bad)
