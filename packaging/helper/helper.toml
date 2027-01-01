@@ -1,0 +1,24 @@
+# Configuration of the root helper. Template: no script installs it. [PROPOSED]
+#
+# Installed by hand as /etc/gcspanel/helper.toml, owned by root, mode 0644, in a directory
+# /etc/gcspanel owned by root, mode 0755. The helper refuses to run if either is writable by group
+# or others, or not owned by root. Every key is required, and an unknown key is an error.
+#
+# These are the upstream defaults of the as-built ground station. A site that differs edits the
+# installed copy, not this file.
+
+# systemd unit of the WFB-ng ground worker.
+worker_service = "wifibroadcast@gs"
+# Kernel module that is removed and loaded by reload-driver.
+module = "88XXau_wfb"
+# Driver name that the adapter's device/driver link must end in.
+driver = "rtl88xxau_wfb"
+# Module parameter read back after set-power.
+power_param = "rtw_tx_pwr_idx_override"
+# Names under /sys/class/net that may be the WFB-ng adapter.
+interface_glob = "wlx*"
+# Power indexes that set-power accepts. Shipped with the bench index only (F-303).
+# Only the owner changes this list (rule 8). Whole numbers 1 to 63; 0 is always refused.
+power_allowlist = [1]
+# Seconds that reload-driver waits for the adapter to return. Whole number 1 to 30.
+reload_wait_s = 10
