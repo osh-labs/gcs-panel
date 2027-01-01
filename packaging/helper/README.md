@@ -82,15 +82,28 @@ pkaction --action-id org.gcspanel.helper --verbose   # implicit active: yes, ina
 
 ## 3b. Launch with sudo -n (only if pkexec is not used)
 
-Replace `@USER@` with the panel user's login name. The result holds a local user name: keep it
-out of the repository.
+Replace `<panel-user>` below with the login name of the user who runs the panel (not
+necessarily the user running these commands). The result holds a local user name: keep it out
+of the repository.
+
+The file is staged in a new private temporary file (`mktemp` gives it a unique name and mode
+0600), so no other local user can create or change it between the check and the install. Each
+step runs only if the one before it succeeded: a failed check installs nothing. The installed
+file is checked again, and the temporary file is removed in every case.
 
 ```sh
-sed "s/@USER@/$(id -un)/" packaging/helper/gcspanel-helper.sudoers.in > /tmp/gcspanel-helper.sudoers
-sudo visudo -c -f /tmp/gcspanel-helper.sudoers
-sudo install -o root -g root -m 0440 /tmp/gcspanel-helper.sudoers /etc/sudoers.d/gcspanel-helper
-rm /tmp/gcspanel-helper.sudoers
+panel_user='<panel-user>'
+tmp=$(mktemp) && (
+  id -u "$panel_user" > /dev/null \
+  && sed "s/@USER@/$panel_user/" packaging/helper/gcspanel-helper.sudoers.in > "$tmp" \
+  && sudo visudo -c -f "$tmp" \
+  && sudo install -o root -g root -m 0440 "$tmp" /etc/sudoers.d/gcspanel-helper \
+  && sudo visudo -c -f /etc/sudoers.d/gcspanel-helper
+); status=$?; rm -f "$tmp"; echo "exit $status"
 ```
+
+`exit 0` means the rule is installed and valid. If the final check fails, remove
+`/etc/sudoers.d/gcspanel-helper` at once (see Removal).
 
 Then set `launch = "sudo"` under `[controls]` in the local configuration file (`*.local.toml`).
 
