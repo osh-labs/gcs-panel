@@ -40,6 +40,10 @@ class CountingStore(LastKnownStore):
         super().save(state, t_utc)
 
 
+def marker(path: Path) -> Path:
+    return path.with_name(path.name + ".seen")
+
+
 def beat(
     t: float,
     base_mode: object = 0,
@@ -232,6 +236,7 @@ def test_unknown_is_never_stored(path: Path) -> None:
     with pytest.raises(ValueError, match="UNKNOWN"):
         LastKnownStore(path).save(UNKNOWN, UTC)
     assert not path.exists()
+    assert not marker(path).exists()
 
 
 def test_saves_are_throttled(cfg: MavlinkConfig, path: Path) -> None:
@@ -309,7 +314,8 @@ def test_failed_truncation_removes_the_file_or_tries_again(
             assert store.load().state is DISARMED  # the documented gap
         tracker.on_message(beat(2.0, 128))
         assert not path.exists()
-        assert store.load().state is UNKNOWN
+        # The marker from the first save keeps a removed file from reading as "never seen".
+        assert store.load() == UNTRUSTED
 
     tracker.on_message(beat(3.0, 128))
     assert store.load() == LastKnown(ARMED, UTC + 3.0)
@@ -321,3 +327,64 @@ def test_clock_stepped_back_gives_no_age(cfg: MavlinkConfig, path: Path) -> None
     tracker = ArmedTracker(cfg, store=LastKnownStore(path))
     assert tracker.view(0.0, UTC - 0.5).last_known_age_s == 0.0
     assert tracker.view(0.0, UTC - 3600.0).last_known_age_s is None
+
+
+def test_first_save_creates_the_marker(path: Path) -> None:
+    store = LastKnownStore(path)
+    assert store.load() == LastKnown(UNKNOWN, None)  # a new directory: never seen
+    assert not marker(path).exists()
+    store.save(DISARMED, UTC)
+    assert marker(path).is_file()
+    store.save(ARMED, UTC + 1.0)
+    assert marker(path).is_file()
+    assert store.load() == LastKnown(ARMED, UTC + 1.0)
+
+
+@pytest.mark.parametrize("state", [ARMED, DISARMED])
+def test_removed_state_file_loads_as_armed(
+    cfg: MavlinkConfig, path: Path, state: ArmedState
+) -> None:
+    LastKnownStore(path).save(state, UTC)
+    path.unlink()
+    assert LastKnownStore(path).load() == UNTRUSTED
+    view = ArmedTracker(cfg, store=LastKnownStore(path)).view(0.0, UTC)
+    assert view.state is UNKNOWN
+    assert view.last_known == UNTRUSTED
+
+
+def test_state_file_without_marker_still_loads(path: Path) -> None:
+    LastKnownStore(path).save(DISARMED, UTC)
+    marker(path).unlink()
+    assert LastKnownStore(path).load() == LastKnown(DISARMED, UTC)
+    path.unlink()
+    assert LastKnownStore(path).load() == LastKnown(UNKNOWN, None)
+
+
+def test_unchecked_marker_loads_as_armed(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def denied(*_: object, **__: object) -> os.stat_result:
+        raise PermissionError
+
+    monkeypatch.setattr(os, "lstat", denied)
+    assert LastKnownStore(path).load() == UNTRUSTED
+
+
+def test_failed_marker_creation_is_a_failed_save(
+    cfg: MavlinkConfig, path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: object, **__: object) -> None:
+        raise OSError("read-only")
+
+    monkeypatch.setattr(Path, "touch", fail)
+    store = LastKnownStore(path)
+    with pytest.raises(OSError, match="read-only"):
+        store.save(DISARMED, UTC)
+    assert not path.exists()
+
+    tracker = ArmedTracker(cfg, store=store)
+    tracker.on_message(beat(1.0, 0))
+    assert tracker.view(1.0, UTC).last_known == LastKnown(DISARMED, UTC + 1.0, store_error=True)
+    tracker.on_message(beat(2.0, 128))
+    assert tracker.view(2.0, UTC).last_known == LastKnown(ARMED, UTC + 2.0, store_error=True)
+    # The failed ARMED save was followed by `invalidate`, which leaves an empty file.
+    assert path.read_bytes() == b""
+    assert store.load() == UNTRUSTED
