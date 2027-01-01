@@ -4,13 +4,16 @@ import re
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QPainterPath
+from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtGui import QImage, QPainter, QPainterPath
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 from pytestqt.qtbot import QtBot
 
 import gcspanel_app
+from gcspanel_app import theme
 from gcspanel_app.widgets import PlotPanel
+from gcspanel_app.widgets.plot import _ago
 
 
 @pytest.fixture
@@ -83,8 +86,8 @@ def test_markers(panel: PlotPanel) -> None:
     panel.set_markers([(-10, 1), (-5, 2)])
     assert panel.marker_numbers() == (1, 2)
     panel.set_markers([(-12, 1), (-7, 2)])
-    assert [line.value() for _, line in panel._markers] == [-12, -7]
-    assert panel._markers[1][1].label.toPlainText() == "2"
+    assert [marker.line.value() for marker in panel._markers] == [-12, -7]
+    assert panel._markers[1].flag.toPlainText() == "M02"
     panel.set_markers([(-7, 2)])
     assert panel.marker_numbers() == (2,)
     panel.set_markers([])
@@ -149,3 +152,162 @@ def test_only_plot_module_imports_pyqtgraph() -> None:
         if pattern.search(path.read_text(encoding="utf-8"))
     ]
     assert users == ["widgets/plot.py"]
+
+
+def strip(qtbot: QtBot, height: int, *, flags: bool = True, time_axis: bool = True) -> PlotPanel:
+    panel = PlotPanel("RSSI", "dBm", strip=True, flags=flags, time_axis=time_axis)
+    qtbot.addWidget(panel)
+    panel.resize(800, height)
+    panel.show()
+    qtbot.waitExposed(panel)
+    return panel
+
+
+def in_panel(panel: PlotPanel, scene_rect: QRectF) -> QRectF:
+    """A scene rectangle in the coordinates of the panel."""
+    view = panel._widget
+    polygon = view.mapFromScene(scene_rect)
+    return QRectF(
+        view.mapTo(panel, polygon.boundingRect().topLeft()), polygon.boundingRect().size()
+    )
+
+
+def test_time_texts(panel: PlotPanel) -> None:
+    ticks = panel._plot.getAxis("bottom")._tickLevels[0]
+    assert [text for _, text in ticks] == ["NOW", "-1:00", "-2:00", "-3:00", "-4:00", "-5:00"]
+    panel.set_window(60)
+    ticks = panel._plot.getAxis("bottom")._tickLevels[0]
+    assert [text for _, text in ticks] == ["NOW", "-0:12", "-0:24", "-0:36", "-0:48", "-1:00"]
+    assert _ago(0) == "NOW"
+    assert _ago(900) == "-15:00"
+
+
+def test_style_wins_over_index(panel: PlotPanel) -> None:
+    style = theme.series_style("loss_after")
+    panel.set_series("a", [-1, 0], [1, 2], label="A", style_index=1, style=style)
+    pen = panel._series["a"].line.opts["pen"]
+    assert pen.color().name() == style.color
+    assert panel._series["a"].label.color.name() == style.color
+
+
+def test_stacked_strips_line_up(qtbot: QtBot) -> None:
+    window = QWidget()
+    qtbot.addWidget(window)
+    layout = QVBoxLayout(window)
+    strips = [
+        PlotPanel("RSSI", "dBm", strip=True, time_axis=False),
+        PlotPanel("Loss", "%", strip=True, flags=False, time_axis=False),
+        PlotPanel("FEC", "pkt/s", strip=True, flags=False),
+    ]
+    for panel, stretch in zip(strips, (200, 176, 104), strict=True):
+        layout.addWidget(panel, stretch)
+    strips[1].set_series("r", [-1, 0], [1, 2], label="R", style_index=0, right_axis=True)
+    window.resize(900, 480)
+    window.show()
+    qtbot.waitExposed(window)
+    assert len({panel.height() for panel in strips}) == 3
+    edges = set()
+    for panel in strips:
+        area = in_panel(panel, panel._left.sceneBoundingRect())
+        origin = panel.mapTo(window, QPoint(0, 0)).x()
+        edges.add((round(area.left()) + origin, round(area.right()) + origin))
+    assert len(edges) == 1
+    left, right = edges.pop()
+    assert left == 64 + layout.contentsMargins().left()
+    # A fixed right margin of 20 px; the plot item keeps a pixel or two of its own.
+    assert 16 <= window.width() - layout.contentsMargins().right() - right <= 20
+
+
+def test_strip_has_no_title_or_series_labels(qtbot: QtBot) -> None:
+    panel = strip(qtbot, 150)
+    panel.set_series("a", [-1, 0], [-60, -50], label="A", style_index=0)
+    assert not panel._series["a"].label.isVisible()
+    assert not panel._plot.titleLabel.isVisible() or panel._plot.titleLabel.text == ""
+    assert panel._unit is not None and panel._unit.text() == "dBm"
+    unit = in_panel(panel, panel._unit.mapRectToScene(panel._unit.boundingRect()))
+    assert unit.left() < 100 and unit.top() < 30
+
+
+def test_strip_without_time_axis_keeps_grid(qtbot: QtBot) -> None:
+    panel = strip(qtbot, 120, time_axis=False)
+    bottom = panel._plot.getAxis("bottom")
+    assert not bottom.style["showValues"]
+    assert bottom.grid
+
+
+def test_marker_flag_at_now_inside_panel(qtbot: QtBot) -> None:
+    panel = strip(qtbot, 200)
+    panel.set_markers([(0.0, 7), (-280.0, 3)])
+    panel.set_marker_labels({3: "M03 FLICKER"})
+    flags = {marker.number: marker.flag for marker in panel._markers}
+    panel.grab()  # a text item places itself when it is painted
+    assert flags[7].toPlainText() == "M07"
+    assert flags[3].toPlainText() == "M03 FLICKER"
+    bounds = QRectF(panel.rect()).adjusted(-1, -1, 1, 1)
+    for number, flag in flags.items():
+        box = in_panel(panel, flag.mapRectToScene(flag.boundingRect()))
+        assert bounds.contains(box), number
+    # Right of the line early in the window, left of it near now.
+    line_x = in_panel(panel, panel._markers[0].line.mapRectToScene(QRectF(0, 0, 0, 0))).left()
+    assert in_panel(panel, flags[7].mapRectToScene(flags[7].boundingRect())).right() <= line_x + 1
+
+
+def test_markers_without_flags(qtbot: QtBot) -> None:
+    panel = strip(qtbot, 120, flags=False)
+    panel.set_markers([(-5.0, 1)])
+    assert panel.marker_numbers() == (1,)
+    assert panel._markers[0].flag is None
+    assert panel._markers[0].line.pen.style() == Qt.PenStyle.DashLine
+
+
+def test_strip_gap_stays_a_gap(qtbot: QtBot) -> None:
+    panel = strip(qtbot, 104)
+    x = [-5.0, -4.0, -3.0, -2.0, -1.0]
+    panel.set_series("a", x, [1, 2, None, 2, 1], label="A", style_index=0)
+    assert segments(panel._series["a"].line.curve.getPath()) == 2
+
+
+def test_low_strip_shows_end_labels_without_overlap(qtbot: QtBot) -> None:
+    for time_axis in (True, False):
+        panel = strip(qtbot, 70, time_axis=time_axis)
+        panel.set_y_range(-100, -40)
+        axis = panel._plot.getAxis("left")
+        image = QImage(10, 10, QImage.Format.Format_ARGB32)
+        painter = QPainter(image)
+        painter.setFont(axis.style["tickFont"])
+        _, _, texts = axis.generateDrawSpecs(painter)
+        painter.end()
+        assert len(texts) >= 2
+        boxes = sorted(
+            (in_panel(panel, axis.mapRectToScene(rect)) for rect, _, _ in texts),
+            key=lambda box: box.top(),
+        )
+        assert all(a.bottom() <= b.top() for a, b in zip(boxes, boxes[1:], strict=False))
+        bounds = QRectF(panel.rect()).adjusted(-1, -1, 1, 1)
+        assert all(bounds.contains(box) for box in boxes)
+        values = [float(text) for _, _, text in texts]
+        low, high = min(values), max(values)
+        # The lowest and highest labels are near the ends of the range.
+        assert low <= -80 and high >= -60
+
+
+def test_markers_replaced_many_times(qtbot: QtBot) -> None:
+    """Replacing markers while the plot paints must never crash, with or without flags."""
+    panels = [strip(qtbot, 150), strip(qtbot, 150, flags=False), PlotPanel("Loss", "%")]
+    qtbot.addWidget(panels[2])
+    panels[2].show()
+    for panel in panels:
+        for i in range(60):
+            count = i % 5
+            panel.set_markers([(-10.0 * (k + 1) - i, i + k) for k in range(count)])
+            if i % 7 == 0:
+                panel.set_marker_labels({i: f"M{i:02d} FLICKER"})
+            qtbot.wait(1)
+            assert not panel.grab().isNull()
+            assert panel.marker_numbers() == tuple(i + k for k in range(count))
+        shown = [line for line in panel._marker_pool if line.isVisible()]
+        assert len(shown) == len(panel.marker_numbers())
+        assert len(panel._marker_pool) <= 4
+    flagged = panels[0]
+    flagged.set_markers([(-5.0, 9)])
+    assert flagged._markers[0].flag.toPlainText() == "M09"
