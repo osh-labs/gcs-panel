@@ -311,3 +311,21 @@ def test_markers_replaced_many_times(qtbot: QtBot) -> None:
     flagged = panels[0]
     flagged.set_markers([(-5.0, 9)])
     assert flagged._markers[0].flag.toPlainText() == "M09"
+
+
+def test_panel_without_reference_is_freed_at_once(qtbot: QtBot) -> None:
+    # A panel in a reference cycle is left to the garbage collector, which may free it while
+    # it paints; that ended the test process.
+    import weakref
+
+    from PySide6.QtWidgets import QApplication
+
+    panel = PlotPanel("Loss", "%")
+    other = PlotPanel("RSSI", "dBm")
+    panel.link_x(other)
+    panel.show()
+    ref = weakref.ref(panel)
+    del panel
+    assert ref() is None
+    other.set_window(60)
+    QApplication.processEvents()

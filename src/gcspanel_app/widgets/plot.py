@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import weakref
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -118,7 +119,9 @@ class PlotPanel(QWidget):
         self._y_fixed: tuple[float, float] | None = None
         self._y_floor = 1.0
         self._y_range = (0.0, 1.0)
-        self._group: list[PlotPanel] = [self]
+        # Weak, so that a panel holds no reference to itself. A cycle would leave a panel without
+        # a parent to the garbage collector, which may delete it while it paints.
+        self._group: list[weakref.ref[PlotPanel]] = [weakref.ref(self)]
 
         tick_font = theme.small_font() if strip else theme.body_font()
         text_height = QFontMetrics(tick_font).height()
@@ -266,7 +269,7 @@ class PlotPanel(QWidget):
         """Show the last seconds, on this panel and on every linked one."""
         if not (math.isfinite(seconds) and seconds > 0):
             raise ValueError("window must be positive")
-        for panel in self._group:
+        for panel in self._linked():
             panel._apply_window(seconds)
 
     def set_y_range(self, low: float, high: float) -> None:
@@ -286,12 +289,15 @@ class PlotPanel(QWidget):
     def link_x(self, other: PlotPanel) -> None:
         """Share one time window between both panels. The other one takes this window."""
         # Not setXLink: pyqtgraph shifts a linked range by the pixel offset of the two views.
-        if other in self._group:
+        if other in self._linked():
             return
-        group = self._group + other._group
-        for panel in group:
+        group = [weakref.ref(panel) for panel in (*self._linked(), *other._linked())]
+        for panel in self._linked() + other._linked():
             panel._group = group
         self.set_window(self._window)
+
+    def _linked(self) -> list[PlotPanel]:
+        return [panel for panel in (ref() for ref in self._group) if panel is not None]
 
     def series_names(self) -> tuple[str, ...]:
         return tuple(self._series)
