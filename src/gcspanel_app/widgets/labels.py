@@ -17,9 +17,7 @@ class ElidedLabel(QLabel):
     `full_text` keeps the whole text, with runs of white space joined into one space.
     """
 
-    def __init__(
-        self, *, dim: bool = False, bold: bool = False, font: QFont | None = None
-    ) -> None:
+    def __init__(self, *, dim: bool = False, bold: bool = False, font: QFont | None = None) -> None:
         super().__init__()
         self.full_text = ""
         self.setFont(font if font is not None else theme.body_font(bold=bold))
