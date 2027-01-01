@@ -58,7 +58,15 @@ _SET_STEPS = (
     "check file again",
     "ground link",
 )
-_RESTORE_STEPS = ("read", "restore", "check file", "restart", "wait", "check file again", "ground link")
+_RESTORE_STEPS = (
+    "read",
+    "restore",
+    "check file",
+    "restart",
+    "wait",
+    "check file again",
+    "ground link",
+)
 _STEPS: dict[BenchOp, tuple[str, ...]] = {
     BenchOp.READ: ("read",),
     BenchOp.SET_POWER: _SET_STEPS,
@@ -73,9 +81,7 @@ type StepState = Literal["pending", "running", "done", "failed", "skipped"]
 def bench_gate(armed: ArmedView | None) -> Decision:
     """The bench gate (O12), first match wins. Never OVERRIDE ONLY: the bench has no override."""
     if armed is None:
-        return Decision(
-            Permit.BLOCKED, "telemetry is off; enable telemetry to use the bench page"
-        )
+        return Decision(Permit.BLOCKED, "telemetry is off; enable telemetry to use the bench page")
     if armed.state is ArmedState.ARMED:
         return Decision(Permit.BLOCKED, "vehicle is ARMED")
     if armed.state is ArmedState.DISARMED:
@@ -184,9 +190,7 @@ class BenchService:
         number = self._number
         reason = self._refusal(op, value, armed, age_s)
         if reason is None and op is not BenchOp.READ:
-            wrote = self._write(
-                "bench_intent", **self._fields(number, op, value, armed)
-            )
+            wrote = self._write("bench_intent", **self._fields(number, op, value, armed))
             if not wrote:
                 reason = "the action log cannot be written"
         if reason is not None:
@@ -318,8 +322,7 @@ class BenchService:
 
     def _finish(self, job: _Job, outcome: BenchOutcome, detail: str) -> None:
         job.steps = [
-            JobStep(s.name, "skipped", s.detail) if s.state == "pending" else s
-            for s in job.steps
+            JobStep(s.name, "skipped", s.detail) if s.state == "pending" else s for s in job.steps
         ]
         finished = self._clock.utc()
         result = self._result(job, outcome, detail, finished)
@@ -618,9 +621,7 @@ class BenchService:
         locked = is_locked(self._cfg, "air_unit")
         status = {s.group: s for s in validation_status(self._cfg)}["air_unit"]
         files_age = None if self._files is None else max(0.0, now - self._files.read_mono)
-        conn_age = (
-            None if self._connection_mono is None else max(0.0, now - self._connection_mono)
-        )
+        conn_age = None if self._connection_mono is None else max(0.0, now - self._connection_mono)
         return BenchSnapshot(
             locked=locked and not self._demo,
             lock_text=status.text,
