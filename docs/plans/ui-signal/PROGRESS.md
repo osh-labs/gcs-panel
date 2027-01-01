@@ -13,7 +13,7 @@ Finish the S1 review. Merge S3, S4, S5, then dispatch wave 3 (S6, S7).
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Theme tokens and bundled font | 1 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S1 | 6f03c40 | 6f03c40 | pass | R2 review running |
+| S1 | Theme tokens and bundled font | 1 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S1 | 6f03c40 | 6f03c40 | pass | R2 pass, see Deferred D1 |
 | S2 | RSSI display range | 1 | sonnet | R0 | verified | claude/peaceful-edison-sthtfh--S2 | 0038e11 | 0038e11 | pass | |
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S3 | | | | |
 | S4 | Panels, labels, banner | 2 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S4 | | | | |
@@ -39,7 +39,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Deferred
 
-- (none)
+- D1 (S1 review, non-blocking): the disabled button rule in `theme.py` fills with SURFACE; Ref C says no fill. Apply after S3 merges.
 
 ## Blocked
 
