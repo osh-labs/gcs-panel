@@ -128,12 +128,16 @@ def test_a_long_value_wraps_to_two_lines_and_is_cut(page: PreflightPage, cfg: Co
 
 def test_three_panels_of_four_rows_in_a_fixed_order(page: PreflightPage, cfg: Config) -> None:
     assert [panel.title() for panel in page.panels] == ["RADIO", "WFB-NG", "GROUND STATION"]
-    before = [[row.label.text() for row in panel.findChildren(type(page.rows["kernel"]))]
-              for panel in page.panels]
+    before = [
+        [row.label.text() for row in panel.findChildren(type(page.rows["kernel"]))]
+        for panel in page.panels
+    ]
     assert [len(labels) for labels in before] == [4, 4, 4]
     page.apply(snapshot(cfg, view("sleep", Status.FAIL), view("adapter", Status.WARN)))
-    after = [[row.label.text() for row in panel.findChildren(type(page.rows["kernel"]))]
-             for panel in page.panels]
+    after = [
+        [row.label.text() for row in panel.findChildren(type(page.rows["kernel"]))]
+        for panel in page.panels
+    ]
     assert after == before
 
 
