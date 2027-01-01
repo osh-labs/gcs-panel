@@ -3,11 +3,11 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 4 of 9   Max parallel: 3
+Current wave: 5 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S10, S17, S18 as they finish; then S13.
+Merge S13, S17, S18 as they finish; then S16, S20.
 
 ## Slices
 
@@ -22,10 +22,10 @@ Merge S10, S17, S18 as they finish; then S13.
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S7 | 0f6f222 | fdad6c2 | pass | Review pass; two minor defects fixed in fdad6c2 |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 31b039b | pass | Review pass; two minor defects fixed in 31b039b |
 | S9 | Controls page (M3) | 3 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S9 | dda255e | dda255e | pass | |
-| S10 | Ground controls service (M3) | 4 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S10 | | | | |
+| S10 | Ground controls service (M3) | 4 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S10 | 80e0827 | 80e0827 | pass | |
 | S11 | Application launcher (M3) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S12 | 6aed120 | 6aed120 | pass | |
-| S13 | Ground controls in the engine (M3) | 5 | opus | R2 | todo | | | | | |
+| S13 | Ground controls in the engine (M3) | 5 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S13 | | | | |
 | S14 | SSH transport (M4) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | 7216a40 | pass | |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
@@ -46,7 +46,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 | 1 | `tests/core/test_config.py tests/core/test_repo_rules.py tests/core/test_process_guard.py tests/core/control/test_types_contract.py tests/core/airunit/test_types_contract.py` | aabde8d | pass (343) |
 | 2 | `tests/core/control/test_helper.py tests/core/control/test_interlock.py` | 756a609 | pass (352) |
 | 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | 0f6f222 | pass (112) |
-| 4 | `tests/core/control/test_service.py` | | |
+| 4 | `tests/core/control/test_service.py` | 80e0827 | pass (47) |
 | 5 | `tests/core/test_engine_contract.py` | | |
 | 6 | `tests/core/airunit/test_service.py` | | |
 | 7 | `tests/core/test_engine_contract.py` | | |
