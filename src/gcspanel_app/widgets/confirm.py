@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from gcspanel_app import theme
-from gcspanel_app.widgets.buttons import HoldButton, TouchButton
+from gcspanel_app.widgets.buttons import HoldButton, TouchButton, no_keyboard
 
 _WIDTH_PX = 12 * theme.TOUCH_PX
 
@@ -26,27 +26,34 @@ class ConfirmHoldDialog(QDialog):
         super().__init__(parent)
         self.setModal(True)
         self.setMinimumWidth(_WIDTH_PX)
+        self.setObjectName("confirm")
+        self.setStyleSheet(
+            f"QDialog#confirm {{ background: {theme.SURFACE}; border: 2px solid {theme.BORDER}; }}"
+        )
 
         self._title = QLabel()
-        self._title.setFont(theme.body_font(bold=True))
+        self._title.setFont(theme.title_font())
         self._lines = QLabel()
         self._lines.setFont(theme.body_font())
+        self._lines.setStyleSheet(f"color: {theme.TEXT_DIM};")
         for label in (self._title, self._lines):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
         self.statement_button = TouchButton()
         self.statement_button.setCheckable(True)
         self.statement_button.toggled.connect(self._enable)
-        self.cancel_button = TouchButton("Cancel")
+        self.cancel_button = TouchButton("CANCEL")
         self.cancel_button.clicked.connect(self.reject)
         for button in (self.statement_button, self.cancel_button):
-            _no_keyboard(button)
+            no_keyboard(button)
 
         self._buttons = QHBoxLayout()
         self._buttons.setSpacing(2 * theme.SPACING_PX)
         self._buttons.addWidget(self.cancel_button)
         self._buttons.addStretch(1)
         layout = QVBoxLayout(self)
+        margin = 2 * theme.SPACING_PX
+        layout.setContentsMargins(margin, margin, margin, margin)
         layout.setSpacing(2 * theme.SPACING_PX)
         for widget in (self._title, self._lines, self.statement_button):
             layout.addWidget(widget)
@@ -88,7 +95,7 @@ class ConfirmHoldDialog(QDialog):
 
     def _new_hold_button(self, text: str, hold_ms: int) -> HoldButton:
         button = HoldButton(text, hold_ms, self)
-        _no_keyboard(button)
+        no_keyboard(button)
         button.held.connect(self._on_held)
         self._buttons.addWidget(button)
         return button
@@ -100,9 +107,3 @@ class ConfirmHoldDialog(QDialog):
         # Close first: a receiver may open the dialog again for another action.
         self.accept()
         self.confirmed.emit()
-
-
-def _no_keyboard(button: TouchButton) -> None:
-    """Keep Enter and Space from working the button."""
-    button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    button.setAutoDefault(False)

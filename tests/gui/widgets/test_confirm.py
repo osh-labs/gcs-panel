@@ -139,6 +139,9 @@ def test_button_sizes(dialog: ConfirmHoldDialog) -> None:
     for button in (dialog.statement_button, dialog.hold_button, dialog.cancel_button):
         assert button.width() >= 48
         assert button.height() >= 48
+    assert dialog.hold_button.height() >= theme.HOLD_PX
+    assert dialog.cancel_button.text() == "CANCEL"
+    assert dialog._title.font().pixelSize() == theme.TITLE_PX
 
 
 def test_badge_draws_the_diamond(qtbot: QtBot) -> None:

@@ -401,7 +401,11 @@ def test_a_long_allowlist_is_paged(page: BenchPage, seen: list[tuple[Any, ...]])
     show(page, channel_allowlist=channels)
     shown = [b.text() for b in change_buttons(page) if b.isVisible()]
     assert shown == ["index 1", "index 20", "149", "153", "157", "161", "165", "169"]
-    nexts = buttons(page, "Next")
+    nexts = [
+        b
+        for b in page.findChildren(TouchButton)
+        if b.accessibleName() == "next page" and b.isVisible()
+    ]
     assert len(nexts) == 1
     QTest.mouseClick(nexts[0], LEFT)
     shown = [b.text() for b in change_buttons(page) if b.isVisible()]
