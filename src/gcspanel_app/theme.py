@@ -240,18 +240,19 @@ def _font(pixels: int, bold: bool) -> QFont:
 
 
 # Fonts are set with setFont, not here, because a style sheet font overrides setFont.
-# Equal selectors: the later rule wins, so disabled comes last and overrides a tone.
+# Equal selectors: the later rule wins. Focus comes before the tones so it does not hide a
+# tone border; disabled comes last and overrides a tone. A disabled button has no fill.
 _STYLE_SHEET = f"""
 QPushButton {{
     background: {SURFACE_RAISED}; color: {TEXT};
     border: 2px solid {EDGE}; border-radius: {RADIUS_PX}px; padding: 4px 12px;
 }}
+QPushButton:focus {{ border-color: {TEXT}; }}
 QPushButton[tone="caution"] {{ border-color: {ORANGE}; }}
 QPushButton[tone="mark"] {{ border-color: {YELLOW}; color: {YELLOW}; }}
 QPushButton:pressed {{ background: {BORDER}; }}
-QPushButton:focus {{ border-color: {TEXT}; }}
 QPushButton:checked {{ background: {ACTION}; color: {ON_ACTION}; border-color: {ACTION}; }}
-QPushButton:disabled {{ background: {SURFACE}; color: {TEXT_OFF}; border-color: {DIVIDER}; }}
+QPushButton:disabled {{ background: transparent; color: {TEXT_OFF}; border-color: {DIVIDER}; }}
 QFrame#tile {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: {RADIUS_PX}px; }}
 """
 
