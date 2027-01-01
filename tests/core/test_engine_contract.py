@@ -13,11 +13,18 @@ import pytest
 
 from gcspanel.clock import FakeClock
 from gcspanel.config import load_config
+from gcspanel.control.actionlog import ActionLog
+from gcspanel.control.client import HelperClient
+from gcspanel.control.service import GroundControls
+from gcspanel.control.types import Action, ControlsSnapshot
 from gcspanel.engine import (
     CheckView,
     Engine,
     EngineSnapshot,
+    LaunchApp,
     Mark,
+    RunControl,
+    SetControlsActive,
     SetManual,
     SetNote,
     SetPreflightActive,
@@ -111,8 +118,10 @@ def test_snapshot_fields_and_types(engine: Engine, fake_clock: FakeClock) -> Non
         "manual",
         "host",
         "telemetry",
+        "controls",
     ]
     assert snapshot.telemetry is None
+    assert snapshot.controls is None
     assert snapshot.preflight == () and snapshot.preflight_active is False
     assert isinstance(snapshot.manual, Mapping) and dict(snapshot.manual) == {"antennas": False}
     assert isinstance(snapshot.host, str)
@@ -235,3 +244,37 @@ def test_telemetry(
     assert telemetry.armed.last_known.state is ArmedState.UNKNOWN
     assert telemetry.inspector.rows == () and telemetry.inspector.log == ()
     assert (telemetry.listener_ok, telemetry.datagrams) == (True, 0)
+
+
+def test_controls(tmp_path: Path, fake_clock: FakeClock, client: ScriptedClient) -> None:
+    cfg = load_config(env={"HOME": str(tmp_path)}, cwd=tmp_path).config
+
+    def launcher(argv: tuple[str, ...], timeout_s: float) -> tuple[int, str] | None:
+        raise AssertionError("a locked control must not start the helper")
+
+    controls = GroundControls(
+        cfg,
+        clock=fake_clock,
+        readers=NoReaders(),
+        client=HelperClient("pkexec", launcher=launcher),
+        log=ActionLog(tmp_path / "data", clock=fake_clock),
+        threaded=False,
+    )
+    engine = Engine(
+        cfg,
+        clock=fake_clock,
+        client=client,
+        recorder=None,
+        readers=NoReaders(),
+        controls=controls,
+    )
+    engine.post(SetControlsActive(True))
+    engine.post(RunControl(Action.LINK_RESTART))
+    engine.post(LaunchApp("qgc"))
+    snapshot = engine.step().controls
+    engine.close()
+    assert isinstance(snapshot, ControlsSnapshot)
+    assert snapshot.locked and not snapshot.demo
+    assert set(snapshot.permits) == {action.value for action in Action}
+    assert snapshot.launchers == ()
+    assert RunControl(Action.SET_POWER, 1) == RunControl(Action.SET_POWER, index=1, override=False)
