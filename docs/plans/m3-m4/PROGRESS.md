@@ -32,7 +32,7 @@ Merge S19 (M3 checkpoint), then S20; then S21.
 | S17 | Bench service (M4) | 6 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | c13d42b | pass | Three blocking findings fixed in c13d42b; re-review pass |
 | S18 | Bench page (M4) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | 3ef73c2 | pass | Stale dialog finding fixed in 3ef73c2; re-review pass |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S19 | | | | Merges first in wave 7: M3 checkpoint |
-| S20 | Bench page in the engine (M4) | 7 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S20 | | | | Finished on its branch; merge held until S19 is merged |
+| S20 | Bench page in the engine (M4) | 7 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S20 | | | | Finished on its branch and reviewed (pass); merge held until S19 is merged |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | todo | | | | | |
 | S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | todo | | | | | |
 | S23 | Project documents | 8 | sonnet | R0 | todo | | | | | O1 to O19 are all confirmed; brief names any later change |
@@ -70,6 +70,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D3 (owner, not blocking) S4 review: no signal handling; a SIGTERM between stop and start in `reload-driver` leaves the link stopped
 - D4 (owner, not blocking) S7 review: a launcher start failure such as a permission error is reported as "no answer in time"
 - D5 (owner, not blocking) S14 review: the shell test guard checks only the first word of a command string; checking the whole string against the transport patterns would be stronger
+- D6 (final integration) S20 review: `BenchService.close` does not close its action log, so one file handle stays open until exit
 
 ## Blocked
 
