@@ -7,7 +7,7 @@ Current wave: 3 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S7, S9, S11 as they finish; then S10, S12, S14.
+Merge S7, S9, S14 as they finish; then S10, S12.
 
 ## Slices
 
@@ -23,10 +23,10 @@ Merge S7, S9, S11 as they finish; then S10, S12, S14.
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 31b039b | pass | Review pass; two minor defects fixed in 31b039b |
 | S9 | Controls page (M3) | 3 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S9 | | | | |
 | S10 | Ground controls service (M3) | 4 | opus | R2 | todo | | | | | |
-| S11 | Application launcher (M3) | 4 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S11 | | | | Dropped first if the session is cut |
+| S11 | Application launcher (M3) | 4 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | todo | | | | | |
 | S13 | Ground controls in the engine (M3) | 5 | opus | R2 | todo | | | | | |
-| S14 | SSH transport (M4) | 5 | opus | R2 | todo | | | | | |
+| S14 | SSH transport (M4) | 5 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S14 | | | | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | todo | | | | | |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
 | S17 | Bench service (M4) | 6 | opus | R2 | todo | | | | | |
