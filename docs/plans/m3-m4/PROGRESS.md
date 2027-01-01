@@ -1,0 +1,85 @@
+# PROGRESS: m3-m4
+
+Plan: docs/plans/m3-m4/PLAN.md
+Integration branch: <set by the orchestrator>   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
+Updated: 2026-12-31 by planner (skeleton)
+Current wave: 0 of 9   Max parallel: 3
+
+## Next step
+
+Run preconditions P0 to P5 of PLAN.md section 1.1. Then dispatch S1, S2, S3 (wave 1).
+
+## Slices
+
+| ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
+|----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
+| S1 | Configuration, rule tests, process guard | 1 | opus | R2 | todo | | | | | |
+| S2 | Shared types | 1 | opus | R2 | todo | | | | | |
+| S3 | Theme states and confirmation dialog | 1 | opus | R1 | todo | | | | | |
+| S4 | Root helper (M3) | 2 | opus | R2-fable | todo | | | | | Ask the owner before the R2-fable review; Opus if not approved |
+| S5 | Fake ground system (M3) | 2 | opus | R1 | todo | | | | | |
+| S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | todo | | | | | |
+| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | todo | | | | | |
+| S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | todo | | | | | |
+| S9 | Controls page (M3) | 3 | opus | R1 | todo | | | | | |
+| S10 | Ground controls service (M3) | 4 | opus | R2 | todo | | | | | |
+| S11 | Application launcher (M3) | 4 | opus | R1 | todo | | | | | Dropped first if the session is cut |
+| S12 | Fake air unit (M4) | 4 | opus | R1 | todo | | | | | |
+| S13 | Ground controls in the engine (M3) | 5 | opus | R2 | todo | | | | | |
+| S14 | SSH transport (M4) | 5 | opus | R2 | todo | | | | | |
+| S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | todo | | | | | |
+| S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
+| S17 | Bench service (M4) | 6 | opus | R2 | todo | | | | | |
+| S18 | Bench page (M4) | 6 | opus | R1 | todo | | | | | |
+| S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | todo | | | | | Merges first in wave 7: M3 checkpoint |
+| S20 | Bench page in the engine (M4) | 7 | opus | R2 | todo | | | | | |
+| S21 | Bench page in the shell (M4) | 8 | opus | R1 | todo | | | | | |
+| S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | todo | | | | | |
+| S23 | Project documents | 8 | sonnet | R0 | todo | | | | | Brief must give the status of O1 to O19 |
+
+Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
+
+## Contract test runs
+
+| Wave end | Command (targets) | SHA | Result |
+|----------|-------------------|-----|--------|
+| 1 | `tests/core/test_config.py tests/core/test_repo_rules.py tests/core/test_process_guard.py tests/core/control/test_types_contract.py tests/core/airunit/test_types_contract.py` | | |
+| 2 | `tests/core/control/test_helper.py tests/core/control/test_interlock.py` | | |
+| 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | | |
+| 4 | `tests/core/control/test_service.py` | | |
+| 5 | `tests/core/test_engine_contract.py` | | |
+| 6 | `tests/core/airunit/test_service.py` | | |
+| 7 | `tests/core/test_engine_contract.py` | | |
+
+## Integration
+
+- [ ] All slices merged
+- [ ] M3 checkpoint SHA recorded (merge of S19)
+- [ ] Deferred items applied
+- [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______ wall time ______
+- [ ] Helper under Python 3.14 (information): ______
+- [ ] Informational soak: slope ______
+- [ ] Tracked defaults confirmed locked (PLAN.md 6.3 step 7)
+- [ ] Acceptance documents filled (`docs/m3-acceptance.md`, `docs/m4-acceptance.md`)
+- [ ] Stopped for owner review. Pull request only if the owner asks
+
+## Deferred
+
+- (none)
+
+## Blocked
+
+- (none)
+
+## Flaky
+
+- (none)
+
+## Integrator log
+
+- (none)
+
+## Decisions
+
+- 2026-12-31 M3 and M4 are planned for one build session; the end-of-M3 stop is a recorded checkpoint (owner instruction; planner judged it feasible)
+- 2026-12-31 Items O2 to O19 of PLAN.md section 1.2 are proposed defaults, pending the owner's answers (planner)
