@@ -35,7 +35,7 @@ class StateStyle:
     """How a state looks. The text and the shape carry the meaning without the color."""
 
     text: str
-    shape: str  # "circle", "triangle", "square", "cross", "dash", or "ring"
+    shape: str  # "circle", "triangle", "square", "cross", "dash", "ring", or "diamond"
     color: str
     dim: bool
 
@@ -75,6 +75,28 @@ _STATE_STYLES: dict[str, StateStyle] = {
         # Vehicle
         StateStyle("ARMED", "square", MAGENTA, False),
         StateStyle("DISARMED", "ring", GREEN, False),
+        # Interlock verdicts and feature locks. A state that stops an action, or reports that one
+        # failed, never has the shape of a good state, so it differs without the color too.
+        StateStyle("ALLOWED", "circle", ACCENT, False),
+        StateStyle("BLOCKED", "dash", ORANGE, False),
+        StateStyle("OVERRIDE ONLY", "square", YELLOW, False),
+        StateStyle("LOCKED", "square", TEXT_DIM, True),
+        # Progress and result of an action
+        StateStyle("RUNNING", "triangle", ACCENT, False),
+        StateStyle("CHECKING", "dash", ACCENT, False),
+        StateStyle("CONFIRMED", "diamond", GREEN, False),
+        StateStyle("NOT CONFIRMED", "ring", YELLOW, False),
+        StateStyle("FAILED", "dash", RED, False),
+        StateStyle("REFUSED", "cross", ORANGE, False),
+        StateStyle("FILE ONLY", "dash", YELLOW, False),
+        StateStyle("NO READ-BACK", "circle", ORANGE, False),
+        # Air unit connection
+        StateStyle("NOT CONFIGURED", "circle", TEXT_DIM, True),
+        StateStyle("CONNECTED", "diamond", ACCENT, False),
+        StateStyle("UNREACHABLE", "cross", YELLOW, False),
+        StateStyle("AUTH FAILED", "cross", MAGENTA, False),
+        StateStyle("HOST KEY MISMATCH", "triangle", MAGENTA, False),
+        StateStyle("ERROR", "dash", MAGENTA, False),
     )
 }
 

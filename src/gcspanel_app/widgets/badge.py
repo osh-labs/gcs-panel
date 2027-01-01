@@ -23,13 +23,18 @@ class _ShapeIcon(QWidget):
         color = QColor(self.style_.color)
         box = QRectF(self.rect()).adjusted(3, 3, -3, -3)
         shape = self.style_.shape
-        if shape in ("circle", "square", "triangle"):
+        if shape in ("circle", "square", "triangle", "diamond"):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(color)
             if shape == "circle":
                 painter.drawEllipse(box)
             elif shape == "square":
                 painter.drawRect(box)
+            elif shape == "diamond":
+                middle = box.center()
+                left, right = QPointF(box.left(), middle.y()), QPointF(box.right(), middle.y())
+                top, bottom = QPointF(middle.x(), box.top()), QPointF(middle.x(), box.bottom())
+                painter.drawPolygon(QPolygonF([top, right, bottom, left]))
             else:
                 top = QPointF(box.center().x(), box.top())
                 painter.drawPolygon(QPolygonF([top, box.bottomRight(), box.bottomLeft()]))
@@ -42,8 +47,8 @@ class _ShapeIcon(QWidget):
                 painter.drawLine(box.topLeft(), box.bottomRight())
                 painter.drawLine(box.topRight(), box.bottomLeft())
             else:  # dash
-                middle = box.center().y()
-                painter.drawLine(QPointF(box.left(), middle), QPointF(box.right(), middle))
+                y = box.center().y()
+                painter.drawLine(QPointF(box.left(), y), QPointF(box.right(), y))
         painter.end()
 
 

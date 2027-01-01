@@ -25,8 +25,26 @@ STATES = (
     "FAIL",
     "ARMED",
     "DISARMED",
+    "ALLOWED",
+    "BLOCKED",
+    "OVERRIDE ONLY",
+    "LOCKED",
+    "RUNNING",
+    "CHECKING",
+    "CONFIRMED",
+    "NOT CONFIRMED",
+    "FAILED",
+    "REFUSED",
+    "FILE ONLY",
+    "NO READ-BACK",
+    "NOT CONFIGURED",
+    "CONNECTED",
+    "UNREACHABLE",
+    "AUTH FAILED",
+    "HOST KEY MISMATCH",
+    "ERROR",
 )
-SHAPES = {"circle", "triangle", "square", "cross", "dash", "ring"}
+SHAPES = {"circle", "triangle", "square", "cross", "dash", "ring", "diamond"}
 
 
 @pytest.mark.parametrize("state", STATES)
@@ -39,6 +57,16 @@ def test_every_state_has_its_own_text_and_a_shape(state: str) -> None:
 def test_no_two_states_share_shape_and_color() -> None:
     pairs = {(theme.state_style(s).shape, theme.state_style(s).color) for s in STATES}
     assert len(pairs) == len(STATES)
+
+
+@pytest.mark.parametrize(
+    "bad", ["BLOCKED", "FAILED", "REFUSED", "HOST KEY MISMATCH", "AUTH FAILED"]
+)
+def test_bad_states_do_not_look_like_good_ones(bad: str) -> None:
+    style = theme.state_style(bad)
+    assert style.color != theme.GREEN
+    for good in ("OK", "PASS", "DISARMED", "ALLOWED", "CONFIRMED", "CONNECTED"):
+        assert style.shape != theme.state_style(good).shape
 
 
 @pytest.mark.parametrize("state", ["", "SOMETHING ELSE", "ok"])
