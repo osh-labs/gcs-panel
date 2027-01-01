@@ -50,9 +50,6 @@ WARN_TINT = "#2a2210"
 SELECTED_ROW = "#173a55"
 ROW_ALT = "#14211b"
 
-# Alias kept until the cleanup slice removes it. ACTION is never the color of a state.
-ACCENT = ACTION
-
 FONT_FAMILY = "JetBrains Mono"
 _FONT_PACKAGE = "gcspanel_app"
 _FONT_FILES: tuple[str, ...] = ("JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf")
