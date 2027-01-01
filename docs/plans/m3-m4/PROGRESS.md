@@ -22,7 +22,7 @@ Merge S13, S17, S18 as they finish; then S16, S20.
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S7 | 0f6f222 | fdad6c2 | pass | Review pass; two minor defects fixed in fdad6c2 |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 31b039b | pass | Review pass; two minor defects fixed in 31b039b |
 | S9 | Controls page (M3) | 3 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S9 | dda255e | dda255e | pass | |
-| S10 | Ground controls service (M3) | 4 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S10 | 80e0827 | 64f34cf | pass | Early-read confirm finding fixed in 64f34cf; re-review pending |
+| S10 | Ground controls service (M3) | 4 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S10 | 80e0827 | 64f34cf | pass | Early-read confirm finding fixed in 64f34cf; re-review pass |
 | S11 | Application launcher (M3) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S12 | 6aed120 | 6aed120 | pass | |
 | S13 | Ground controls in the engine (M3) | 5 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S13 | | | | |
