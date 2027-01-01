@@ -353,7 +353,9 @@ def _one_adapter(backend: Backend, settings: _Settings) -> str:
 
 
 def _set_power(run: _Run, interface: str, index: int) -> None:
-    run.must("iw-set-txpower", ("iw", "dev", interface, "set", "txpower", "fixed", f"-{index * 100}"))
+    run.must(
+        "iw-set-txpower", ("iw", "dev", interface, "set", "txpower", "fixed", f"-{index * 100}")
+    )
     if _read_power(run.backend, run.settings) != index:
         raise _Stop("COMMAND_FAILED", "read-back differs")
 
