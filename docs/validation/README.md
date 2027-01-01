@@ -6,6 +6,7 @@
 | `m2-soak-<UTC date>.log` | Informational memory soak with `--mavlink`, tested against simulator |
 | `stage1-operator-sheet.md` | Draft checklist for the owner's check of the read-only monitor, M5 stage 1 |
 | `stage2-operator-sheet.md` | Draft checklist for the owner's check of telemetry, M5 stage 2 |
+| `stage3-operator-sheet.md` | Draft checklist for the owner's check of the ground controls, M5 stage 3 |
 
 ## What may be stored here
 
