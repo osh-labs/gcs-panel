@@ -3,19 +3,19 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 0 of 9   Max parallel: 3
+Current wave: 1 of 9   Max parallel: 3
 
 ## Next step
 
-Dispatch S1, S2, S3 (wave 1).
+Merge S1, S2, S3 as they finish, then wave 1 contract tests.
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Configuration, rule tests, process guard | 1 | opus | R2 | todo | | | | | |
-| S2 | Shared types | 1 | opus | R2 | todo | | | | | |
-| S3 | Theme states and confirmation dialog | 1 | opus | R1 | todo | | | | | |
+| S1 | Configuration, rule tests, process guard | 1 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S1 | | | | |
+| S2 | Shared types | 1 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S2 | | | | |
+| S3 | Theme states and confirmation dialog | 1 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S3 | | | | |
 | S4 | Root helper (M3) | 2 | opus | R2-fable | todo | | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | todo | | | | | |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | todo | | | | | |
@@ -90,3 +90,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 O2, O4 to O6, O8 to O11, O14 to O16, O18, and O19 of PLAN.md section 1.2 confirmed as written. Every item O1 to O19 now has the owner's answer (owner)
 - 2027-01-01 Preconditions: P0 to P3 and P5 pass; P4: the MT plan was not built first (`src/gcspanel/thermal` is absent). P3 compared signatures by name
 - 2027-01-01 Agent definitions pinned to the 5.5 model versions; `slice-implementer-mechanical` (S23) and `slice-reviewer-deep` (R2) added (owner)
+- 2027-01-01 Slice and integrator branches stay local and are not pushed: this session may push only the integration branch
