@@ -58,13 +58,15 @@ ARMED = view(A.ARMED, A.ARMED)
 NO_HB = view(A.UNKNOWN, A.DISARMED)
 
 
-def link(state: str = "OK", freq: int | None = 5825, rssi: int | None = -60) -> LinkSnapshot:
+def link(
+    state: str = "OK", freq: int | None = 5825, rssi: int | None = -60, t_mono: float = 1000.0
+) -> LinkSnapshot:
     entry = AntennaEntry(0, freq, 1, 20, 100, rssi, rssi, rssi, 20, 25, 30)
     best = AntennaView(0, 0, 0, entry)
     stream = StreamView("video rx", "rx", state, 0.5, None, None, None, (best,), best)
     return LinkSnapshot(
         seq=1,
-        t_mono=1000.0,
+        t_mono=t_mono,
         t_utc=1_800_000_000.0,
         connected=state != "DISCONNECTED",
         primary_id="video rx",
@@ -148,10 +150,23 @@ class Bench:
         value: int | None = None,
         armed: ArmedView = DISARMED,
         lk: LinkSnapshot = LINK,
+        *,
+        settle: bool = True,
     ) -> BenchSnapshot:
+        """Request and run `op`. With `settle`, one more tick follows with `lk` observed
+        0.5 s later, because the ground link step counts only a link newer than its start.
+        """
         self.service.set_props_off(True)
         self.service.request(op, value, armed)
-        return self.service.tick(armed, lk)
+        snap = self.service.tick(armed, lk)
+        if settle:
+            snap = self.settle(lk, armed)
+        return snap
+
+    def settle(self, lk: LinkSnapshot, armed: ArmedView = DISARMED) -> BenchSnapshot:
+        self.clock.advance(0.5)
+        fresh = dataclasses.replace(lk, t_mono=self.clock.monotonic())
+        return self.service.tick(armed, fresh)
 
     def lines(self) -> list[dict[str, object]]:
         if not self.log.path.exists():
@@ -371,7 +386,7 @@ def test_set_channel_other_frequency_not_confirmed(make: Make) -> None:
 
 def test_set_channel_no_link_is_file_only(make: Make, cfg: Config) -> None:
     b = make()
-    snap = b.run(BenchOp.SET_CHANNEL, 165, lk=NO_LINK)
+    snap = b.run(BenchOp.SET_CHANNEL, 165, lk=NO_LINK, settle=False)
     assert snap.last is not None and snap.last.outcome is BenchOutcome.RUNNING
     assert snap.busy is BenchOp.SET_CHANNEL
     b.clock.advance(cfg.air_unit.link_wait_s - 1)
@@ -394,7 +409,7 @@ def test_set_power_confirmed_with_rssi_note(make: Make) -> None:
 
 def test_set_power_no_link_is_file_only(make: Make, cfg: Config) -> None:
     b = make()
-    b.run(BenchOp.SET_POWER, 5, lk=NO_LINK)
+    b.run(BenchOp.SET_POWER, 5, lk=NO_LINK, settle=False)
     b.clock.advance(cfg.air_unit.link_wait_s)
     assert last(b.service.tick(DISARMED, NO_LINK))[0] is BenchOutcome.FILE_ONLY
 
@@ -484,7 +499,7 @@ def test_never_returns_no_readback(make: Make, cfg: Config) -> None:
 def test_connection_failure_at_first_read(make: Make, conn: Connection) -> None:
     b = make()
     b.fake.connection = conn
-    snap = b.run(BenchOp.SET_CHANNEL, 165)
+    snap = b.run(BenchOp.SET_CHANNEL, 165, settle=False)
     assert last(snap)[0] is BenchOutcome.FAILED
     assert snap.connection is conn and snap.connection_age_s == 0.0
     assert b.fake.ops == [ReadFiles()]
@@ -601,3 +616,57 @@ def test_threaded_tick_does_not_block(make: Make) -> None:
     b.service.close()
     snap = b.service.tick(DISARMED, LINK)
     assert last(snap)[0] is BenchOutcome.CONFIRMED and snap.busy is None
+
+
+# ----- review fixes: stale links, stale gates, and the stored gate -----------------------
+
+
+def test_link_from_before_the_restart_never_confirms(make: Make, cfg: Config) -> None:
+    b = make()
+    before = link(t_mono=b.clock.monotonic())  # receiving on 5825 MHz, taken before Apply
+    snap = b.run(BenchOp.SET_CHANNEL, 165, lk=before, settle=False)
+    assert snap.busy is BenchOp.SET_CHANNEL  # one tick is not enough with threaded=False
+    assert b.service.tick(DISARMED, before).busy is BenchOp.SET_CHANNEL
+    # A link stamped exactly at the start of the ground step is not later: it does not count.
+    same = link(t_mono=b.clock.monotonic())
+    assert b.service.tick(DISARMED, same).busy is BenchOp.SET_CHANNEL
+    b.clock.advance(cfg.air_unit.link_wait_s)
+    snap = b.service.tick(DISARMED, before)
+    assert last(snap)[0] is BenchOutcome.FILE_ONLY
+
+
+def test_already_set_needs_a_link_after_the_step_began(make: Make) -> None:
+    clock = FakeClock()
+    b = make(clock=clock, fake=FakeAirUnit(clock=clock, channel=165))
+    snap = b.run(BenchOp.SET_CHANNEL, 165, lk=link(t_mono=clock.monotonic()), settle=False)
+    assert snap.busy is BenchOp.SET_CHANNEL
+    snap = b.settle(LINK)
+    assert last(snap) == (BenchOutcome.CONFIRMED, "already set, nothing changed")
+
+
+def test_old_gate_blocks_the_worker(make: Make, cfg: Config) -> None:
+    clock = FakeClock()
+    fake = FakeAirUnit(clock=clock)
+    hooked = Hooked(fake, ReadFiles, lambda: clock.advance(cfg.controls.stale_after_s + 0.1))
+    b = make(clock=clock, fake=fake, transport=hooked)
+    snap = b.run(BenchOp.SET_CHANNEL, 165, settle=False)
+    outcome, detail = last(snap)
+    assert outcome is BenchOutcome.FAILED
+    assert "not current" in detail and "the file was not changed" in detail
+    assert fake.ops == [ReadFiles()]
+
+
+def test_request_keeps_a_stored_blocked_gate(make: Make) -> None:
+    b = make()
+    b.service.tick(ARMED, LINK)
+    b.service.set_props_off(True)
+    b.service.request(BenchOp.READ, None, DISARMED)  # an older view than the tick's
+    assert last(b.service.tick(ARMED, LINK)) == (BenchOutcome.REFUSED, "vehicle is ARMED")
+    # The refused request did not store ALLOWED: the next request is refused as well.
+    b.service.request(BenchOp.READ, None, DISARMED)
+    assert last(b.service.tick(ARMED, LINK)) == (BenchOutcome.REFUSED, "vehicle is ARMED")
+    assert b.fake.ops == []
+    # A newer DISARMED view from tick lets the request through.
+    b.service.tick(DISARMED, LINK)
+    b.service.request(BenchOp.READ, None, DISARMED)
+    assert last(b.service.tick(DISARMED, LINK))[0] is BenchOutcome.CONFIRMED

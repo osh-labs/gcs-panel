@@ -107,6 +107,7 @@ class _Job:
     steps: list[JobStep] = field(default_factory=list)
     file_value: int | None = None
     ground_start: float | None = None  # monotonic time the ground link step began
+    apply_mono: float | None = None  # monotonic time Apply was sent; None when not sent
     ground_detail: str = ""
 
 
@@ -152,7 +153,10 @@ class BenchService:
         self._events: queue.Queue[tuple[object, ...]] = queue.Queue()
         self._gate_lock = threading.Lock()
         self._log_lock = threading.Lock()
-        self._gate = bench_gate(None)
+        # The newest gate from `tick`, with the monotonic time it was computed. `None` until a
+        # tick or a request has computed one. The worker treats an old gate as BLOCKED.
+        self._gate: Decision | None = None
+        self._gate_mono = 0.0
         self._props_off = False
         self._active = False
         self._want_read = False
@@ -201,7 +205,10 @@ class BenchService:
             )
             return
         with self._gate_lock:
-            self._gate = bench_gate(armed)
+            if self._gate is None:
+                # No tick has stored a gate yet. This request's gate passed; it never
+                # replaces a gate from tick, so it cannot turn a stored BLOCKED into ALLOWED.
+                self._gate, self._gate_mono = bench_gate(armed), self._clock.monotonic()
         self._start(number, op, value)
 
     def tick(self, armed: ArmedView | None, link: LinkSnapshot) -> BenchSnapshot:
@@ -210,7 +217,7 @@ class BenchService:
         """
         gate = bench_gate(armed)
         with self._gate_lock:
-            self._gate = gate
+            self._gate, self._gate_mono = gate, self._clock.monotonic()
         if gate.permit is not Permit.ALLOWED:
             self._props_off = False
         self._link = link
@@ -244,6 +251,11 @@ class BenchService:
         if self._transport is None:
             return "air unit is not configured"
         gate = bench_gate(armed)
+        with self._gate_lock:
+            stored = self._gate
+        if gate.permit is Permit.ALLOWED and stored is not None:
+            if stored.permit is not Permit.ALLOWED:
+                gate = stored  # the newest view from tick is BLOCKED
         if gate.permit is not Permit.ALLOWED:
             self._props_off = False
             return gate.reason
@@ -310,7 +322,10 @@ class BenchService:
                 job.file_value = fv if isinstance(fv, int) else None
             elif kind == "ground":
                 # The step event before this one marked the ground link step as running.
-                job.ground_start = self._clock.monotonic()
+                start, applied = event[1], event[2]
+                assert isinstance(start, int | float)
+                job.ground_start = float(start)
+                job.apply_mono = float(applied) if isinstance(applied, int | float) else None
             elif kind == "end":
                 outcome, detail = event[1], event[2]
                 assert isinstance(outcome, BenchOutcome) and isinstance(detail, str)
@@ -364,7 +379,13 @@ class BenchService:
             return
         index = len(job.steps) - 1
         primary = link.primary
-        receiving = primary is not None and primary.state in RECEIVING_STATES
+        # Only a link observed after the ground step began, and so after Apply, counts. A
+        # snapshot taken before the restart says nothing about the new setting. Equal times
+        # do not count as later.
+        after = link.t_mono > job.ground_start and (
+            job.apply_mono is None or link.t_mono > job.apply_mono
+        )
+        receiving = after and primary is not None and primary.state in RECEIVING_STATES
         waited = self._clock.monotonic() - job.ground_start
         prefix = job.steps[index].detail
         if receiving:
@@ -449,7 +470,11 @@ class BenchService:
 
     def _check_gate(self, job: _Job, index: int, changed: bool) -> None:
         with self._gate_lock:
-            gate = self._gate
+            gate, gate_mono = self._gate, self._gate_mono
+        if gate is None:
+            gate = Decision(Permit.BLOCKED, "the vehicle state is not known")
+        elif self._clock.monotonic() - gate_mono > self._cfg.controls.stale_after_s:
+            gate = Decision(Permit.BLOCKED, "the vehicle state is not current")
         if gate.permit is not Permit.ALLOWED:
             state = "the file was already changed" if changed else "the file was not changed"
             raise self._fail(job, index, f"{gate.reason}; {state}", BenchOutcome.FAILED)
@@ -488,7 +513,7 @@ class BenchService:
                 self._events.put(("file_value", current))
                 for index in range(1, len(job.steps) - 1):
                     self._emit(job, index, "skipped", "already set")
-                self._ground_next(job, "already set, nothing changed")
+                self._ground_next(job, "already set, nothing changed", None)
                 return
         else:
             reason = self._restore_reason(files)
@@ -547,12 +572,12 @@ class BenchService:
             )
         self._events.put(("file_value", self._values(job, final)[0] if key else None))
         self._emit(job, index, "done")
-        self._ground_next(job, "")
+        self._ground_next(job, "", sent)
 
-    def _ground_next(self, job: _Job, detail: str) -> None:
+    def _ground_next(self, job: _Job, detail: str, applied: float | None) -> None:
         index = len(job.steps) - 1
         self._events.put(("step", index, "running", detail))
-        self._events.put(("ground",))
+        self._events.put(("ground", self._clock.monotonic(), applied))
 
     def _wait(self, job: _Job, index: int, sent: float) -> AirFiles:
         answered = False
