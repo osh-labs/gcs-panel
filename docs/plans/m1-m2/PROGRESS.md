@@ -108,3 +108,5 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - 2026-12-31 Owner: merge the memory fix (merged, f23eb36; targeted 97 passed), open and merge the PR, start M3 while the A4 soak runs; a soak failure becomes an issue
 - 2026-12-31 INT-9 merged (184789c): CI gui clipping fixed (runner font wider than the container's; inferred). Open: the theme names no font family; a much wider or taller UI font can still clip
+- 2026-12-31 PR 3 merged to main (ba3f390). A4 re-run at 0fbceea: PASS, 0.069 MB/h (docs/validation/m1-soak-2026-12-31.log). No issue opened. M2 soak with the fix was not run for acceptance
+
