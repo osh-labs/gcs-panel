@@ -3,11 +3,11 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 7 of 9   Max parallel: 3
+Current wave: 8 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S19 (M3 checkpoint), then S20; then S21.
+Merge S21; then S23 and S22; then final integration.
 
 ## Slices
 
@@ -31,9 +31,9 @@ Merge S19 (M3 checkpoint), then S20; then S21.
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S16 | d6d81e2 | d6d81e2 | pass | |
 | S17 | Bench service (M4) | 6 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | c13d42b | pass | Three blocking findings fixed in c13d42b; re-review pass |
 | S18 | Bench page (M4) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | 3ef73c2 | pass | Stale dialog finding fixed in 3ef73c2; re-review pass |
-| S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S19 | | | | Merges first in wave 7: M3 checkpoint |
-| S20 | Bench page in the engine (M4) | 7 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S20 | | | | Finished on its branch and reviewed (pass); merge held until S19 is merged |
-| S21 | Bench page in the shell (M4) | 8 | opus | R1 | todo | | | | | |
+| S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S19 | 0edcda9 | 0edcda9 | pass | Merges first in wave 7: M3 checkpoint |
+| S20 | Bench page in the engine (M4) | 7 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S20 | af02027 | af02027 | pass | Reviewed (pass) before merge |
+| S21 | Bench page in the shell (M4) | 8 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S21 | | | | |
 | S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | todo | | | | | |
 | S23 | Project documents | 8 | sonnet | R0 | todo | | | | | O1 to O19 are all confirmed; brief names any later change |
 
@@ -49,12 +49,12 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 | 4 | `tests/core/control/test_service.py` | 80e0827 | pass (47) |
 | 5 | `tests/core/test_engine_contract.py` | cb6e01b | pass (9) |
 | 6 | `tests/core/airunit/test_service.py` | 203f800 | pass (45) |
-| 7 | `tests/core/test_engine_contract.py` | | |
+| 7 | `tests/core/test_engine_contract.py` | af02027 | pass (10) |
 
 ## Integration
 
 - [ ] All slices merged
-- [ ] M3 checkpoint SHA recorded (merge of S19)
+- [x] M3 checkpoint SHA recorded (merge of S19)
 - [ ] Deferred items applied
 - [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______ wall time ______
 - [ ] Helper under Python 3.14 (information): ______
@@ -101,3 +101,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 S4 review run on Fable, as approved (O17)
 - 2027-01-01 S4 choices the plan left open : `state` is null when a run stops before any system command; a `modprobe -r` timeout also restarts the service and reports TIMEOUT; an index with a leading zero or `+` gives USAGE
 - 2027-01-01 S23 is held until S21 is merged: its README text states that the Controls and Bench pages exist
+- 2027-01-01 M3 checkpoint: 0edcda9
