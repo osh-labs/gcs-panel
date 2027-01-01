@@ -82,6 +82,10 @@ class StateBadge(QWidget):
         self._detail.setText(detail)
         self._detail.setVisible(bool(detail))
         self.setAccessibleName(f"{style.text} {detail}".strip())
+        # The labels tell this badge's layout that their size changed, but the parent layout keeps
+        # the badge's old size until this badge's layout runs. If the parent lays out first, a
+        # wider text stays squeezed into the old width. Tell the parent now.
+        self.updateGeometry()
 
     def state_text(self) -> str:
         return self._text.text()
