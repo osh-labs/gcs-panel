@@ -309,9 +309,8 @@ class BenchService:
                 fv = event[1]
                 job.file_value = fv if isinstance(fv, int) else None
             elif kind == "ground":
+                # The step event before this one marked the ground link step as running.
                 job.ground_start = self._clock.monotonic()
-                index = len(job.steps) - 1
-                job.steps[index] = JobStep("ground link", "running", "")
             elif kind == "end":
                 outcome, detail = event[1], event[2]
                 assert isinstance(outcome, BenchOutcome) and isinstance(detail, str)
