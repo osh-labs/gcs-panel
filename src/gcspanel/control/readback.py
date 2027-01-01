@@ -9,7 +9,6 @@ from __future__ import annotations
 import fnmatch
 import re
 from collections.abc import Callable
-from typing import TypeVar
 
 from gcspanel.clock import Clock
 from gcspanel.config import Config, PreflightConfig
@@ -26,10 +25,8 @@ _MODE = re.compile(r"^\s*type (\S+)", re.MULTILINE)
 _CHANNEL = re.compile(r"^\s*channel ([0-9]+)", re.MULTILINE)
 _MODE_WORD = re.compile(r"[A-Za-z0-9_-]{1,32}")
 
-T = TypeVar("T")
 
-
-def _safe(read: Callable[[], T | None]) -> T | None:
+def _safe[T](read: Callable[[], T | None]) -> T | None:
     try:
         return read()
     except Exception:
