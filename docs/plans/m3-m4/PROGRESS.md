@@ -85,6 +85,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - INT-1 (cross-slice): D6 applied, merged 0067c04, 70 targeted tests pass
 - INT-2 (final): full suite pass at 0e2d422; acceptance documents filled; merged 5e2e949
+- INT-3 (cross-slice, from CI on PR 6): 7 layout tests failed under the runner's fonts; fixed in the Controls page and state badge, merged 6b44af0
 
 ## Decisions
 
