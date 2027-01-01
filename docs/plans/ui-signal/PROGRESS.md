@@ -42,7 +42,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - D1 (S1 review, non-blocking): the disabled button rule in `theme.py` fills with SURFACE; Ref C says no fill. Apply after S3 merges. Done (INT-2, 582e9df).
 - D2 (S3 review, non-blocking): the hold button redraws its text in ON_ACTION over the unfilled part too (`buttons.py`); clip to the fill. Done (INT-3).
 - D3 (S5 review, non-blocking): the marker line pool comment in `plot.py` states an unconfirmed crash cause as fact; reword, and name the reference cycle fix.
-- D4 (S11 and S12 reviews, non-blocking): with a full banner the last known state line is cut off (Controls, E.4 requires it) or dropped (Bench).
+- D4 (S11 and S12 reviews, non-blocking): with a full banner the last known state line is cut off (Controls, E.4 requires it) or dropped (Bench). Done (INT-6, 540e735, 171 passed).
 
 ## Blocked
 
@@ -57,8 +57,10 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-1: cross-slice, badge diamond test fixed (geometry only), ab912fb, 42 passed.
 - INT-2: Deferred D1 and the focus rule order, 582e9df, 129 passed.
 - INT-3: Deferred D2 fixed, 54 passed.
-- INT-5 dispatched: wave 4 contract run, `test_window.py` killed by its 590 s limit at 0370572. At b00cb3f it took 195 s.
-- INT-6 dispatched: Deferred D4.
+- INT-5: `test_window.py` was slow, not hung: test windows were never deleted, so setup grew with each test. Fixture fixed; one stale Telemetry assertion updated. Merged 380deb1: 77 passed, 1 failed in 108 s (the failure is INT-7).
+- INT-6: Deferred D4, last known state kept visible, 540e735.
+- INT-7 dispatched: `test_window.py` disconnected-Controls fails at 380deb1.
+- INT-8 dispatched: Deferred D3.
 - INT-4: S5 segfault. Cause older than S5: `PlotPanel._group` made each panel reference itself, so the garbage collector could free a shown, parentless panel during its own paint. Now weak references. Merged with S5 in 561bb8d; 168 passed, including the wave 2 contract run of `tests/gui/widgets`.
 
 ## Decisions
