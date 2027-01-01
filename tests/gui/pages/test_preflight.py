@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 
 import pytest
@@ -15,7 +16,12 @@ from gcspanel.monitor import LinkMonitor
 from gcspanel.system.checks import CHECK_IDS, CheckResult, LinkFacts, Status, run_checks
 from gcspanel.system.readers import CommandResult
 from gcspanel_app import theme
-from gcspanel_app.pages.preflight import PreflightPage
+from gcspanel_app.pages.preflight import GROUPS, SUMMARY_STATES, PreflightPage, grouped_ids
+from gcspanel_app.shell.footer import FOOTER_PX
+from gcspanel_app.shell.status_strip import STATUS_PX
+from gcspanel_app.shell.window import NAV_PX
+
+SHELL_PX = NAV_PX + STATUS_PX + FOOTER_PX
 
 
 class NoReaders:
@@ -90,7 +96,49 @@ def test_one_row_per_check_with_the_label_of_the_check(page: PreflightPage, cfg:
     )
     assert tuple(page.rows) == CHECK_IDS
     assert [row.label.text() for row in page.rows.values()] == [r.label for r in results]
-    assert "Antennas attached and tight" in texts(page)
+    assert "ANTENNAS" in texts(page)
+    assert "attached and tight, checked by hand" in texts(page)
+
+
+def test_every_check_id_is_in_exactly_one_group() -> None:
+    grouped = [check_id for _, ids in GROUPS for check_id in ids]
+    assert sorted(grouped) == sorted(CHECK_IDS)
+    assert len(grouped) == len(set(grouped))
+
+
+def test_an_unplaced_check_goes_to_the_last_panel() -> None:
+    groups = grouped_ids((*CHECK_IDS, "new_check"))
+    assert groups[-1][1][-1] == "new_check"
+    assert sum(len(ids) for _, ids in groups) == len(CHECK_IDS) + 1
+
+
+@pytest.mark.usefixtures("themed")
+def test_a_long_value_wraps_to_two_lines_and_is_cut(page: PreflightPage, cfg: Config) -> None:
+    long_value = " ".join(["word"] * 60)
+    page.apply(snapshot(cfg, view("kernel", value=long_value, detail=long_value)))
+    page.resize(cfg.ui.min_width, cfg.ui.min_height - SHELL_PX)
+    page.show()
+    QApplication.processEvents()
+    row = page.rows["kernel"]
+    for label in (row.value, row.detail):
+        assert label.full_text == long_value
+        assert label.text().endswith("\N{HORIZONTAL ELLIPSIS}")
+        assert label.height() >= label.heightForWidth(label.width())
+
+
+def test_three_panels_of_four_rows_in_a_fixed_order(page: PreflightPage, cfg: Config) -> None:
+    assert [panel.title() for panel in page.panels] == ["RADIO", "WFB-NG", "GROUND STATION"]
+    before = [
+        [row.label.text() for row in panel.findChildren(type(page.rows["kernel"]))]
+        for panel in page.panels
+    ]
+    assert [len(labels) for labels in before] == [4, 4, 4]
+    page.apply(snapshot(cfg, view("sleep", Status.FAIL), view("adapter", Status.WARN)))
+    after = [
+        [row.label.text() for row in panel.findChildren(type(page.rows["kernel"]))]
+        for panel in page.panels
+    ]
+    assert after == before
 
 
 @pytest.mark.parametrize("status", list(Status))
@@ -98,9 +146,61 @@ def test_status_value_detail_and_age(page: PreflightPage, cfg: Config, status: S
     page.apply(snapshot(cfg, view("kernel", status, value="1.2.3", detail="expected 1.2.4")))
     row = page.rows["kernel"]
     assert row.badge.state_text() == status.value
-    assert "1.2.3" in row.body.text()
-    assert "expected 1.2.4" in row.body.text()
-    assert row.ran.text() == "ran 1 s ago"
+    assert row.value.text() == "1.2.3"
+    assert row.detail.text() == "expected 1.2.4"
+    assert row.ran.text() == "ran 1.4 s ago"
+    # The newest result and not stale: the detail keeps both lines and the age is not shown.
+    assert row.ran.isHidden()
+    tint = {Status.FAIL: theme.FAIL_TINT, Status.WARN: theme.WARN_TINT}.get(status)
+    if tint is None:
+        assert "background" not in row.styleSheet()
+    else:
+        assert tint in row.styleSheet()
+
+
+def test_a_row_shows_its_age_when_older_than_the_newest(page: PreflightPage, cfg: Config) -> None:
+    page.apply(snapshot(cfg, view("kernel", age_s=1.0), view("disk", age_s=2.5)))
+    assert page.rows["kernel"].ran.isHidden()
+    assert not page.rows["disk"].ran.isHidden()
+    assert page.rows["disk"].ran.text() == "ran 2.5 s ago"
+    page.apply(snapshot(cfg, view("kernel", age_s=1.0), view("disk", age_s=1.8)))
+    assert page.rows["disk"].ran.isHidden()
+
+
+def counts(page: PreflightPage) -> dict[str, int]:
+    return page.summary.count_values()
+
+
+def test_summary_counts_mixed_missing_and_stale(page: PreflightPage, cfg: Config) -> None:
+    assert counts(page) == {**dict.fromkeys(SUMMARY_STATES, 0), "UNKNOWN": len(CHECK_IDS)}
+    assert page.summary.oldest.text() == "no result yet"
+    page.apply(
+        snapshot(
+            cfg,
+            view("kernel", Status.FAIL),
+            view("disk", Status.WARN),
+            view("battery", Status.WARN),
+            view("sleep", Status.PASS),
+            view("adapter", Status.PASS, age_s=20.0, stale=True),
+            view("stats_api", Status.UNKNOWN),
+        )
+    )
+    shown = counts(page)
+    assert list(shown) == list(SUMMARY_STATES) == ["FAIL", "WARN", "STALE", "UNKNOWN", "PASS"]
+    # The stale PASS counts as STALE, and the six missing results as UNKNOWN.
+    assert shown == {"FAIL": 1, "WARN": 2, "STALE": 1, "UNKNOWN": 7, "PASS": 1}
+    assert sum(shown.values()) == len(CHECK_IDS)
+    assert page.summary.oldest.text() == "oldest result 20 s ago"
+    assert theme.TEXT_DIM not in page.summary.counts["FAIL"].styleSheet()
+    page.apply(snapshot(cfg, view("kernel", Status.PASS)))
+    assert theme.TEXT_DIM in page.summary.counts["FAIL"].styleSheet()
+    assert counts(page)["PASS"] == 1
+
+
+def test_no_text_says_ready_or_go(page: PreflightPage, cfg: Config) -> None:
+    page.apply(snapshot(cfg, *(view(check_id) for check_id in CHECK_IDS), antennas=True))
+    words = " ".join(texts(page) + [page.antennas_button.text()]).lower()
+    assert re.search(r"\b(ready|go)\b", words) is None
 
 
 def test_stale_result_is_never_shown_as_pass(page: PreflightPage, cfg: Config) -> None:
@@ -110,11 +210,12 @@ def test_stale_result_is_never_shown_as_pass(page: PreflightPage, cfg: Config) -
     row = page.rows["disk"]
     assert row.badge.state_text() == "STALE"
     assert row.ran.text() == "ran 12 s ago"
-    assert theme.TEXT_DIM in row.body.styleSheet()
+    assert theme.TEXT_DIM in row.value.styleSheet()
+    assert not row.ran.isHidden()
     assert not any("PASS" in text for text in texts(row))
     page.apply(snapshot(cfg, view("disk")))
     assert row.badge.state_text() == "PASS"
-    assert theme.TEXT_DIM not in row.body.styleSheet()
+    assert theme.TEXT_DIM not in row.value.styleSheet()
 
 
 def test_missing_result(page: PreflightPage, cfg: Config) -> None:
@@ -122,7 +223,7 @@ def test_missing_result(page: PreflightPage, cfg: Config) -> None:
         row = page.rows[check_id]
         assert row.badge.state_text() == "UNKNOWN"
         assert row.ran.text() == "not run yet"
-        assert row.body.text() == theme.NO_VALUE
+        assert row.value.text() == theme.NO_VALUE
 
     for check_id in CHECK_IDS:
         assert_not_run(check_id)
@@ -135,7 +236,7 @@ def test_missing_result(page: PreflightPage, cfg: Config) -> None:
 
 def test_empty_value_is_an_em_dash(page: PreflightPage, cfg: Config) -> None:
     page.apply(snapshot(cfg, view("battery", Status.UNKNOWN, value="")))
-    assert page.rows["battery"].body.text() == theme.NO_VALUE
+    assert page.rows["battery"].value.text() == theme.NO_VALUE
 
 
 def test_show_and_hide_emit_active(page: PreflightPage) -> None:
@@ -158,16 +259,16 @@ def test_antennas_button_follows_the_snapshot(page: PreflightPage, cfg: Config) 
         # The request is not displayed as the state.
         assert button.isChecked() is before
     assert toggled == [("antennas", True), ("antennas", False)]
-    assert button.text() == "Confirmed"
+    assert button.text() == "CONFIRMED"
     page.apply(snapshot(cfg))
-    assert button.text() == "Not confirmed"
+    assert button.text() == "TAP TO CONFIRM"
     assert len(toggled) == 2
 
 
 @pytest.mark.usefixtures("themed")
-@pytest.mark.parametrize("shell_px", [0, 200])
-def test_sizes_and_no_clipping(page: PreflightPage, cfg: Config, shell_px: int) -> None:
-    """The second height leaves room for the strip, the page bar, and the footer."""
+@pytest.mark.parametrize("extra", [(0, 0), (320, 200)])
+def test_sizes_and_no_clipping(page: PreflightPage, cfg: Config, extra: tuple[int, int]) -> None:
+    """The minimum window less the shell, and a larger window."""
     preflight = cfg.preflight
     parent, worker = preflight.parent_service, preflight.worker_service
     longest = {
@@ -186,11 +287,16 @@ def test_sizes_and_no_clipping(page: PreflightPage, cfg: Config, shell_px: int) 
             view(check_id, Status.UNKNOWN, value=value, detail=detail, age_s=99999.0, stale=True)
         )
     page.apply(snapshot(cfg, *views, antennas=True))
-    size = (cfg.ui.min_width, cfg.ui.min_height - shell_px)
+    size = (cfg.ui.min_width + extra[0], cfg.ui.min_height - SHELL_PX + extra[1])
     page.resize(*size)
     page.show()
     QApplication.processEvents()
     assert (page.width(), page.height()) == size
+    for check_id, row in page.rows.items():
+        # The longest texts fit: nothing is cut with an ellipsis.
+        assert row.value.text() == row.value.full_text, check_id
+        assert row.detail.text() == row.detail.full_text, check_id
+        assert not row.ran.isHidden()
     for child in page.findChildren(QWidget):
         if not child.isVisible():
             continue
@@ -200,7 +306,7 @@ def test_sizes_and_no_clipping(page: PreflightPage, cfg: Config, shell_px: int) 
         assert parent_widget is not None
         assert parent_widget.rect().contains(child.geometry())
         if isinstance(child, QLabel):
-            assert child.font().pointSize() >= theme.BODY_PT
+            assert child.font().pixelSize() >= theme.SMALL_PX
             if child.wordWrap():
                 assert child.height() >= child.heightForWidth(child.width())
             else:

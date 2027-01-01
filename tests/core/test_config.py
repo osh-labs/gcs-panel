@@ -27,8 +27,8 @@ DEFAULTS: dict[str, object] = {
     "wfb.expected_version": "",
     "plots.windows_min": (1, 5, 15),
     "plots.default_window_min": 5,
-    "plots.rssi_min_dbm": -100,
-    "plots.rssi_max_dbm": -20,
+    "plots.rssi_min_dbm": -90,
+    "plots.rssi_max_dbm": -30,
     "plots.loss_floor_pct": 2.0,
     "plots.loss_fixed_pct": 20.0,
     "preflight.expected_kernel": "",
@@ -248,7 +248,7 @@ def test_default_window_must_be_one_of_the_windows(tmp_path: Path) -> None:
 def test_rssi_range_must_be_ascending(tmp_path: Path, text: str) -> None:
     loaded = load_text(tmp_path, f"[plots]\n{text}\n")
     plots = loaded.config.plots
-    assert (plots.rssi_min_dbm, plots.rssi_max_dbm) == (-100, -20)
+    assert (plots.rssi_min_dbm, plots.rssi_max_dbm) == (-90, -30)
     assert len(loaded.warnings) == 1
     assert "plots.rssi_min_dbm" in loaded.warnings[0]
 

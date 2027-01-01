@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -7,7 +10,7 @@ from PySide6.QtTest import QTest
 from pytestqt.qtbot import QtBot
 
 from gcspanel_app import theme
-from gcspanel_app.widgets import BarMeter, Pager, StateBadge, Tile, TouchButton
+from gcspanel_app.widgets import Pager, SegmentMeter, StateBadge, TouchButton, ValueCell
 
 
 def test_touch_button_size(qtbot: QtBot) -> None:
@@ -41,35 +44,36 @@ def test_pager(qtbot: QtBot) -> None:
     assert pages == [1, 2, 1, 0]
 
 
+# Tile was removed; ValueCell replaced it on the Controls page.
 @pytest.mark.parametrize("missing", [None, "", theme.NO_VALUE])
-def test_tile_without_value(qtbot: QtBot, missing: str | None) -> None:
-    tile = Tile("RSSI", "dBm")
-    qtbot.addWidget(tile)
-    assert tile.value_text() == "\N{EM DASH}"
-    tile.set_value("-52")
-    assert tile.value_text() == "-52"
-    assert not tile._unit.isHidden()
-    tile.set_value(missing)
-    assert tile.value_text() == "\N{EM DASH}"
-    assert tile._unit.isHidden()
+def test_value_cell_without_value(qtbot: QtBot, missing: str | None) -> None:
+    cell = ValueCell("RSSI")
+    qtbot.addWidget(cell)
+    assert cell.value_text() == "\N{EM DASH}"
+    cell.set_value("-52")
+    assert cell.value_text() == "-52"
+    assert theme.TEXT in cell.value.styleSheet()
+    cell.set_value(missing)
+    assert cell.value_text() == "\N{EM DASH}"
+    assert theme.TEXT_DIM in cell.value.styleSheet()
 
 
-def test_tile_dim_and_lines(qtbot: QtBot) -> None:
-    tile = Tile("SNR", "dB")
-    qtbot.addWidget(tile)
-    tile.set_value("0")
-    assert tile.value_text() == "0"
-    assert theme.TEXT in tile._value.styleSheet()
-    tile.set_value("0", dim=True)
-    assert theme.TEXT_DIM in tile._value.styleSheet()
-    tile.set_lines(["min 1", "<b>max</b> 2"])
-    assert tile.lines_text() == "min 1\n<b>max</b> 2"
-    assert tile._value.font().pointSize() >= 28
-    assert tile._lines.font().pointSize() >= 14
+def test_value_cell_dim_and_fonts(qtbot: QtBot) -> None:
+    cell = ValueCell("SNR")
+    qtbot.addWidget(cell)
+    cell.set_value("0")
+    assert cell.value_text() == "0"
+    assert theme.TEXT in cell.value.styleSheet()
+    cell.set_value("0", dim=True)
+    assert theme.TEXT_DIM in cell.value.styleSheet()
+    assert cell.label_text() == "SNR"
+    assert cell.value.font().pixelSize() == theme.VALUE_PX
+    assert cell.label.font().pixelSize() == theme.SMALL_PX
 
 
-def test_bar_meter(qtbot: QtBot) -> None:
-    meter = BarMeter(-100, -20)
+# BarMeter was removed; SegmentMeter replaced it.
+def test_segment_meter(qtbot: QtBot) -> None:
+    meter = SegmentMeter(-100, -20)
     qtbot.addWidget(meter)
     assert meter.fraction() is None
     assert meter.text() == "no value"
@@ -82,6 +86,22 @@ def test_bar_meter(qtbot: QtBot) -> None:
     meter.set_value(None)
     assert meter.fraction() is None
     assert not meter.grab().isNull()
+
+
+_APP_DIR = Path(__file__).resolve().parents[3] / "src" / "gcspanel_app"
+_STYLE_OUTSIDE_THEME = re.compile(r"#[0-9a-fA-F]{3,8}\b|setPointSize|setPixelSize|QFont\(")
+
+
+def test_colors_and_fonts_are_defined_only_in_the_theme() -> None:
+    files = [p for p in sorted(_APP_DIR.rglob("*.py")) if p != _APP_DIR / "theme.py"]
+    assert len(files) > 10
+    found = [
+        f"{path.relative_to(_APP_DIR)}:{number}: {line.strip()}"
+        for path in files
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _STYLE_OUTSIDE_THEME.search(line)
+    ]
+    assert found == []
 
 
 def test_state_badge(qtbot: QtBot) -> None:

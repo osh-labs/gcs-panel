@@ -35,8 +35,8 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     pages.append(PageSpec("Bench", bench))
     window = MainWindow(cfg, session, pages)
 
-    link.markRequested.connect(session.mark)
-    link.noteChosen.connect(session.set_note)
+    window.markRequested.connect(session.mark)
+    window.noteChosen.connect(session.set_note)
     link.windowChanged.connect(session.set_window)
     link.exportRequested.connect(window.open_export)
     preflight.manualToggled.connect(session.set_manual)

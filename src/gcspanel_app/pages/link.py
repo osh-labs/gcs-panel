@@ -1,16 +1,22 @@
-"""Link page: toolbar, value tiles, and two plots that share one time axis."""
+"""Link page: toolbar, one panel with three plot rows that share one time axis, and a band below.
+
+Each plot row has a rail of 264 px at its left, which holds the values and is the legend of
+the plot. The band holds the state of each stream and the session line.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Literal
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPaintEvent, QPen, QResizeEvent
 from PySide6.QtWidgets import (
-    QButtonGroup,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -21,13 +27,33 @@ from gcspanel.monitor import LinkSnapshot, PlotData, StreamView, antenna_series
 from gcspanel.wfb.history import WindowStats
 from gcspanel.wfb.model import RxState, rx_state
 from gcspanel_app import theme
-from gcspanel_app.widgets import BarMeter, PlotPanel, Tile, TouchButton
+from gcspanel_app.widgets import PlotPanel, StateBadge, TouchButton
+from gcspanel_app.widgets.labels import ElidedLabel, set_dim, text_label
+from gcspanel_app.widgets.meter import SegmentMeter
+from gcspanel_app.widgets.pager import Pager
+from gcspanel_app.widgets.segments import Segments
 
-NOTE_ROW_S = 10.0
-RESOLUTION_NOTE = "Statistics arrive about once per second; a shorter event may leave no trace."
+RESOLUTION_NOTE = "1 sample per second; shorter events may leave no trace"
 NO_SIGNAL_LOSS = "no value"
-# More antennas than this are counted in one line, so that the tile keeps its height.
-MAX_OTHER_ANTENNAS = 3
+NO_STREAMS = "No stream has sent a record."
+# At most this many antenna lines in the rail, so that it keeps its height.
+MAX_ANTENNA_LINES = 3
+STREAMS_PER_PAGE = 5
+STREAMS_PER_PAGE_WITH_PAGER = 4
+
+TOOLBAR_PX = 56
+RAIL_PX = 264
+BAND_PX = 74
+BAND_UPPER_PX = 40
+BAND_LOWER_PX = 32
+# Height ratio of the three rows. The last one also holds the time labels, in a row of 30 px.
+ROW_RATIOS = (200, 176, 104 + 30)
+_RAIL_PADDING_PX = 12
+_RAIL_GAP_PX = 4
+_SAMPLE_PX = 24
+_STREAM_ID_CHARS = 10
+
+type Role = Literal["loss_before", "loss_after", "fec_rec"]
 
 _NO_STATS = WindowStats(None, None, None, None, 0)
 # PRD 6.2: these states show no loss value, whatever the record holds.
@@ -35,9 +61,137 @@ _NO_LOSS_STATES = (RxState.NO_SESSION, RxState.ERRORS, RxState.NO_OUTPUT)
 _NO_OLD_LOSS_STATES = (*_NO_LOSS_STATES, RxState.NO_SIGNAL, RxState.UNKNOWN)
 
 
+class LineSample(QWidget):
+    """A short line in the style of a plot series, so that the rail is the legend."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.style_: theme.SeriesStyle | None = None
+        self.setFixedSize(_SAMPLE_PX, 12)
+
+    def set_style(self, style: theme.SeriesStyle | None) -> None:
+        self.style_ = style
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        if self.style_ is None:
+            return
+        painter = QPainter(self)
+        pen = QPen(QColor(self.style_.color), self.style_.width)
+        if self.style_.dash:
+            pen.setDashPattern(list(self.style_.dash))
+        painter.setPen(pen)
+        y = self.height() / 2
+        painter.drawLine(QPointF(0, y), QPointF(self.width(), y))
+        painter.end()
+
+
+class RailValue(QWidget):
+    """The large value of a rail with its unit. The unit is hidden without a value."""
+
+    def __init__(self, unit: str = "") -> None:
+        super().__init__()
+        self.value = text_label(theme.NO_VALUE, font=theme.value_mid_font())
+        self.unit = text_label(unit, dim=True, font=theme.label_font())
+        self._unit = unit
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(theme.SPACING_PX)
+        row.addWidget(self.value, 0, Qt.AlignmentFlag.AlignBottom)
+        row.addWidget(self.unit, 0, Qt.AlignmentFlag.AlignBottom)
+        row.addStretch(1)
+        self.unit.hide()
+
+    def set_text(self, text: str, *, dim: bool = False) -> None:
+        """A text that ends with the unit shows the number large and the unit beside it."""
+        suffix = f" {self._unit}"
+        number = text[: -len(suffix)] if self._unit and text.endswith(suffix) else text
+        self.value.setText(number)
+        self.unit.setVisible(bool(self._unit) and number != text)
+        set_dim(self.value, dim or number == theme.NO_VALUE)
+
+    def value_text(self) -> str:
+        """The value as one text, with the unit when it is shown."""
+        if self.unit.isHidden():
+            return self.value.text()
+        return f"{self.value.text()} {self._unit}"
+
+
+class _Rail(QFrame):
+    def __init__(self, number: int, title: str) -> None:
+        super().__init__()
+        self.setFixedWidth(RAIL_PX)
+        self.setObjectName("rail")
+        self.setStyleSheet(
+            f"QFrame#rail {{ background: {theme.SURFACE}; border: none;"
+            f" border-right: 1px solid {theme.DIVIDER}; }}"
+        )
+        self.body = QVBoxLayout(self)
+        self.body.setContentsMargins(
+            _RAIL_PADDING_PX, theme.SPACING_PX, _RAIL_PADDING_PX, theme.SPACING_PX
+        )
+        self.body.setSpacing(_RAIL_GAP_PX)
+        head = QHBoxLayout()
+        head.setSpacing(theme.SPACING_PX)
+        badge = text_label(f"{number:02d}", font=theme.small_font(bold=True))
+        badge.setStyleSheet(
+            f"background: {theme.BADGE}; color: {theme.BACKGROUND};"
+            f" border-radius: {theme.RADIUS_PX}px; padding: 0px 6px;"
+        )
+        head.addWidget(badge)
+        self.title_label = text_label(title, font=theme.title_font())
+        head.addWidget(self.title_label)
+        head.addStretch(1)
+        self.body.addLayout(head)
+
+
+class _AntennaLine(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.sample = LineSample()
+        self.label = ElidedLabel(font=theme.small_font())
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(theme.SPACING_PX)
+        row.addWidget(self.sample, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.label, 1)
+
+    def text(self) -> str:
+        return self.label.full_text
+
+
+class _LowerRow(QWidget):
+    """The session line and the resolution note. The note is elided first."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedHeight(BAND_LOWER_PX)
+        self.session = ElidedLabel(font=theme.label_font())
+        self.note = ElidedLabel(dim=True, font=theme.small_font())
+        self.note.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.note.show_text(RESOLUTION_NOTE)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(theme.SPACING_PX * 2)
+        row.addWidget(self.session, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.note, 1, Qt.AlignmentFlag.AlignVCenter)
+        self._text = ""
+
+    def set_session(self, text: str) -> None:
+        self._text = text
+        self._fit()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        needed = self.session.fontMetrics().horizontalAdvance(" ".join(self._text.split())) + 2
+        self.session.setFixedWidth(max(1, min(needed, self.width())))
+        self.session.show_text(self._text)
+
+
 class LinkPage(QWidget):
-    markRequested = Signal()
-    noteChosen = Signal(int, str)
     windowChanged = Signal(int)
     exportRequested = Signal()
 
@@ -49,125 +203,225 @@ class LinkPage(QWidget):
         self._styles: dict[str, int] = {}
         self._nodes: dict[str, int] = {}  # remote receiver address: number shown instead of it
         self._stale_text = ""
-        self._note_number: int | None = None  # marker that the note row belongs to
-        self._noted = 0  # last marker that got its note from this page
+        self._streams: tuple[StreamView, ...] = ()
 
         layout = QVBoxLayout(self)
         layout.setSpacing(theme.SPACING_PX)
         layout.setContentsMargins(*(theme.SPACING_PX,) * 4)
-        layout.addLayout(self._build_toolbar())
-        layout.addLayout(self._build_tiles())
-        self.session_label = _label()
-        # Text from the link must not widen the page.
-        self.session_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        layout.addWidget(self.session_label)
-
-        self.rssi_plot = PlotPanel("RSSI per antenna", "dBm")
-        self.rssi_plot.set_y_range(cfg.plots.rssi_min_dbm, cfg.plots.rssi_max_dbm)
-        self.loss_plot = PlotPanel("Loss (left), FEC recovered (right)", "%")
-        self.rssi_plot.link_x(self.loss_plot)
-        self.rssi_plot.set_window(cfg.plots.default_window_min * 60.0)
-        self._overlays = tuple(_overlay(plot) for plot in (self.rssi_plot, self.loss_plot))
-        layout.addWidget(self.rssi_plot, 1)
-        layout.addWidget(self.loss_plot, 1)
-
-        self.note_row = self._build_note_row()
-        layout.addWidget(self.note_row)
-        layout.addWidget(_label(RESOLUTION_NOTE, dim=True))
-        self._apply_scale(False)
+        layout.addWidget(self._build_toolbar())
+        layout.addWidget(self._build_plots(), 1)
+        layout.addWidget(self._build_band())
+        self._apply_scale(0)
 
     def apply(self, snap: EngineSnapshot) -> None:
         link = snap.link
-        self._apply_tiles(link)
-        self._apply_note_row(link)
-        # The selected button is the window in use, not the window asked for.
-        button = self.window_buttons.button(round(link.plots.window_s / 60))
-        if button is not None:
-            button.setChecked(True)
+        self._apply_values(link)
+        self._apply_streams(link.streams)
+        # The selected segment is the window in use, not the window asked for.
+        minutes = round(link.plots.window_s / 60)
+        if minutes in self._windows:
+            self.window_segments.set_current(self._windows.index(minutes))
+        labels = {
+            marker.number: f"M{marker.number:02d}"
+            + (f" {marker.note.upper()}" if marker.note else "")
+            for marker in link.markers
+        }
+        self.rssi_plot.set_marker_labels(labels)
         self._plots = link.plots
-        self._apply_overlays()
+        self._apply_tag()
         self._draw()
 
-    def _build_toolbar(self) -> QHBoxLayout:
-        self.pause_button = TouchButton("Pause")
+    # Build
+
+    def _build_toolbar(self) -> QWidget:
+        bar = QWidget()
+        bar.setFixedHeight(TOOLBAR_PX)
+        self.pause_button = TouchButton("PAUSE")
         self.pause_button.setCheckable(True)
         self.pause_button.toggled.connect(self._on_paused)
-        self.mark_button = TouchButton("Mark Flicker")
-        self.mark_button.clicked.connect(lambda: self.markRequested.emit())
-        self.export_button = TouchButton("Export")
+        self.export_button = TouchButton("EXPORT")
         self.export_button.clicked.connect(lambda: self.exportRequested.emit())
-        self.scale_button = TouchButton()
-        self.scale_button.setCheckable(True)
-        self.scale_button.toggled.connect(self._apply_scale)
+        self.tag = text_label(font=theme.label_font(bold=True))
+        self.tag.setStyleSheet(
+            f"color: {theme.BACKGROUND}; background: {theme.YELLOW};"
+            f" border-radius: {theme.RADIUS_PX}px; padding: 4px 8px;"
+        )
+        self.tag.hide()
+        plots = self._cfg.plots
+        self.scale_segments = Segments(["AUTO", f"0-{plots.loss_fixed_pct:g} %"])
+        self.scale_segments.chosen.connect(self._apply_scale)
+        self._windows = tuple(plots.windows_min)
+        self.window_segments = Segments([f"{minutes} MIN" for minutes in self._windows])
+        if plots.default_window_min in self._windows:
+            self.window_segments.set_current(self._windows.index(plots.default_window_min))
+        self.window_segments.chosen.connect(
+            lambda index: self.windowChanged.emit(self._windows[index])
+        )
 
-        row = QHBoxLayout()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(theme.SPACING_PX)
-        for button in (self.pause_button, self.mark_button, self.export_button):
-            row.addWidget(button)
+        row.addWidget(self.pause_button)
+        row.addWidget(self.export_button)
+        row.addWidget(self.tag)
         row.addStretch(1)
-        row.addWidget(self.scale_button)
-        row.addStretch(1)
-        row.addWidget(_label("Window"))
-        self.window_buttons = QButtonGroup(self)
-        for minutes in self._cfg.plots.windows_min:
-            button = TouchButton(f"{minutes} min")
-            button.setCheckable(True)
-            button.setChecked(minutes == self._cfg.plots.default_window_min)
-            self.window_buttons.addButton(button, minutes)
-            row.addWidget(button)
-        self.window_buttons.idClicked.connect(self.windowChanged)
-        return row
+        row.addWidget(text_label("LOSS SCALE", dim=True, font=theme.label_font(bold=True)))
+        row.addWidget(self.scale_segments)
+        row.addSpacing(theme.SPACING_PX)
+        row.addWidget(text_label("WINDOW", dim=True, font=theme.label_font(bold=True)))
+        row.addWidget(self.window_segments)
+        return bar
 
-    def _build_tiles(self) -> QHBoxLayout:
-        self.rssi_tile = Tile("RSSI", "dBm")
-        self.rssi_meter = BarMeter(self._cfg.plots.rssi_min_dbm, self._cfg.plots.rssi_max_dbm)
+    def _build_plots(self) -> QWidget:
+        frame = QFrame()
+        frame.setObjectName("plots")
+        frame.setStyleSheet(
+            f"QFrame#plots {{ background: {theme.BACKGROUND}; border: 1px solid {theme.BORDER};"
+            f" border-radius: {theme.RADIUS_PX}px; }}"
+        )
+        plots = self._cfg.plots
+        self.rssi_plot = PlotPanel("RSSI", "dBm", strip=True, flags=True, time_axis=False)
+        self.rssi_plot.set_y_range(plots.rssi_min_dbm, plots.rssi_max_dbm)
+        self.loss_plot = PlotPanel("PACKET LOSS", "%", strip=True, flags=False, time_axis=False)
+        self.fec_plot = PlotPanel("FEC RECOVERED", "pkt", strip=True, flags=False)
+        self.fec_plot.set_y_auto(1.0)
+        self.rssi_plot.link_x(self.loss_plot)
+        self.rssi_plot.link_x(self.fec_plot)
+        self.rssi_plot.set_window(plots.default_window_min * 60.0)
+
+        column = QVBoxLayout(frame)
+        column.setContentsMargins(1, 1, 1, 1)
+        column.setSpacing(0)
+        for rail, plot, ratio in zip(
+            (self._build_rssi_rail(), self._build_loss_rail(), self._build_fec_rail()),
+            (self.rssi_plot, self.loss_plot, self.fec_plot),
+            ROW_RATIOS,
+            strict=True,
+        ):
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(0)
+            row.addWidget(rail)
+            row.addWidget(plot, 1)
+            column.addLayout(row, ratio)
+        return frame
+
+    def _build_rssi_rail(self) -> QWidget:
+        rail = _Rail(1, "RSSI")
+        self.rssi_value = RailValue("dBm")
+        plots = self._cfg.plots
+        self.rssi_meter = SegmentMeter(plots.rssi_min_dbm, plots.rssi_max_dbm)
         policy = self.rssi_meter.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
         self.rssi_meter.setSizePolicy(policy)
-        self.rssi_tile.add_widget(self.rssi_meter)
-        self.snr_tile = Tile("SNR", "dB")
-        # The unit is part of the text, because "no value" has none.
-        self.loss_after_tile = Tile("Loss after FEC")
-        self.loss_before_tile = Tile("Loss before FEC")
-        self.fec_tile = Tile("FEC recovered")
-        self.bitrate_tile = Tile("Bitrate", "Mbit/s")
-        row = QHBoxLayout()
-        row.setSpacing(theme.SPACING_PX)
-        row.addWidget(self.rssi_tile, 2)
-        for tile in (
-            self.snr_tile,
-            self.loss_after_tile,
-            self.loss_before_tile,
-            self.fec_tile,
-            self.bitrate_tile,
-        ):
-            row.addWidget(tile, 1)
-        return row
+        rail.body.addWidget(self.rssi_value)
+        rail.body.addWidget(self.rssi_meter)
+        lines = QVBoxLayout()
+        lines.setContentsMargins(0, 0, 0, 0)
+        lines.setSpacing(0)
+        self.antenna_lines = [_AntennaLine() for _ in range(MAX_ANTENNA_LINES)]
+        for line in self.antenna_lines:
+            policy = line.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            line.setSizePolicy(policy)
+            line.hide()
+            lines.addWidget(line)
+        rail.body.addLayout(lines)
+        self.rssi_stats = text_label(font=theme.small_font())
+        set_dim(self.rssi_stats, True)
+        rail.body.addWidget(self.rssi_stats)
+        rail.body.addStretch(1)
+        return rail
 
-    def _build_note_row(self) -> QWidget:
-        box = QWidget()
-        row = QHBoxLayout(box)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(theme.SPACING_PX)
-        self.note_label = _label()
-        row.addWidget(self.note_label)
-        self.note_buttons: list[TouchButton] = []
-        for note in self._cfg.ui.marker_notes:
-            button = TouchButton(note)
-            button.clicked.connect(lambda _checked=False, text=note: self._on_note(text))
-            self.note_buttons.append(button)
-            row.addWidget(button)
-        row.addStretch(1)
-        box.hide()
-        return box
+    def _build_loss_rail(self) -> QWidget:
+        rail = _Rail(2, "PACKET LOSS")
+        self.loss_value = RailValue("%")
+        rail.body.addWidget(self.loss_value)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(theme.SPACING_PX)
+        grid.setVerticalSpacing(0)
+        for column, text in enumerate(("", "NOW", "PEAK", "AVG")):
+            grid.addWidget(text_label(text, dim=True, font=theme.small_font(bold=True)), 0, column)
+        self.loss_cells: dict[str, tuple[QLabel, QLabel, QLabel]] = {}
+        for row, (name, key) in enumerate((("POST", "loss_after"), ("PRE", "loss_before")), 1):
+            grid.addWidget(text_label(name, dim=True, font=theme.small_font(bold=True)), row, 0)
+            cells = tuple(text_label(font=theme.small_font()) for _ in range(3))
+            for column, cell in enumerate(cells, 1):
+                grid.addWidget(cell, row, column)
+            self.loss_cells[key] = (cells[0], cells[1], cells[2])
+        grid.setColumnStretch(4, 1)
+        rail.body.addLayout(grid)
+        self.errors_label = text_label(font=theme.small_font(bold=True))
+        self.errors_label.setStyleSheet(f"color: {theme.RED};")
+        policy = self.errors_label.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.errors_label.setSizePolicy(policy)
+        self.errors_label.hide()
+        rail.body.addWidget(self.errors_label)
+        rail.body.addStretch(1)
+        return rail
 
-    def _apply_tiles(self, link: LinkSnapshot) -> None:
+    def _build_fec_rail(self) -> QWidget:
+        rail = _Rail(3, "FEC RECOVERED")
+        self.fec_value = RailValue()
+        self.fec_peak = text_label(font=theme.small_font())
+        set_dim(self.fec_peak, True)
+        rail.body.addWidget(self.fec_value)
+        rail.body.addWidget(self.fec_peak)
+        rail.body.addStretch(1)
+        return rail
+
+    def _build_band(self) -> QWidget:
+        band = QFrame()
+        band.setObjectName("band")
+        band.setFixedHeight(BAND_PX)
+        band.setStyleSheet(
+            f"QFrame#band {{ background: {theme.SURFACE}; border: 1px solid {theme.BORDER};"
+            f" border-radius: {theme.RADIUS_PX}px; }}"
+        )
+        upper = QWidget()
+        upper.setFixedHeight(BAND_UPPER_PX)
+        self._streams_row = QHBoxLayout(upper)
+        self._streams_row.setContentsMargins(0, 0, 0, 0)
+        self._streams_row.setSpacing(theme.SPACING_PX)
+        self.stream_badges: list[StateBadge] = []
+        for _ in range(STREAMS_PER_PAGE):
+            badge = StateBadge()
+            badge.set_small(True)
+            badge.hide()
+            self.stream_badges.append(badge)
+            self._streams_row.addWidget(badge, 1)
+        self.no_streams_label = text_label(NO_STREAMS, dim=True, font=theme.label_font())
+        self._streams_row.addWidget(self.no_streams_label, 1)
+        self._lower = _LowerRow()
+        self.session_label = self._lower.session
+        self.note_label = self._lower.note
+        self.stream_pager = Pager()
+        self.stream_pager.hide()
+        self.stream_pager.pageChanged.connect(lambda _page: self._draw_streams())
+
+        rows = QVBoxLayout()
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(0)
+        rows.addWidget(upper)
+        rows.addWidget(self._lower)
+        outer = QHBoxLayout(band)
+        outer.setContentsMargins(_RAIL_PADDING_PX, 1, _RAIL_PADDING_PX, 1)
+        outer.setSpacing(theme.SPACING_PX)
+        outer.addLayout(rows, 1)
+        outer.addWidget(self.stream_pager, 0, Qt.AlignmentFlag.AlignVCenter)
+        return band
+
+    # Values
+
+    def _apply_values(self, link: LinkSnapshot) -> None:
         view = link.primary
         gone = view is not None and view.state == RxState.DISCONNECTED
         old = view is None or gone or view.state == RxState.STALE
         age: list[str] = []
         if old and view is not None and (view.rx or view.tx) and view.age_s is not None:
-            age = [f"{view.age_s:.0f} s old"]
+            age = [f"{view.age_s:.0f} s"]
         self._stale_text = " ".join([view.state, *age]) if old and view is not None else ""
         if gone:  # PRD 6.2: no last values. Only the plots keep the history, with its age.
             link = _without_values(link)
@@ -177,101 +431,126 @@ class LinkPage(QWidget):
         stats = link.plots.stats
 
         rssi = None if best is None else best.entry.rssi_avg
-        self.rssi_tile.set_value(_number(rssi), dim=old)
+        self.rssi_value.set_text(_with_unit(rssi, "dBm"), dim=old)
         self.rssi_meter.set_value(rssi)
         self.rssi_meter.setVisible(not old)  # the meter cannot be dimmed
+        self._apply_antennas(view, old)
         window = stats["best_rssi"]
-        self.rssi_tile.set_lines(
-            [
-                *self._other_antennas(view),
-                f"min {_number(window.minimum)}  avg {_number(window.average)}"
-                f"  max {_number(window.maximum)}",
-                *age,
-            ]
+        self.rssi_stats.setText(
+            f"MIN {_number(window.minimum)}  AVG {_number(window.average)}"
+            f"  MAX {_number(window.maximum)}"
         )
-        self.snr_tile.set_value(_number(None if best is None else best.entry.snr_avg), dim=old)
-        self.snr_tile.set_lines(age)
 
-        errors = [f"{metrics.errors} errors"] if metrics is not None and metrics.errors else []
-        for tile, name, loss, extra in (
-            (
-                self.loss_after_tile,
-                "loss_after",
-                None if metrics is None else metrics.loss_after_fec,
-                errors,
-            ),
-            (
-                self.loss_before_tile,
-                "loss_before",
-                None if metrics is None else metrics.loss_before_fec,
-                [],
-            ),
+        self.loss_value.set_text(
+            _loss_text(view, None if metrics is None else metrics.loss_after_fec), dim=old
+        )
+        for key, loss in (
+            ("loss_after", None if metrics is None else metrics.loss_after_fec),
+            ("loss_before", None if metrics is None else metrics.loss_before_fec),
         ):
-            tile.set_value(_loss_text(view, loss), dim=old)
-            window = stats[name]
-            tile.set_lines(
-                [
-                    f"peak {_percent(window.maximum)}",
-                    f"avg {_percent(window.average)}",
-                    *extra,
-                    *age,
-                ]
-            )
+            now, peak, average = self.loss_cells[key]
+            now.setText(_loss_text(view, loss))
+            peak.setText(_percent(stats[key].maximum))
+            average.setText(_percent(stats[key].average))
+            for cell in (now, peak, average):
+                set_dim(cell, old)
+        errors = 0 if metrics is None else metrics.errors
+        self.errors_label.setText(f"{errors} errors" if errors else "")
+        self.errors_label.setVisible(bool(errors))
 
-        self.fec_tile.set_value(
+        self.fec_value.set_text(
             _number(None if metrics is None else metrics.fec_recovered), dim=old
         )
-        self.fec_tile.set_lines([f"peak {_number(stats['fec_rec'].maximum)}", *age])
-        bitrate = None if metrics is None else metrics.out_bitrate_bps
-        self.bitrate_tile.set_value(_number(None if bitrate is None else bitrate / 1e6, 2), dim=old)
-        self.bitrate_tile.set_lines(age)
-        self.session_label.setText("    ".join([*_session_parts(link), *age]))
-        self.session_label.setStyleSheet(f"color: {theme.TEXT_DIM if old else theme.TEXT};")
+        self.fec_peak.setText(f"PEAK {_number(stats['fec_rec'].maximum)}")
 
-    def _apply_note_row(self, link: LinkSnapshot) -> None:
-        marker = link.markers[-1] if link.markers else None
-        if (
-            marker is None
-            or marker.note is not None
-            or marker.number <= self._noted
-            or link.t_mono - marker.t_mono >= NOTE_ROW_S
-        ):
-            self._note_number = None
-        else:
-            self._note_number = marker.number
-            self.note_label.setText(f"Marker {marker.number}:")
-        self.note_row.setVisible(self._note_number is not None)
+        age_text = [f"{view_age} old" for view_age in age]
+        self._lower.set_session("   ".join([*self._session_parts(link), *age_text]))
+        set_dim(self.session_label, old)
 
-    def _on_note(self, note: str) -> None:
-        number = self._note_number
-        if number is None:
-            return
-        self._noted = number
-        self._note_number = None
-        self.note_row.hide()
-        self.noteChosen.emit(number, note)
+    def _apply_antennas(self, view: StreamView | None, old: bool) -> None:
+        antennas = [] if view is None else list(view.antennas)
+        if view is not None and view.best in antennas:
+            antennas.remove(view.best)
+            antennas.insert(0, view.best)
+        shown = antennas[:MAX_ANTENNA_LINES]
+        rows: list[tuple[str, theme.SeriesStyle | None]] = []
+        for item in shown:
+            name = antenna_series(item)[0]
+            rows.append(
+                (
+                    f"{self._antenna_label(name)}  {_number(item.entry.rssi_avg)} dBm",
+                    theme.series_pen(self._style_index(name)),
+                )
+            )
+        if len(antennas) > MAX_ANTENNA_LINES:
+            more = len(antennas) - MAX_ANTENNA_LINES + 1
+            rows[-1] = (f"+{more} more antennas", None)
+        for index, line in enumerate(self.antenna_lines):
+            if index < len(rows):
+                text, style = rows[index]
+                line.label.show_text(text)
+                set_dim(line.label, old)
+                line.sample.set_style(style)
+                line.show()
+            else:
+                line.label.show_text("")
+                line.sample.set_style(None)
+                line.hide()
+
+    def _apply_streams(self, streams: tuple[StreamView, ...]) -> None:
+        self._streams = streams
+        self._draw_streams()
+
+    def _draw_streams(self) -> None:
+        paged = len(self._streams) > STREAMS_PER_PAGE
+        size = STREAMS_PER_PAGE_WITH_PAGER if paged else STREAMS_PER_PAGE
+        self.stream_pager.setVisible(paged)
+        # May emit pageChanged, which draws once more with the page that exists.
+        self.stream_pager.set_page_count(-(-len(self._streams) // size))
+        first = self.stream_pager.page() * size
+        views = self._streams[first : first + size]
+        font_metrics = QFontMetrics(theme.small_font())
+        id_px = font_metrics.horizontalAdvance("M" * _STREAM_ID_CHARS)
+        for index, badge in enumerate(self.stream_badges):
+            if index < len(views):
+                stream_id = font_metrics.elidedText(
+                    views[index].stream_id, Qt.TextElideMode.ElideRight, id_px
+                )
+                badge.set_state(views[index].state, stream_id)
+                badge.show()
+            else:
+                badge.hide()
+            # The empty places keep their width, so that the badges do not move.
+            self._streams_row.setStretch(index, 1 if index < size else 0)
+        self.no_streams_label.setVisible(not self._streams)
+
+    def stream_texts(self) -> list[tuple[str, str]]:
+        """Stream id and state of each badge shown, the id as displayed."""
+        return [
+            (badge.detail_text(), badge.state_text())
+            for badge in self.stream_badges
+            if not badge.isHidden()
+        ]
+
+    # Plots
 
     def _on_paused(self) -> None:
-        self._apply_overlays()
+        self._apply_tag()
         self._draw()
 
-    def _apply_scale(self, fixed: bool) -> None:
+    def _apply_scale(self, index: int) -> None:
         plots = self._cfg.plots
-        if fixed:
+        if index == 1:
             self.loss_plot.set_y_range(0, plots.loss_fixed_pct)
-            self.scale_button.setText(f"Loss scale: 0 to {plots.loss_fixed_pct:g} %")
         else:
             self.loss_plot.set_y_auto(plots.loss_floor_pct)
-            self.scale_button.setText("Loss scale: auto")
 
-    def _apply_overlays(self) -> None:
-        # Without new records the right edge of the plots is no longer now, so they say so.
+    def _apply_tag(self) -> None:
+        # Without new records the right edge of the plots is no longer now, so the page says so.
         paused = "PAUSED" if self.pause_button.isChecked() else ""
         text = "  ".join(part for part in (paused, self._stale_text) if part)
-        for overlay in self._overlays:
-            overlay.setText(text)
-            overlay.adjustSize()
-            overlay.setVisible(bool(text))
+        self.tag.setText(text)
+        self.tag.setVisible(bool(text))
 
     def _draw(self) -> None:
         plots = self._plots
@@ -282,21 +561,24 @@ class LinkPage(QWidget):
         antennas = [name for name in plots.series if name.startswith("rssi:")]
         for name in antennas:
             x, y = plots.series[name]
-            # An antenna keeps its style for as long as the page exists.
-            index = self._styles.setdefault(name, len(self._styles))
             self.rssi_plot.set_series(
-                name, x, y, label=self._antenna_label(name), style_index=index
+                name, x, y, label=self._antenna_label(name), style_index=self._style_index(name)
             )
         self.rssi_plot.remove_missing(antennas)
-        for index, (name, label) in enumerate(
-            (("loss_before", "before FEC"), ("loss_after", "after FEC"), ("fec_rec", "recovered"))
-        ):
-            x, y = plots.series[name]
-            self.loss_plot.set_series(
-                name, x, y, label=label, style_index=index, right_axis=name == "fec_rec"
-            )
-        for plot in (self.rssi_plot, self.loss_plot):
+        roles: tuple[tuple[PlotPanel, Role], ...] = (
+            (self.loss_plot, "loss_before"),
+            (self.loss_plot, "loss_after"),
+            (self.fec_plot, "fec_rec"),
+        )
+        for plot, role in roles:
+            x, y = plots.series[role]
+            plot.set_series(role, x, y, label=role, style_index=0, style=theme.series_style(role))
+        for plot in (self.rssi_plot, self.loss_plot, self.fec_plot):
             plot.set_markers(plots.markers)
+
+    def _style_index(self, name: str) -> int:
+        # An antenna keeps its style for as long as the page exists.
+        return self._styles.setdefault(name, len(self._styles))
 
     def _antenna_label(self, name: str) -> str:
         """Adapter and antenna of an RSSI series. A remote address is never displayed."""
@@ -306,36 +588,24 @@ class LinkPage(QWidget):
             label += f" node {self._nodes.setdefault(remote[0], len(self._nodes) + 1)}"
         return label
 
-    def _other_antennas(self, view: StreamView | None) -> list[str]:
-        if view is None:
-            return []
-        others = [item for item in view.antennas if item != view.best]
-        lines = [
-            f"{self._antenna_label(antenna_series(item)[0])}  {_number(item.entry.rssi_avg)} dBm"
-            for item in others[:MAX_OTHER_ANTENNAS]
+    def _session_parts(self, link: LinkSnapshot) -> Sequence[str]:
+        view = link.primary
+        rx = None if view is None else view.rx
+        session = None if rx is None else rx.session
+        fec_type = None if session is None else session.fec_type
+        best = None if view is None else view.best
+        antenna = theme.NO_VALUE if best is None else self._antenna_label(antenna_series(best)[0])
+        parts = [
+            "SESSION",
+            f"MCS {_number(link.mcs)}",
+            f"FEC {fec_type or theme.NO_VALUE}",
+            f"K {_number(None if session is None else session.fec_k)}",
+            f"N {_number(None if session is None else session.fec_n)}",
+            f"BEST {antenna}",
         ]
-        if len(others) > MAX_OTHER_ANTENNAS:
-            lines[-1] = f"+{len(others) - MAX_OTHER_ANTENNAS + 1} more antennas"
-        return lines
-
-
-def _label(text: str = "", *, dim: bool = False) -> QLabel:
-    label = QLabel(text)
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    label.setFont(theme.body_font())
-    if dim:
-        label.setStyleSheet(f"color: {theme.TEXT_DIM};")
-    return label
-
-
-def _overlay(plot: PlotPanel) -> QLabel:
-    """Text in the title row of a plot, left of the title."""
-    label = _label()
-    label.setParent(plot)
-    label.setFont(theme.body_font(bold=True))
-    label.setStyleSheet(f"color: {theme.BACKGROUND}; background: {theme.YELLOW};")
-    label.hide()
-    return label
+        if link.interval_assumed:
+            parts.append("interval assumed")
+        return parts
 
 
 def _number(value: float | None, decimals: int = 0) -> str:
@@ -350,6 +620,10 @@ def _number(value: float | None, decimals: int = 0) -> str:
 
 def _percent(value: float | None) -> str:
     return theme.NO_VALUE if value is None else f"{_number(value, 1)} %"
+
+
+def _with_unit(value: float | None, unit: str) -> str:
+    return theme.NO_VALUE if value is None else f"{_number(value)} {unit}"
 
 
 def _loss_text(view: StreamView | None, loss: float | None) -> str:
@@ -383,24 +657,3 @@ def _state_while_live(view: StreamView) -> RxState:
     return rx_state(
         connected=True, record=view.rx, age_s=0.0, stale_after_s=1.0, metrics=view.metrics
     )
-
-
-def _session_parts(link: LinkSnapshot) -> Sequence[str]:
-    rx = None if link.primary is None else link.primary.rx
-    session = None if rx is None else rx.session
-    fec_type = None if session is None else session.fec_type
-    parts = [
-        f"Frequency {_with_unit(link.freq_mhz, 'MHz')}",
-        f"MCS {_number(link.mcs)}",
-        f"Bandwidth {_with_unit(link.bw_mhz, 'MHz')}",
-        f"FEC {fec_type or theme.NO_VALUE}",
-        f"k {_number(None if session is None else session.fec_k)}",
-        f"n {_number(None if session is None else session.fec_n)}",
-    ]
-    if link.interval_assumed:
-        parts.append("interval assumed")
-    return parts
-
-
-def _with_unit(value: float | None, unit: str) -> str:
-    return theme.NO_VALUE if value is None else f"{_number(value)} {unit}"

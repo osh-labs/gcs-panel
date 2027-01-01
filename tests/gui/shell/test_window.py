@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
@@ -35,11 +35,13 @@ from gcspanel.engine import (
     Engine,
     EngineSnapshot,
     LaunchApp,
+    Mark,
     RunBench,
     RunControl,
     SetBenchActive,
     SetControlsActive,
     SetManual,
+    SetNote,
 )
 from gcspanel.mavlink.types import (
     ArmedState,
@@ -51,7 +53,7 @@ from gcspanel.mavlink.types import (
     SourceStats,
     TelemetrySnapshot,
 )
-from gcspanel.monitor import LinkMonitor, StreamView
+from gcspanel.monitor import LinkMonitor, Marker, StreamView
 from gcspanel.system.checks import CHECK_IDS, CheckResult, Status
 from gcspanel.system.readers import SystemReaders
 from gcspanel.wfb.client import ClientEvent, StatsClient
@@ -73,10 +75,13 @@ from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.pages.telemetry import TelemetryPage
 from gcspanel_app.session import Session
-from gcspanel_app.shell import MainWindow
+from gcspanel_app.shell import MainWindow, PageSpec
+from gcspanel_app.shell.marker_sheet import SHEET_PX
 from gcspanel_app.widgets import HoldButton
 
-TELEMETRY_PAGE_PX = 581  # height that the telemetry page needs at the minimum window size
+PAGE_PX = 676  # height of the page at the minimum window size (plan ui-signal, Ref A)
+NAV_PX, STATUS_PX, FOOTER_PX = 56, 36, 32
+TITLES = ["Link", "Preflight", "Telemetry", "Controls", "Bench", "Settings"]
 
 
 class SilentClient(StatsClient):
@@ -115,10 +120,14 @@ def session(qtbot: QtBot, cfg: LoadedConfig, fake_clock: FakeClock) -> Iterator[
 
 
 @pytest.fixture
-def window(themed: None, qtbot: QtBot, cfg: LoadedConfig, session: Session) -> MainWindow:
+def window(themed: None, qtbot: QtBot, cfg: LoadedConfig, session: Session) -> Iterator[MainWindow]:
     window = build_window(cfg, session)
     qtbot.addWidget(window)
-    return window
+    yield window
+    # qtbot closes the window and calls deleteLater, but no event loop runs between tests, so
+    # the deferred delete never happens. Each leaked window is then repolished by every later
+    # stylesheet change, and the file slows quadratically. Deliver the delete now.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 type MakeSnapshot = Callable[..., EngineSnapshot]
@@ -229,19 +238,29 @@ def telemetry_page(window: MainWindow) -> TelemetryPage:
 
 
 def tab(window: MainWindow, title: str) -> QPushButton:
-    return next(b for b in window.page_buttons.buttons() if b.text() == title)  # type: ignore[return-value]
+    return next(b for b in window.page_buttons.buttons() if b.text() == title.upper())  # type: ignore[return-value]
 
 
 def click(button: QWidget) -> None:
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 
 
-def stream_texts(window: MainWindow) -> list[tuple[str, str]]:
-    return [
-        (badge.detail_text(), badge.state_text())
-        for badge in window.stream_row.badges
-        if not badge.isHidden()
-    ]
+def spy_streams(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[], list[tuple[str, str]]]:
+    """The stream states in the snapshot that the window last showed, after aging.
+
+    The stream row left the shell (plan ui-signal S6); the Link page shows the streams again.
+    """
+    seen: list[EngineSnapshot] = []
+    show = window.strip.apply
+
+    def apply(snap: EngineSnapshot) -> None:
+        seen.append(snap)
+        show(snap)
+
+    monkeypatch.setattr(window.strip, "apply", apply)
+    return lambda: [(view.stream_id, view.state) for view in seen[-1].link.streams]
 
 
 def assert_fits(window: QWidget) -> None:
@@ -272,13 +291,14 @@ def assert_fits(window: QWidget) -> None:
 
 def test_builds_with_five_pages_and_settings(window: MainWindow) -> None:
     window.show()
+    # The titles stay in normal case; the navigation bar shows them in capitals.
     assert [button.text() for button in window.page_buttons.buttons()] == [
-        "Link",
-        "Preflight",
-        "Telemetry",
-        "Controls",
-        "Bench",
-        "Settings",
+        "LINK",
+        "PREFLIGHT",
+        "TELEMETRY",
+        "CONTROLS",
+        "BENCH",
+        "SETTINGS",
     ]
     assert window.stack.count() == 6
     assert isinstance(window.stack.currentWidget(), LinkPage)
@@ -301,7 +321,7 @@ def test_the_window_has_a_controls_page_connected_to_the_session(
     monkeypatch.setattr(session, "_post", posted.append)
     window.show()
     page = controls_page(window)
-    assert "Controls" in [button.text() for button in window.page_buttons.buttons()]
+    assert "CONTROLS" in [button.text() for button in window.page_buttons.buttons()]
     click(tab(window, "Controls"))
     page.actionRequested.emit("set-power", 0, False)
     page.actionRequested.emit("link-start", -1, True)
@@ -422,7 +442,7 @@ def test_the_bench_page_follows_controls_and_is_connected_to_the_session(
     monkeypatch.setattr(session, "_post", posted.append)
     window.show()
     titles = [button.text() for button in window.page_buttons.buttons()]
-    assert titles.index("Bench") == titles.index("Controls") + 1
+    assert titles.index("BENCH") == titles.index("CONTROLS") + 1
     page = bench_page(window)
     click(tab(window, "Bench"))
     page.readRequested.emit()
@@ -530,7 +550,7 @@ def test_no_telemetry_page_or_badge_when_mavlink_is_disabled(
     window = build_window(replace(cfg, config=config), session)
     qtbot.addWidget(window)
     titles = [button.text() for button in window.page_buttons.buttons()]
-    assert titles == ["Link", "Preflight", "Controls", "Bench", "Settings"]
+    assert titles == ["LINK", "PREFLIGHT", "CONTROLS", "BENCH", "SETTINGS"]
     assert window.stack.count() == 5
     window.apply(replace(snap(), telemetry=telemetry()))
     assert window.strip.armed_badge is None
@@ -581,10 +601,10 @@ def test_strip_shows_the_primary_state(
 def test_strip_values(window: MainWindow, snap: MakeSnapshot) -> None:
     strip = window.strip
     window.apply(snap())
-    assert strip.channel_label.text() == "Channel 165"
+    assert strip.channel_label.text() == "CH 165"
     assert strip.freq_label.text() == "5825 MHz"
     assert strip.bandwidth_label.text() == "BW 20 MHz"
-    assert strip.bitrate_label.text() == "8.25 Mbit/s"
+    assert strip.bitrate_label.text() == "VIDEO 8.25 Mbit/s"
     assert strip.snr_label.text() == "SNR 20 dB"
     assert strip.clock_label.text() == "08:00:00 UTC"
     assert strip.badge.detail_text() == ""
@@ -604,7 +624,7 @@ def test_stale_strip_values_are_dimmed_with_their_age(
     assert window.strip.badge.detail_text() == "12 s old"
     for label in (window.strip.channel_label, window.strip.freq_label, window.strip.snr_label):
         assert theme.TEXT_DIM in label.styleSheet()
-    assert window.strip.channel_label.text() == "Channel 165"
+    assert window.strip.channel_label.text() == "CH 165"
     assert window.strip.mismatch_badge.isHidden()
 
 
@@ -624,7 +644,6 @@ def test_disconnected_shows_no_last_values(window: MainWindow, snap: MakeSnapsho
         assert theme.NO_VALUE in label.text()
         assert not any(char.isdigit() for char in label.text())
     assert strip.mismatch_badge.isHidden()
-    assert stream_texts(window) == [("video rx", "DISCONNECTED")]
 
 
 def test_close_button_must_be_held(qtbot: QtBot, window: MainWindow, cfg: LoadedConfig) -> None:
@@ -655,7 +674,8 @@ def test_channel_mismatch_shows_both_values(window: MainWindow, snap: MakeSnapsh
     badge = window.strip.mismatch_badge
     assert not badge.isHidden()
     assert badge.state_text() == "WARN"
-    assert "165" in badge.detail_text() and "5805 MHz" in badge.detail_text()
+    assert badge.detail_text() == "CH 165, RX 5805 MHz"
+    assert window.strip.channel_label.isHidden() and window.strip.freq_label.isHidden()
 
 
 def test_footer(window: MainWindow, snap: MakeSnapshot) -> None:
@@ -671,36 +691,22 @@ def test_footer(window: MainWindow, snap: MakeSnapshot) -> None:
     assert footer.host_label.text() == "test-host"
 
 
-def test_stream_row_follows_the_stream_list(window: MainWindow, snap: MakeSnapshot) -> None:
-    window.apply(snap(streams=(stream("video rx"), stream("tunnel rx", "NO SIGNAL"))))
-    assert stream_texts(window) == [("video rx", "OK"), ("tunnel rx", "NO SIGNAL")]
-    window.apply(snap(streams=(stream("tunnel rx"),)))
-    assert stream_texts(window) == [("tunnel rx", "OK")]
-    assert window.stream_row.pager.isHidden()
-
-    window.apply(snap(streams=tuple(stream(f"s{n}") for n in range(9))))
-    assert [name for name, _ in stream_texts(window)] == [f"s{n}" for n in range(6)]
-    click(window.stream_row.pager.next_button)
-    assert [name for name, _ in stream_texts(window)] == ["s6", "s7", "s8"]
-    window.apply(snap(streams=(stream("video rx"),)))
-    assert stream_texts(window) == [("video rx", "OK")]
-
-
 def check(check_id: str) -> CheckView:
     result = CheckResult(check_id, check_id, Status.PASS, "some value", "", 0.0, 0.0)
     return CheckView(result, 1.0, False)
 
 
 def test_engine_failure_makes_the_whole_display_stale(
-    window: MainWindow, session: Session, snap: MakeSnapshot
+    window: MainWindow, session: Session, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    stream_texts = spy_streams(window, monkeypatch)
     live = snap(recording=True, rec_elapsed_s=5.0, streams=(stream("video rx"), stream("x")))
     window.apply(replace(live, preflight=tuple(check(name) for name in CHECK_IDS)))
     session.failed.emit("RuntimeError")
 
     assert window.strip.badge.state_text() == "STALE"
     assert theme.TEXT_DIM in window.strip.snr_label.styleSheet()
-    assert [state for _, state in stream_texts(window)] == ["STALE", "STALE"]
+    assert [state for _, state in stream_texts()] == ["STALE", "STALE"]
     assert window.footer.rec_label.text() == "NOT RECORDING"
     assert "RuntimeError" in window.footer.file_label.text()
     link, preflight = window.stack.widget(0), window.stack.widget(1)
@@ -735,6 +741,7 @@ def test_values_age_while_the_engine_is_silent(
     window._feed_timer.stop()
     silent = SilentFor(0.0)
     monkeypatch.setattr(window, "_since_snapshot", silent)
+    stream_texts = spy_streams(window, monkeypatch)
     preflight = window.stack.widget(1)
     assert isinstance(preflight, PreflightPage)
     streams = (stream("video rx", age_s=2.9), stream("tunnel rx", age_s=1.0))
@@ -745,7 +752,7 @@ def test_values_age_while_the_engine_is_silent(
         window.check_feed()
         return [
             window.strip.badge.state_text(),
-            *(state for _, state in stream_texts(window)),
+            *(state for _, state in stream_texts()),
             preflight.rows["kernel"].badge.state_text(),
             preflight.rows["disk"].badge.state_text(),
         ]
@@ -779,7 +786,7 @@ def test_telemetry_ages_while_the_engine_is_silent(
     assert after(0.2) == ("DISARMED", "")
     assert after(1.0) == ("DISARMED", "STALE 4 s")
     assert after(2.6) == ("UNKNOWN", "no heartbeat")
-    assert page._armed.detail_text() == "last heartbeat: DISARMED, 5.1 s ago"
+    assert page._armed_text.full_text == "last heartbeat: DISARMED, 5.1 s ago"
     assert page._rows[0].when.text() == "2.8 s ago"
     assert page._radio_title.text().endswith("STALE, 3.1 s ago")
     assert after(3.1) == ("UNKNOWN", "no telemetry")
@@ -806,9 +813,7 @@ def test_the_window_notices_a_silent_engine_by_itself(
     qtbot.waitUntil(lambda: window.strip.badge.state_text() == "STALE", timeout=1000)
 
 
-@pytest.mark.parametrize(
-    "title", ["Link", "Preflight", "Telemetry", "Controls", "Bench", "Settings"]
-)
+@pytest.mark.parametrize("title", TITLES)
 @pytest.mark.parametrize("case", ["mismatch", "stale", "disconnected", "failed"])
 def test_sizes_and_no_clipping_at_the_minimum_size(
     window: MainWindow,
@@ -819,6 +824,9 @@ def test_sizes_and_no_clipping_at_the_minimum_size(
     case: str,
 ) -> None:
     ui = cfg.config.ui
+    # The feed check runs on wall time. When it fires inside assert_fits, it shows an aged
+    # snapshot whose layout is still pending when the widths are read. Aging has its own tests.
+    window._feed_timer.stop()
     window.resize(ui.min_width, ui.min_height)
     window.show()
     click(tab(window, title))
@@ -840,5 +848,152 @@ def test_sizes_and_no_clipping_at_the_minimum_size(
         if case == "failed":
             session.failed.emit("A" * 60)
         assert_fits(window)
+        assert_status_line_keeps_the_essentials(window, mismatch=case == "mismatch")
     assert (window.width(), window.height()) == (ui.min_width, ui.min_height)
-    assert window.stack.height() >= TELEMETRY_PAGE_PX
+    assert window.stack.height() >= PAGE_PX
+    assert window.strip.height() == STATUS_PX and window.footer.height() == FOOTER_PX
+    assert window.stack.y() == NAV_PX + STATUS_PX
+
+
+def assert_status_line_keeps_the_essentials(window: MainWindow, *, mismatch: bool) -> None:
+    """Bandwidth and bitrate may give way. States, the warning, SNR, and the clock never do."""
+    strip = window.strip
+    essentials: list[QWidget] = [strip.badge, strip.snr_label, strip.clock_label]
+    if strip.armed_badge is not None:
+        essentials.append(strip.armed_badge)
+    if mismatch:
+        essentials.append(strip.mismatch_badge)
+    for widget in essentials:
+        assert widget.isVisible(), type(widget).__name__
+
+
+def marked(
+    make: MakeSnapshot, number: int = 1, age_s: float = 0.0, note: str | None = None
+) -> EngineSnapshot:
+    live = make()
+    t_mono = live.link.t_mono
+    marker = Marker(number, t_mono - age_s, live.link.t_utc - age_s, note)
+    return replace(live, link=replace(live.link, markers=(marker,)))
+
+
+def test_the_frame_heights_at_the_minimum_size(window: MainWindow, cfg: LoadedConfig) -> None:
+    ui = cfg.config.ui
+    window.resize(ui.min_width, ui.min_height)
+    window.show()
+    QApplication.processEvents()
+    nav = window.mark_button.parentWidget()
+    assert nav is not None and nav.height() == NAV_PX
+    assert window.strip.height() == STATUS_PX
+    assert window.stack.height() == PAGE_PX
+    assert window.footer.height() == FOOTER_PX
+
+
+def test_mark_flicker_posts_one_mark_from_every_page(
+    window: MainWindow, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    posted: list[object] = []
+    monkeypatch.setattr(session, "_post", posted.append)
+    window.show()
+    for count, title in enumerate(TITLES, start=1):
+        click(tab(window, title))
+        click(window.mark_button)
+        assert sum(isinstance(item, Mark) for item in posted) == count, title
+
+
+def test_mark_flicker_says_marked_for_a_moment_in_the_same_width(
+    qtbot: QtBot, window: MainWindow, snap: MakeSnapshot
+) -> None:
+    button = window.mark_button
+    assert button.text() == "MARK FLICKER" and button.tone() == "mark"
+    assert window._marked_timer.interval() == 1500
+    window._marked_timer.setInterval(100)
+    window.show()
+    QApplication.processEvents()
+    width = button.width()
+    click(button)
+    QApplication.processEvents()
+    assert (button.text(), button.width()) == ("MARKED", width)
+    # The number appears only once a snapshot holds the marker (rule 4).
+    assert window.marker_sheet.isHidden()
+    qtbot.waitUntil(lambda: button.text() == "MARK FLICKER", timeout=1000)
+    assert button.width() == width
+
+
+def test_a_seventh_page_still_fits(
+    themed: None, qtbot: QtBot, cfg: LoadedConfig, session: Session
+) -> None:
+    titles = ["Link", "Preflight", "Telemetry", "Controls", "Bench", "Thermal"]
+    window = MainWindow(cfg, session, [PageSpec(title, QWidget()) for title in titles])
+    qtbot.addWidget(window)
+    ui = cfg.config.ui
+    window.resize(ui.min_width, ui.min_height)
+    window.show()
+    assert [button.text() for button in window.page_buttons.buttons()][-2:] == [
+        "THERMAL",
+        "SETTINGS",
+    ]
+    assert_fits(window)
+    last = window.page_buttons.buttons()[-1].geometry()
+    assert last.right() < window.mark_button.geometry().left()
+    assert (window.width(), window.height()) == (ui.min_width, ui.min_height)
+
+
+@pytest.mark.parametrize("title", TITLES)
+def test_the_marker_sheet_covers_the_page_bottom_and_moves_nothing(
+    window: MainWindow, cfg: LoadedConfig, snap: MakeSnapshot, title: str
+) -> None:
+    ui = cfg.config.ui
+    window.resize(ui.min_width, ui.min_height)
+    window.show()
+    click(tab(window, title))
+    chosen: list[tuple[int, str]] = []
+    window.noteChosen.connect(lambda number, note: chosen.append((number, note)))
+    window.apply(marked(snap, 2))
+    QApplication.processEvents()
+    sheet = window.marker_sheet
+    assert sheet.isVisible() and sheet.number_label.text() == "M02"
+    stack = window.stack.geometry()
+    assert sheet.geometry() == stack.adjusted(8, stack.height() - 8 - SHEET_PX, -8, -8)
+    assert sheet.geometry().bottom() < window.footer.geometry().top()
+    assert_fits(window)
+    # The Link page still has its own note row until its rebuild, so the same snapshot is kept
+    # and only the sheet goes away.
+    page = window.stack.currentWidget()
+    assert page is not None
+    shown = {id(child): child.geometry() for child in page.findChildren(QWidget)}
+    (skip,) = [b for b in sheet.findChildren(QPushButton) if b.accessibleName() == "skip the note"]
+    click(skip)
+    window.apply(marked(snap, 2))
+    QApplication.processEvents()
+    assert sheet.isHidden() and chosen == []
+    assert {id(child): child.geometry() for child in page.findChildren(QWidget)} == shown
+    assert_fits(window)
+
+
+def test_a_note_from_the_sheet_posts_one_set_note(
+    window: MainWindow, session: Session, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    posted: list[object] = []
+    monkeypatch.setattr(session, "_post", posted.append)
+    chosen: list[tuple[int, str]] = []
+    window.noteChosen.connect(lambda number, note: chosen.append((number, note)))
+    window.show()
+    window.apply(marked(snap, 3))
+    sheet = window.marker_sheet
+    click(sheet.note_buttons[1])
+    window.apply(marked(snap, 3))
+    note = sheet.note_buttons[1].text()
+    assert chosen == [(3, note)]
+    assert [item for item in posted if isinstance(item, SetNote)] == [SetNote(3, note)]
+    assert sheet.isHidden()
+
+
+def test_the_marker_sheet_goes_away_while_the_engine_is_silent(
+    window: MainWindow, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window.show()
+    window.apply(marked(snap, 1, age_s=9.5))
+    assert window.marker_sheet.isVisible()
+    monkeypatch.setattr(window, "_since_snapshot", SilentFor(1.0))
+    window.check_feed()
+    assert window.marker_sheet.isHidden()

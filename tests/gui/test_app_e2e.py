@@ -125,7 +125,7 @@ def test_clean_link_is_ok(panel: MakePanel) -> None:
     app = panel("clean")
     app.play()
     assert app.state() == "OK"
-    assert app.window.strip.channel_label.text() == "Channel 165"
+    assert app.window.strip.channel_label.text() == "CH 165"
     assert app.window.footer.updated_label.text() == "updated 0 s ago"
     assert app.window.footer.rec_label.text() == "REC 0:00:00"
 
@@ -144,12 +144,12 @@ def test_no_signal_is_not_shown_as_zero_loss(panel: MakePanel) -> None:
 def test_a_stopped_server_is_shown_on_the_next_pump(panel: MakePanel) -> None:
     app = panel("clean")
     app.play()
-    assert app.page.rssi_tile.value_text() != theme.NO_VALUE
+    assert app.page.rssi_value.value_text() != theme.NO_VALUE
     app.server.stop()
     app.session.pump()
     assert app.state() == "DISCONNECTED"
-    assert app.page.rssi_tile.value_text() == theme.NO_VALUE
-    assert app.window.strip.channel_label.text() == f"Channel {theme.NO_VALUE}"
+    assert app.page.rssi_value.value_text() == theme.NO_VALUE
+    assert app.window.strip.channel_label.text() == f"CH {theme.NO_VALUE}"
     assert app.page.rssi_plot.series_names()
 
 
@@ -174,16 +174,58 @@ def test_the_display_recovers_from_a_service_restart(panel: MakePanel) -> None:
     assert app.state() == "OK"
 
 
-def test_mark_flicker_reaches_both_plots_and_the_session_file(panel: MakePanel) -> None:
+def plot_areas(page: LinkPage) -> tuple[float, ...]:
+    return tuple(
+        plot._left.boundingRect().height()
+        for plot in (page.rssi_plot, page.loss_plot, page.fec_plot)
+    )
+
+
+def test_mark_flicker_reaches_every_plot_and_the_session_file(panel: MakePanel) -> None:
     app = panel("clean")
+    app.window.resize(app.window.minimumSize())
     app.play()
-    QTest.mouseClick(app.page.mark_button, Qt.MouseButton.LeftButton)
+    QApplication.processEvents()
+    before = plot_areas(app.page)
+    assert before[0] >= 150 and before[1] >= 125 and before[2] >= 60, before
+    # Mark Flicker is in the navigation bar, and the note comes from the marker sheet.
+    assert not hasattr(app.page, "mark_button")
+    QTest.mouseClick(app.window.mark_button, Qt.MouseButton.LeftButton)
     app.session.pump()
-    assert app.page.rssi_plot.marker_numbers() == (1,)
-    assert app.page.loss_plot.marker_numbers() == (1,)
+    for plot in (app.page.rssi_plot, app.page.loss_plot, app.page.fec_plot):
+        assert plot.marker_numbers() == (1,)
+    assert app.page.rssi_plot._flag_text(1) == "M01"
+    sheet = app.window.marker_sheet
+    assert sheet.isVisible() and sheet.number_label.text() == "M01"
+    QApplication.processEvents()
+    # The sheet lies over the page and moves nothing.
+    assert plot_areas(app.page) == before
+    QTest.mouseClick(sheet.note_buttons[0], Qt.MouseButton.LeftButton)
+    app.session.pump()
+    assert not sheet.isVisible()
+    note = sheet.note_buttons[0].text()
+    assert app.page.rssi_plot._flag_text(1) == f"M01 {note.upper()}"
+    QTest.mouseClick(app.window.mark_button, Qt.MouseButton.LeftButton)
+    app.session.pump()
+    assert app.page.rssi_plot.marker_numbers() == (1, 2)
+    assert app.page.fec_plot.marker_numbers() == (1, 2)
     (path,) = (app.data / "sessions").iterdir()
     lines = [json.loads(line) for line in path.read_text().splitlines()]
-    assert [line["data"]["number"] for line in lines if line["kind"] == "marker"] == [1]
+    markers = [line["data"] for line in lines if line["kind"] == "marker"]
+    assert [(m["number"], m["note"]) for m in markers] == [(1, None), (1, note), (2, None)]
+
+
+def test_the_stream_band_shows_every_stream(panel: MakePanel) -> None:
+    app = panel("clean")
+    app.play()
+    shown = dict(app.page.stream_texts())
+    assert {view.stream_id for view in app.snaps[-1].link.streams} <= set(shown) | {
+        name for name in shown if name.endswith("\N{HORIZONTAL ELLIPSIS}")
+    }
+    assert len(shown) == min(len(app.snaps[-1].link.streams), 5)
+    app.server.stop()
+    app.session.pump()
+    assert {state for _, state in app.page.stream_texts()} <= {"DISCONNECTED", "STALE"}
 
 
 def test_main_refuses_to_run_as_root(
