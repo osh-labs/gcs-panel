@@ -1,4 +1,4 @@
-"""Demo parts: the fake's names, a client that runs the helper in-process, and no transport."""
+"""Demo parts: the fake's names, a client that runs the helper in-process, and a fake air unit."""
 
 from __future__ import annotations
 
@@ -8,11 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from gcspanel.airunit.types import Connection, ReadFiles
 from gcspanel.clock import FakeClock
 from gcspanel.config import load_config
 from gcspanel.control.readback import read_ground_state
 from gcspanel.control.types import Action
 from gcspanel.sim import ground
+from gcspanel.sim.airunit import FakeAirUnit
 from gcspanel.sim.demo import DemoParts, demo_parts
 
 
@@ -26,7 +28,9 @@ def test_demo_parts(tmp_path: Path, fake_clock: FakeClock, monkeypatch: pytest.M
     parts = demo_parts(cfg, clock=fake_clock)
 
     assert [f.name for f in fields(DemoParts)] == ["cfg", "readers", "client", "transport"]
-    assert parts.transport is None
+    assert isinstance(parts.transport, FakeAirUnit)
+    result = parts.transport.run(ReadFiles())
+    assert (result.connection, result.exit_status) == (Connection.CONNECTED, 0)
     pre = parts.cfg.preflight
     assert (pre.worker_service, pre.module, pre.driver, pre.power_param, pre.interface_glob) == (
         ground.WORKER_SERVICE,
