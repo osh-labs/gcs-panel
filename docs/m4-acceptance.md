@@ -45,7 +45,7 @@ against simulator:
 - A power change ends with the value read from the file as the primary number and the ground note
   below it.
 - Restore after a power change returns the earlier value. Restore of a backup that holds channel 132
-  is refused with the reason (O13).
+  ends FAILED at the read step with the reason, before any write (O13, Ref F.4).
 - Armed heartbeats: the gate shows BLOCKED, every control is disabled, and no remote operation runs.
 - No heartbeat and a last known ARMED state: BLOCKED with the reason, and no remote operation runs.
   After a DISARMED heartbeat and then silence, a change is permitted after the confirmation (O12).
