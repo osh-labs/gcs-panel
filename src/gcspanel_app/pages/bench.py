@@ -662,6 +662,8 @@ def _banner_lines(bench: BenchSnapshot, armed: ArmedView | None) -> list[str]:
     alarm = not bench.log_ok
     if alarm and change == LOG_TEXT:
         change = None  # the alarm line says it
+    if not bench.configured and read == REASON_NOT_CONFIGURED:
+        read = None  # the not-configured lines say it
     blocks: list[str] = []
     if change is not None and change == read:
         blocks.append(f"Changes and reading disabled: {change}")
