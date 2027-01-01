@@ -19,7 +19,7 @@ Merge S10, S15 as they finish; then S13.
 | S4 | Root helper (M3) | 2 | opus | R2-fable | verified | claude/affectionate-hawking-kyc6ma--S4 | 756a609 | 756a609 | pass | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
-| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S7 | 0f6f222 | 0f6f222 | pass | Review pass; two minor defects sent back to the slice agent |
+| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S7 | 0f6f222 | fdad6c2 | pass | Review pass; two minor defects fixed in fdad6c2 |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S8 | 8196dd8 | 31b039b | pass | Review pass; two minor defects fixed in 31b039b |
 | S9 | Controls page (M3) | 3 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S9 | dda255e | dda255e | pass | |
 | S10 | Ground controls service (M3) | 4 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S10 | | | | |
