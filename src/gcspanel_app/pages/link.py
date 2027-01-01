@@ -568,9 +568,7 @@ class LinkPage(QWidget):
             (self.fec_plot, "fec_rec"),
         ):
             x, y = plots.series[name]
-            plot.set_series(
-                name, x, y, label=name, style_index=0, style=theme.series_style(name)
-            )
+            plot.set_series(name, x, y, label=name, style_index=0, style=theme.series_style(name))
         for plot in (self.rssi_plot, self.loss_plot, self.fec_plot):
             plot.set_markers(plots.markers)
 
@@ -592,9 +590,7 @@ class LinkPage(QWidget):
         session = None if rx is None else rx.session
         fec_type = None if session is None else session.fec_type
         best = None if view is None else view.best
-        antenna = (
-            theme.NO_VALUE if best is None else self._antenna_label(antenna_series(best)[0])
-        )
+        antenna = theme.NO_VALUE if best is None else self._antenna_label(antenna_series(best)[0])
         parts = [
             "SESSION",
             f"MCS {_number(link.mcs)}",
@@ -657,4 +653,3 @@ def _state_while_live(view: StreamView) -> RxState:
     return rx_state(
         connected=True, record=view.rx, age_s=0.0, stale_after_s=1.0, metrics=view.metrics
     )
-
