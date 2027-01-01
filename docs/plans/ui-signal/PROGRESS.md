@@ -14,7 +14,7 @@ Wait for S1 and S2, merge, then dispatch wave 2 (S3, S4, S5).
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Theme tokens and bundled font | 1 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S1 | | | | |
-| S2 | RSSI display range | 1 | sonnet | R0 | dispatched | claude/peaceful-edison-sthtfh--S2 | | | | |
+| S2 | RSSI display range | 1 | sonnet | R0 | verified | claude/peaceful-edison-sthtfh--S2 | 0038e11 | 0038e11 | pass | |
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | todo | | | | | |
 | S4 | Panels, labels, banner | 2 | opus | R2 | todo | | | | | |
 | S5 | Plot panel and signal meter | 2 | opus | R2 | todo | | | | | |
