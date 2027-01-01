@@ -3,11 +3,11 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 2 of 9   Max parallel: 3
+Current wave: 3 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S4, S5, S6 as they finish; then S7, S8, S9.
+Merge S7, S8, S9 as they finish; S4 Fable review pending.
 
 ## Slices
 
@@ -16,10 +16,10 @@ Merge S4, S5, S6 as they finish; then S7, S8, S9.
 | S1 | Configuration, rule tests, process guard | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S1 | 083a485 | 083a485 | pass | |
 | S2 | Shared types | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S2 | 919743d | 919743d | pass | |
 | S3 | Theme states and confirmation dialog | 1 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S3 | cadd058 | cadd058 | pass | S9, S18: read `dialog.hold_button` after `open_for`; it is a new object each time |
-| S4 | Root helper (M3) | 2 | opus | R2-fable | dispatched | claude/affectionate-hawking-kyc6ma--S4 | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
+| S4 | Root helper (M3) | 2 | opus | R2-fable | merged | claude/affectionate-hawking-kyc6ma--S4 | 756a609 | 756a609 | pass | R2-fable approved by the owner, 2027-01-01, for S4 only |
 | S5 | Fake ground system (M3) | 2 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S5 | 954b21b | 954b21b | pass | S7: the launcher raises ValueError for a non-launch argv. S13: name constants are in `sim/ground.py` |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S6 | adb50ad | adb50ad | pass | |
-| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | todo | | | | | |
+| S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S7 | | | | |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S8 | | | | |
 | S9 | Controls page (M3) | 3 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S9 | | | | |
 | S10 | Ground controls service (M3) | 4 | opus | R2 | todo | | | | | |
@@ -44,7 +44,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 | Wave end | Command (targets) | SHA | Result |
 |----------|-------------------|-----|--------|
 | 1 | `tests/core/test_config.py tests/core/test_repo_rules.py tests/core/test_process_guard.py tests/core/control/test_types_contract.py tests/core/airunit/test_types_contract.py` | aabde8d | pass (343) |
-| 2 | `tests/core/control/test_helper.py tests/core/control/test_interlock.py` | | |
+| 2 | `tests/core/control/test_helper.py tests/core/control/test_interlock.py` | 756a609 | pass (352) |
 | 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | | |
 | 4 | `tests/core/control/test_service.py` | | |
 | 5 | `tests/core/test_engine_contract.py` | | |
@@ -93,3 +93,5 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 Slice and integrator branches stay local and are not pushed: this session may push only the integration branch
 - 2027-01-01 S2 reported running on the 5.6 model: wave 1 was dispatched before the new agent definitions loaded. Its work is kept. Later dispatches report their model
 - 2027-01-01 S6: `decide` also blocks a DISARMED view whose last known state is ARMED. Ref E.2 row 3 and the S6 test line disagree for that input; the stricter reading was built. The R2 review found that the tracker cannot produce that view, so no real vehicle state changes
+- 2027-01-01 S4 review run on Fable, as approved (O17)
+- 2027-01-01 S4 choices the plan left open (review pending): `state` is null when a run stops before any system command; a `modprobe -r` timeout also restarts the service and reports TIMEOUT; an index with a leading zero or `+` gives USAGE
