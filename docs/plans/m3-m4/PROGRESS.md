@@ -31,7 +31,7 @@ Merge S21; then S23 and S22; then final integration.
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S16 | d6d81e2 | d6d81e2 | pass | |
 | S17 | Bench service (M4) | 6 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | c13d42b | pass | Three blocking findings fixed in c13d42b; re-review pass |
 | S18 | Bench page (M4) | 6 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | 3ef73c2 | pass | Stale dialog finding fixed in 3ef73c2; re-review pass |
-| S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S19 | 0edcda9 | 0edcda9 | pass | Merges first in wave 7: M3 checkpoint |
+| S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S19 | 0edcda9 | 0edcda9 | pass | Merges first in wave 7: M3 checkpoint |
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S20 | af02027 | af02027 | pass | Reviewed (pass) before merge |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S21 | | | | |
 | S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | todo | | | | | |
