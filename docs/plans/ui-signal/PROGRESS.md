@@ -7,7 +7,7 @@ Current wave: 6 of 6   Max parallel: 3
 
 ## Next step
 
-Merge INT-5, INT-6, S13. Run test_window.py. Apply D3. Then final integration.
+INT-9 (pictures and checks), then the full suite (INT mode final), then stop for owner review.
 
 ## Slices
 
@@ -31,8 +31,8 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Integration
 
-- [ ] All slices merged
-- [ ] Deferred items applied
+- [x] All slices merged
+- [x] Deferred items applied
 - [ ] Full suite run: SHA ______ result ______
 - [ ] Pictures of every page and state sent to the owner (not committed)
 - [ ] Stopped for owner review
@@ -59,8 +59,9 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-3: Deferred D2 fixed, 54 passed.
 - INT-5: `test_window.py` was slow, not hung: test windows were never deleted, so setup grew with each test. Fixture fixed; one stale Telemetry assertion updated. Merged 380deb1: 77 passed, 1 failed in 108 s (the failure is INT-7).
 - INT-6: Deferred D4, last known state kept visible, 540e735.
-- INT-7 dispatched: `test_window.py` disconnected-Controls fails at 380deb1.
+- INT-7: the failure was timing in the test (the feed timer fired during the size check); the test now stops the timer. 78 passed on its branch.
 - INT-8: Deferred D3, comment reworded.
+- INT-9 dispatched: PLAN.md 6.3 steps 3 to 6 (pictures, larger window, timing, page strings), before the full suite so that fixes are inside it.
 - INT-4: S5 segfault. Cause older than S5: `PlotPanel._group` made each panel reference itself, so the garbage collector could free a shown, parentless panel during its own paint. Now weak references. Merged with S5 in 561bb8d; 168 passed, including the wave 2 contract run of `tests/gui/widgets`.
 
 ## Decisions
