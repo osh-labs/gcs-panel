@@ -18,7 +18,7 @@ Finish the S6 review. Merge S8 first, then S9, S10, and run test_window.py. Then
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S3 | 1fd3748 | ab912fb | pass | R2 pass; fixed by INT-1; see Deferred D2 |
 | S4 | Panels, labels, banner | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S4 | de7bfb7 | de7bfb7 | pass | R2 pass |
 | S5 | Plot panel and signal meter | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S5 | 561bb8d | 561bb8d | pass | fixed by INT-4; R2 pass; see Deferred D3 |
-| S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S6 | 5e985a2 | b00cb3f | pass | R2 review running |
+| S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S6 | 5e985a2 | b00cb3f | pass | R2 pass |
 | S7 | Settings page and export dialog | 3 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S7 | b00cb3f | b00cb3f | pass | R1 pass |
 | S8 | Link page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S8 | | | | |
 | S9 | Preflight page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S9 | | | | |
