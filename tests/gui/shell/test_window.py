@@ -1,19 +1,46 @@
 from __future__ import annotations
 
+import os
+import subprocess
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
+from gcspanel.airunit.types import (
+    AirFiles,
+    BenchOp,
+    BenchSnapshot,
+    Connection,
+)
 from gcspanel.clock import FakeClock
 from gcspanel.config import LoadedConfig, load_config
-from gcspanel.engine import CheckView, Engine, EngineSnapshot
+from gcspanel.control.interlock import decide
+from gcspanel.control.types import (
+    Action,
+    ControlsSnapshot,
+    GroundState,
+    GroundView,
+    LauncherView,
+)
+from gcspanel.engine import (
+    CheckView,
+    Command,
+    Engine,
+    EngineSnapshot,
+    LaunchApp,
+    RunBench,
+    RunControl,
+    SetBenchActive,
+    SetControlsActive,
+    SetManual,
+)
 from gcspanel.mavlink.types import (
     ArmedState,
     ArmedView,
@@ -38,12 +65,16 @@ from gcspanel.wfb.model import (
     best_antenna,
 )
 from gcspanel_app import theme
-from gcspanel_app.app import build_window
+from gcspanel_app.app import build_window, main
+from gcspanel_app.pages import bench as bench_module
+from gcspanel_app.pages.bench import BenchPage
+from gcspanel_app.pages.controls import NOT_AVAILABLE, ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.pages.telemetry import TelemetryPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow
+from gcspanel_app.widgets import HoldButton
 
 TELEMETRY_PAGE_PX = 581  # height that the telemetry page needs at the minimum window size
 
@@ -152,6 +183,39 @@ def telemetry(state: ArmedState = ArmedState.ARMED, age_s: float | None = 0.4) -
     return TelemetrySnapshot(armed, inspector, True, "127.0.0.1:14551", 160)
 
 
+def controls(armed: ArmedView | None, ground_age_s: float = 1.2) -> ControlsSnapshot:
+    ground = GroundState("active", 2, 1, "monitor", 165, 1000.0, 1_800_000_000.0)
+    return ControlsSnapshot(
+        locked=False,
+        lock_text="",
+        demo=True,
+        permits={action.value: decide(action, armed) for action in Action},
+        ground=GroundView(ground, ground_age_s, False),
+        busy=None,
+        last=None,
+        power_presets=(1, 20),
+        log_ok=True,
+        launchers=(
+            LauncherView("qgc", "QGroundControl", True, ""),
+            LauncherView("viewer", "Video viewer", False, "not installed"),
+        ),
+    )
+
+
+def controls_page(window: MainWindow) -> ControlsPage:
+    (page,) = (
+        window.stack.widget(n)
+        for n in range(window.stack.count())
+        if isinstance(window.stack.widget(n), ControlsPage)
+    )
+    assert isinstance(page, ControlsPage)
+    return page
+
+
+def offers_controls(page: ControlsPage) -> bool:
+    return bool(page.findChildren(HoldButton)) and not page._unavailable.isVisibleTo(page)
+
+
 def armed_badge(window: MainWindow) -> tuple[str, str]:
     badge = window.strip.armed_badge
     assert badge is not None
@@ -206,21 +270,257 @@ def assert_fits(window: QWidget) -> None:
             assert child.width() >= 48 and child.height() >= 48, child.text()
 
 
-def test_builds_with_three_pages_and_settings(window: MainWindow) -> None:
+def test_builds_with_five_pages_and_settings(window: MainWindow) -> None:
     window.show()
     assert [button.text() for button in window.page_buttons.buttons()] == [
         "Link",
         "Preflight",
         "Telemetry",
+        "Controls",
+        "Bench",
         "Settings",
     ]
+    assert window.stack.count() == 6
     assert isinstance(window.stack.currentWidget(), LinkPage)
     click(tab(window, "Preflight"))
     assert isinstance(window.stack.currentWidget(), PreflightPage)
     click(tab(window, "Telemetry"))
     assert isinstance(window.stack.currentWidget(), TelemetryPage)
+    click(tab(window, "Controls"))
+    assert isinstance(window.stack.currentWidget(), ControlsPage)
+    click(tab(window, "Bench"))
+    assert isinstance(window.stack.currentWidget(), BenchPage)
     click(tab(window, "Settings"))
     assert window.stack.currentWidget() is window.settings_view
+
+
+def test_the_window_has_a_controls_page_connected_to_the_session(
+    window: MainWindow, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    posted: list[Command] = []
+    monkeypatch.setattr(session, "_post", posted.append)
+    window.show()
+    page = controls_page(window)
+    assert "Controls" in [button.text() for button in window.page_buttons.buttons()]
+    click(tab(window, "Controls"))
+    page.actionRequested.emit("set-power", 0, False)
+    page.actionRequested.emit("link-start", -1, True)
+    page.launchRequested.emit("qgc")
+    click(tab(window, "Settings"))
+    assert [c for c in posted if not isinstance(c, SetControlsActive)] == [
+        RunControl(Action.SET_POWER, 0, False),
+        RunControl(Action.LINK_START, None, True),
+        LaunchApp("qgc"),
+    ]
+    active = [c.active for c in posted if isinstance(c, SetControlsActive)]
+    assert active[0] is True and active[-1] is False
+
+
+def test_a_snapshot_with_controls_reaches_the_page(window: MainWindow, snap: MakeSnapshot) -> None:
+    page = controls_page(window)
+    assert page._unavailable.text() == NOT_AVAILABLE
+    assert not offers_controls(page)
+    value = telemetry(ArmedState.DISARMED)
+    ctrl = controls(value.armed)
+    window.apply(replace(snap(), telemetry=value, controls=ctrl))
+    assert page._controls == ctrl
+    assert page._armed == value.armed
+    assert offers_controls(page)
+    window.apply(replace(snap(), telemetry=None, controls=controls(None)))
+    assert page._armed is None
+
+
+def test_the_ground_view_ages_while_the_engine_is_silent(
+    window: MainWindow, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window._feed_timer.stop()
+    silent = SilentFor(0.0)
+    monkeypatch.setattr(window, "_since_snapshot", silent)
+    page = controls_page(window)
+    value = telemetry(ArmedState.DISARMED)
+    window.apply(replace(snap(), telemetry=value, controls=controls(value.armed, 1.2)))
+    silent.seconds = 1.0
+    window.check_feed()
+    assert page._controls is not None and page._controls.ground is not None
+    assert page._controls.ground.age_s == pytest.approx(2.2)
+    assert not page._controls.ground.stale
+    silent.seconds = 2.0  # the ground view passes its limit of 3 s
+    window.check_feed()
+    assert page._controls is not None and page._controls.ground is not None
+    assert page._controls.ground.stale
+    silent.seconds = 3.1  # the engine is silent for longer than the stream limit
+    window.check_feed()
+    assert page._controls is None
+    assert page._unavailable.isVisibleTo(page) and page._unavailable.text() == NOT_AVAILABLE
+    assert not offers_controls(page)
+
+
+def test_engine_failure_leaves_no_control(
+    window: MainWindow, session: Session, snap: MakeSnapshot
+) -> None:
+    value = telemetry(ArmedState.DISARMED)
+    window.apply(replace(snap(), telemetry=value, controls=controls(value.armed)))
+    page = controls_page(window)
+    assert offers_controls(page)
+    session.failed.emit("RuntimeError")
+    assert page._controls is None
+    assert not offers_controls(page)
+
+
+def test_settings_show_ground_controls_as_locked(window: MainWindow) -> None:
+    assert "Ground controls: tested against simulator (locked)" in window.settings_view.lines
+
+
+def bench(files_age_s: float = 1.5, connection_age_s: float = 1.0) -> BenchSnapshot:
+    files = AirFiles(
+        wfb={"channel": "165", "driver_txpower_override": "1"},
+        telemetry={"router": "mavfwd", "channels": "8"},
+        hidden=3,
+        channel=165,
+        power_index=1,
+        has_backup=True,
+        backup_channel=165,
+        backup_power_index=1,
+        uptime_s=120.0,
+        read_mono=1000.0,
+        read_utc=1_800_000_000.0,
+    )
+    return BenchSnapshot(
+        locked=False,
+        lock_text="",
+        demo=True,
+        configured=True,
+        gate=decide(Action.SET_POWER, telemetry(ArmedState.DISARMED).armed),
+        props_off=True,
+        connection=Connection.CONNECTED,
+        connection_age_s=connection_age_s,
+        files=files,
+        files_age_s=files_age_s,
+        files_stale=False,
+        busy=None,
+        last=None,
+        channel_allowlist=(165,),
+        power_allowlist=(1, 20),
+        log_ok=True,
+    )
+
+
+def bench_page(window: MainWindow) -> BenchPage:
+    (page,) = (
+        window.stack.widget(n)
+        for n in range(window.stack.count())
+        if isinstance(window.stack.widget(n), BenchPage)
+    )
+    assert isinstance(page, BenchPage)
+    return page
+
+
+def test_the_bench_page_follows_controls_and_is_connected_to_the_session(
+    window: MainWindow, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    posted: list[Command] = []
+    monkeypatch.setattr(session, "_post", posted.append)
+    window.show()
+    titles = [button.text() for button in window.page_buttons.buttons()]
+    assert titles.index("Bench") == titles.index("Controls") + 1
+    page = bench_page(window)
+    click(tab(window, "Bench"))
+    page.readRequested.emit()
+    page.changeRequested.emit("set-channel", 165)
+    page.changeRequested.emit("unknown", 1)
+    page.restoreRequested.emit()
+    page.propsToggled.emit(True)
+    click(tab(window, "Settings"))
+    assert [c for c in posted if not isinstance(c, SetBenchActive)] == [
+        RunBench(BenchOp.READ),
+        RunBench(BenchOp.SET_CHANNEL, 165),
+        RunBench(BenchOp.RESTORE),
+        SetManual("props_off", True),
+    ]
+    active = [c.active for c in posted if isinstance(c, SetBenchActive)]
+    assert active[0] is True and active[-1] is False
+
+
+def test_a_snapshot_with_bench_data_reaches_the_page(
+    window: MainWindow, snap: MakeSnapshot
+) -> None:
+    page = bench_page(window)
+    assert page._unavailable.text() == bench_module.NOT_AVAILABLE
+    value = telemetry(ArmedState.DISARMED)
+    data = bench()
+    window.apply(replace(snap(), telemetry=value, bench=data))
+    assert page._bench == data
+    assert page._armed == value.armed
+    assert not page._unavailable.isVisibleTo(page)
+    window.apply(replace(snap(), telemetry=None, bench=None))
+    assert page._bench is None and page._armed is None
+    assert page._unavailable.isVisibleTo(page)
+
+
+def test_the_air_files_age_while_the_engine_is_silent(
+    window: MainWindow, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window._feed_timer.stop()
+    silent = SilentFor(0.0)
+    monkeypatch.setattr(window, "_since_snapshot", silent)
+    page = bench_page(window)
+    value = telemetry(ArmedState.DISARMED)
+    window.apply(replace(snap(), telemetry=value, bench=bench(1.5, 1.0)))
+    silent.seconds = 1.0
+    window.check_feed()
+    assert page._bench is not None
+    assert page._bench.files_age_s == pytest.approx(2.5)
+    assert page._bench.connection_age_s == pytest.approx(2.0)
+    assert not page._bench.files_stale
+    silent.seconds = 2.0  # the files pass their limit of 3 s
+    window.check_feed()
+    assert page._bench is not None and page._bench.files_stale
+    silent.seconds = 3.1  # the engine is silent for longer than the stream limit
+    window.check_feed()
+    assert page._bench is None
+    assert page._unavailable.isVisibleTo(page)
+    assert page._unavailable.text() == bench_module.NOT_AVAILABLE
+
+
+def test_engine_failure_leaves_no_bench_data(
+    window: MainWindow, session: Session, snap: MakeSnapshot
+) -> None:
+    window.apply(replace(snap(), telemetry=telemetry(ArmedState.DISARMED), bench=bench()))
+    page = bench_page(window)
+    assert page._bench is not None
+    session.failed.emit("RuntimeError")
+    assert page._bench is None
+    assert page._unavailable.isVisibleTo(page)
+
+
+def test_settings_show_the_air_unit_as_locked(window: MainWindow) -> None:
+    assert "Air unit: tested against simulator (locked)" in window.settings_view.lines
+
+
+def test_main_demo(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, themed: None
+) -> None:
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the demo starts no process")
+
+    monkeypatch.setattr(subprocess, "Popen", refuse)
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
+    titles: list[str] = []
+
+    def look() -> None:
+        titles.extend(
+            widget.windowTitle()
+            for widget in QApplication.topLevelWidgets()
+            if isinstance(widget, MainWindow) and widget.isVisible()
+        )
+
+    QTimer.singleShot(50, look)
+    assert main(["--demo", "--windowed", "--exit-after", "0.2"]) == 0
+    assert "GCS Panel (DEMO)" in titles
 
 
 def test_no_telemetry_page_or_badge_when_mavlink_is_disabled(
@@ -230,8 +530,8 @@ def test_no_telemetry_page_or_badge_when_mavlink_is_disabled(
     window = build_window(replace(cfg, config=config), session)
     qtbot.addWidget(window)
     titles = [button.text() for button in window.page_buttons.buttons()]
-    assert titles == ["Link", "Preflight", "Settings"]
-    assert window.stack.count() == 3
+    assert titles == ["Link", "Preflight", "Controls", "Bench", "Settings"]
+    assert window.stack.count() == 5
     window.apply(replace(snap(), telemetry=telemetry()))
     assert window.strip.armed_badge is None
 
@@ -506,7 +806,9 @@ def test_the_window_notices_a_silent_engine_by_itself(
     qtbot.waitUntil(lambda: window.strip.badge.state_text() == "STALE", timeout=1000)
 
 
-@pytest.mark.parametrize("title", ["Link", "Preflight", "Telemetry", "Settings"])
+@pytest.mark.parametrize(
+    "title", ["Link", "Preflight", "Telemetry", "Controls", "Bench", "Settings"]
+)
 @pytest.mark.parametrize("case", ["mismatch", "stale", "disconnected", "failed"])
 def test_sizes_and_no_clipping_at_the_minimum_size(
     window: MainWindow,
@@ -533,7 +835,8 @@ def test_sizes_and_no_clipping_at_the_minimum_size(
     )
     live = replace(live, host="h" * 64, preflight=tuple(check(name) for name in CHECK_IDS))
     for value in (telemetry(ArmedState.DISARMED, 4.9), telemetry(ArmedState.UNKNOWN, None), None):
-        window.apply(replace(live, telemetry=value))
+        armed = None if value is None else value.armed
+        window.apply(replace(live, telemetry=value, controls=controls(armed), bench=bench()))
         if case == "failed":
             session.failed.emit("A" * 60)
         assert_fits(window)

@@ -1,7 +1,7 @@
 ---
 name: slice-reviewer
 description: Read-only review of one merged slice diff against the slice's acceptance criteria.
-model: sonnet
+model: claude-sonnet-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash
 maxTurns: 20

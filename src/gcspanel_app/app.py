@@ -13,6 +13,8 @@ from PySide6.QtWidgets import QApplication
 from gcspanel.config import LoadedConfig, load_config
 from gcspanel.engine import build_engine
 from gcspanel_app import theme
+from gcspanel_app.pages.bench import BenchPage
+from gcspanel_app.pages.controls import ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.pages.telemetry import TelemetryPage
@@ -27,6 +29,10 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     pages = [PageSpec("Link", link), PageSpec("Preflight", preflight)]
     if cfg.config.mavlink.enabled:
         pages.append(PageSpec("Telemetry", TelemetryPage(cfg.config)))
+    controls = ControlsPage(cfg.config)
+    pages.append(PageSpec("Controls", controls))
+    bench = BenchPage(cfg.config)
+    pages.append(PageSpec("Bench", bench))
     window = MainWindow(cfg, session, pages)
 
     link.markRequested.connect(session.mark)
@@ -35,6 +41,14 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     link.exportRequested.connect(window.open_export)
     preflight.manualToggled.connect(session.set_manual)
     preflight.activeChanged.connect(session.set_preflight_active)
+    controls.actionRequested.connect(session.run_control)
+    controls.launchRequested.connect(session.launch_app)
+    controls.activeChanged.connect(session.set_controls_active)
+    bench.readRequested.connect(session.bench_read)
+    bench.changeRequested.connect(session.bench_change)
+    bench.restoreRequested.connect(session.bench_restore)
+    bench.propsToggled.connect(lambda value: session.set_manual("props_off", value))
+    bench.activeChanged.connect(session.set_bench_active)
 
     # The name of the current session file is known from the first snapshot on.
     link.export_button.setEnabled(False)
@@ -50,6 +64,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--exit-after", type=float, metavar="SECONDS", help="close the window after this time"
     )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="run the ground controls against a simulated system; nothing is changed",
+    )
     args = parser.parse_args(argv)
     if os.geteuid() == 0:
         print("gcspanel-gui: refusing to run as root", file=sys.stderr)
@@ -61,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         app = QApplication(sys.argv[:1])
     theme.apply_theme(app)
     try:
-        engine = build_engine(loaded.config)
+        engine = build_engine(loaded.config, demo=args.demo)
     except OSError as error:
         reason = error.strerror or type(error).__name__
         print(f"gcspanel-gui: cannot create the session log: {reason}", file=sys.stderr)
@@ -69,6 +88,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     session = Session(engine, loaded.config)
     try:
         window = build_window(loaded, session)
+        if args.demo:
+            window.setWindowTitle("GCS Panel (DEMO)")
         session.start()
         if args.windowed:
             window.show()

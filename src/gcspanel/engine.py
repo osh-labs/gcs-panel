@@ -6,11 +6,19 @@ import platform
 import queue
 import threading
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
+from gcspanel.airunit.service import BenchService
+from gcspanel.airunit.transport import SshTransport
+from gcspanel.airunit.types import BenchOp, BenchOutcome, BenchSnapshot, Transport
 from gcspanel.clock import Clock, SystemClock
-from gcspanel.config import Config, data_dir
+from gcspanel.config import Config, air_unit_configured, data_dir
+from gcspanel.control.actionlog import ActionLog
+from gcspanel.control.client import HelperClient
+from gcspanel.control.launch import AppLauncher
+from gcspanel.control.service import GroundControls
+from gcspanel.control.types import Action, ControlsSnapshot, Outcome
 from gcspanel.mavlink.armed import ArmedTracker, LastKnownStore
 from gcspanel.mavlink.decoder import MavDecoder
 from gcspanel.mavlink.inspector import Inspector
@@ -18,11 +26,19 @@ from gcspanel.mavlink.listener import MavListener
 from gcspanel.mavlink.types import ArmedState, ArmedView, MavMessage, TelemetrySnapshot
 from gcspanel.monitor import LinkMonitor, LinkSnapshot
 from gcspanel.recorder import SessionRecorder
+from gcspanel.sim.demo import demo_parts
 from gcspanel.system.checks import CheckResult, LinkFacts, run_checks
 from gcspanel.system.readers import Readers, SystemReaders
 from gcspanel.wfb.client import StatsClient
 
-MANUAL_CHECKS: tuple[str, ...] = ("antennas",)
+MANUAL_CHECKS: tuple[str, ...] = ("antennas", "props_off")
+PROPS_OFF = "props_off"  # follows the bench service, which resets it when its gate blocks
+
+# Outcomes after which an action is over; each one gets one `control` event in the session log.
+_FINAL = frozenset({Outcome.CONFIRMED, Outcome.NOT_CONFIRMED, Outcome.FAILED, Outcome.REFUSED})
+# Bench outcomes after which an operation is over; each one gets one `bench` event.
+_BENCH_FINAL = frozenset(set(BenchOutcome) - {BenchOutcome.RUNNING})
+_REFRESH_S = 1.0  # at most one launcher port read per second
 
 
 @dataclass(frozen=True)
@@ -36,7 +52,8 @@ class CheckView:
 class EngineSnapshot:
     """`preflight` is empty until the first run is complete.
 
-    `telemetry` is `None` when it is disabled in the configuration.
+    `telemetry` is `None` when it is disabled in the configuration. `controls` is `None` when
+    the engine has no ground controls service, and `bench` when it has no bench service.
     """
 
     link: LinkSnapshot
@@ -45,6 +62,8 @@ class EngineSnapshot:
     manual: Mapping[str, bool]
     host: str  # display only; never logged
     telemetry: TelemetrySnapshot | None = None
+    controls: ControlsSnapshot | None = None
+    bench: BenchSnapshot | None = None
 
 
 @dataclass(frozen=True)
@@ -74,7 +93,46 @@ class SetManual:
     value: bool
 
 
-Command = Mark | SetNote | SetWindow | SetPreflightActive | SetManual
+@dataclass(frozen=True)
+class RunControl:
+    action: Action
+    index: int | None = None
+    override: bool = False
+
+
+@dataclass(frozen=True)
+class SetControlsActive:
+    active: bool
+
+
+@dataclass(frozen=True)
+class LaunchApp:
+    name: str
+
+
+@dataclass(frozen=True)
+class RunBench:
+    op: BenchOp
+    value: int | None = None
+
+
+@dataclass(frozen=True)
+class SetBenchActive:
+    active: bool
+
+
+Command = (
+    Mark
+    | SetNote
+    | SetWindow
+    | SetPreflightActive
+    | SetManual
+    | RunControl
+    | SetControlsActive
+    | LaunchApp
+    | RunBench
+    | SetBenchActive
+)
 
 
 class _Telemetry:
@@ -153,8 +211,15 @@ class Engine:
         readers: Readers,
         listener: MavListener | None = None,
         armed_store: LastKnownStore | None = None,
+        controls: GroundControls | None = None,
+        apps: AppLauncher | None = None,
+        bench: BenchService | None = None,
     ) -> None:
-        """The engine closes `client`, `recorder`, and `listener`. No listener: no telemetry."""
+        """The engine closes `client`, `recorder`, `listener`, `controls`, and `bench`.
+
+        No listener: no telemetry. No `controls`: no ground controls, and `apps` is not used.
+        No `bench`: no air unit operations, and the `props_off` check stays false.
+        """
         self._cfg = cfg
         self._clock = clock
         self._client = client
@@ -167,7 +232,19 @@ class Engine:
             )
         self._host = platform.node()
         self._data_path = str(data_dir(cfg))
-        self._commands: queue.SimpleQueue[Command] = queue.SimpleQueue()
+        # Each command with the monotonic time of its post.
+        self._commands: queue.SimpleQueue[tuple[Command, float]] = queue.SimpleQueue()
+        self._controls = controls
+        self._apps = apps
+        self._controls_active = False
+        self._last_refresh: float | None = None
+        # RunControl commands of this step, held until this step's armed view exists.
+        self._held: list[tuple[RunControl, float]] = []
+        self._reported: int | None = None  # the number of the last action with a `control` event
+        self._bench = bench
+        # RunBench commands of this step, held like RunControl.
+        self._held_bench: list[tuple[RunBench, float]] = []
+        self._bench_reported: int | None = None  # the last operation with a `bench` event
         self._manual = dict.fromkeys(MANUAL_CHECKS, False)
         self._active = False
         self._results: tuple[CheckResult, ...] = ()
@@ -179,12 +256,15 @@ class Engine:
 
     def post(self, command: Command) -> None:
         """Queue a command for the next `step`. One with an unknown id or value has no effect."""
-        self._commands.put(command)
+        self._commands.put((command, self._clock.monotonic()))
 
     def step(self, timeout_s: float = 0.1) -> EngineSnapshot:
         """Apply commands, wait at most `timeout_s` for data, and return the state.
 
         A connection attempt may take up to `wfb.connect_timeout_s` instead.
+
+        The order is a safety rule: a `RunControl` or `RunBench` is held until the telemetry of
+        this step has been received, and is then requested with the armed view of this step.
         """
         self._apply_commands()
         for event in self._client.poll(timeout_s):
@@ -194,25 +274,40 @@ class Engine:
         link = self._monitor.tick()
         self._collect_preflight()
         self._start_preflight(link)
-        telemetry = self._telemetry
+        telemetry = None
+        if self._telemetry is not None:
+            telemetry = self._telemetry.snapshot(link.t_mono, link.t_utc)
+        armed = None if telemetry is None else telemetry.armed
+        controls = self._step_controls(armed)
+        bench = self._step_bench(armed, link)
         return EngineSnapshot(
             link=link,
             preflight=tuple(self._check_view(result, link.t_mono) for result in self._results),
             preflight_active=self._active,
             manual=MappingProxyType(dict(self._manual)),
             host=self._host,
-            telemetry=None if telemetry is None else telemetry.snapshot(link.t_mono, link.t_utc),
+            telemetry=telemetry,
+            controls=controls,
+            bench=bench,
         )
 
     def close(self) -> None:
         """Apply the remaining commands, then end the connection and the session log.
 
-        Does not wait for a preflight run in progress. Its thread cannot keep the process alive.
+        Queued and held `RunControl`, `RunBench`, and `LaunchApp` commands are discarded: no
+        helper, no remote operation, and no application starts during shutdown. Does not
+        wait for a preflight run in progress. Its thread cannot keep the process alive.
         """
         if self._closed:
             return
-        self._apply_commands()
         self._closed = True
+        self._apply_commands()
+        self._held.clear()
+        self._held_bench.clear()
+        if self._controls is not None:
+            self._controls.close()
+        if self._bench is not None:
+            self._bench.close()
         self._client.close()
         if self._telemetry is not None:
             self._telemetry.close()
@@ -221,13 +316,31 @@ class Engine:
     def _apply_commands(self) -> None:
         while True:
             try:
-                command = self._commands.get_nowait()
+                command, posted = self._commands.get_nowait()
             except queue.Empty:
                 return
-            self._apply(command)
+            self._apply(command, posted)
 
-    def _apply(self, command: Command) -> None:
+    def _apply(self, command: Command, posted: float) -> None:
         match command:
+            case RunControl() if not self._closed and self._controls is not None:
+                self._held.append((command, posted))
+            case RunBench() if not self._closed and self._bench is not None:
+                self._held_bench.append((command, posted))
+            case SetBenchActive(active) if self._bench is not None:
+                self._bench.set_active(active)
+            case SetControlsActive(active) if self._controls is not None:
+                self._controls.set_active(active)
+                if active and not self._controls_active:
+                    self._last_refresh = None  # read the ports at once
+                self._controls_active = active
+            case LaunchApp(name) if not self._closed and self._apps is not None:
+                started, _reason = self._apps.start(name)
+                self._monitor.record(
+                    lambda rec: rec.write_event(
+                        self._clock.utc(), "launch", name=name, started=started
+                    )
+                )
             case Mark():
                 self._monitor.mark()
             case SetNote(number, note):
@@ -237,11 +350,73 @@ class Engine:
             case SetPreflightActive(active):
                 self._active = active
             case SetManual(check_id, value):
-                if self._manual.get(check_id, value) != value:
-                    self._manual[check_id] = value
-                    self._monitor.record(
-                        lambda rec: rec.write_check(self._clock.utc(), check_id, value)
-                    )
+                if check_id == PROPS_OFF:
+                    if self._bench is None:
+                        return  # without a bench service the check stays false
+                    self._bench.set_props_off(value)
+                self._set_manual(check_id, value)
+
+    def _set_manual(self, check_id: str, value: bool) -> None:
+        if self._manual.get(check_id, value) != value:
+            self._manual[check_id] = value
+            self._monitor.record(lambda rec: rec.write_check(self._clock.utc(), check_id, value))
+
+    def _step_bench(self, armed: ArmedView | None, link: LinkSnapshot) -> BenchSnapshot | None:
+        bench = self._bench
+        if bench is None:
+            return None
+        held, self._held_bench = self._held_bench, []
+        now = self._clock.monotonic()
+        for command, posted in held:
+            bench.request(command.op, command.value, armed, age_s=now - posted)
+        snapshot = bench.tick(armed, link)
+        # The service resets the check when its gate blocks; the engine shows what it holds.
+        self._set_manual(PROPS_OFF, snapshot.props_off)
+        last = snapshot.last
+        if (
+            last is not None
+            and last.outcome in _BENCH_FINAL
+            and last.number != self._bench_reported
+        ):
+            self._bench_reported = last.number
+            t_utc = self._clock.utc()
+            number, op, outcome = last.number, last.op.value, last.outcome.value
+            self._monitor.record(
+                lambda rec: rec.write_event(
+                    t_utc, "bench", number=number, action=op, outcome=outcome
+                )
+            )
+        return snapshot
+
+    def _step_controls(self, armed: ArmedView | None) -> ControlsSnapshot | None:
+        controls = self._controls
+        if controls is None:
+            return None
+        held, self._held = self._held, []
+        now = self._clock.monotonic()
+        for command, posted in held:
+            controls.request(
+                command.action, command.index, command.override, armed, age_s=now - posted
+            )
+        snapshot = controls.tick(armed)
+        last = snapshot.last
+        if last is not None and last.outcome in _FINAL and last.number != self._reported:
+            self._reported = last.number
+            t_utc = self._clock.utc()
+            number, action, outcome = last.number, last.action.value, last.outcome.value
+            self._monitor.record(
+                lambda rec: rec.write_event(
+                    t_utc, "control", number=number, action=action, outcome=outcome
+                )
+            )
+        if self._apps is None:
+            return snapshot
+        if self._controls_active and (
+            self._last_refresh is None or now - self._last_refresh >= _REFRESH_S
+        ):
+            self._last_refresh = now
+            self._apps.refresh()
+        return replace(snapshot, launchers=self._apps.views())
 
     def _collect_preflight(self) -> None:
         try:
@@ -286,8 +461,15 @@ class Engine:
         return CheckView(result, age, age > self._cfg.preflight.stale_after_s)
 
 
-def build_engine(cfg: Config, *, clock: Clock | None = None, record: bool = True) -> Engine:
+def build_engine(
+    cfg: Config, *, clock: Clock | None = None, record: bool = True, demo: bool = False
+) -> Engine:
     """An engine for the configured service and this computer.
+
+    With `demo`, the ground controls run against a simulated ground system and the bench
+    against a simulated air unit (O15): no helper process, no remote command, and no
+    application can start. The engine's own readers stay real. Without `demo`, an `SshTransport`
+    exists only when the air unit is configured.
 
     Raises `OSError` when the data directory or the session file cannot be created.
     """
@@ -300,6 +482,28 @@ def build_engine(cfg: Config, *, clock: Clock | None = None, record: bool = True
     if cfg.mavlink.enabled:
         listener = MavListener(cfg.mavlink.listen_host, cfg.mavlink.listen_port, clock=clock)
         armed_store = LastKnownStore(directory / "state" / "armed.json")
+    readers = SystemReaders(timeout_s=cfg.preflight.command_timeout_s)
+    log = ActionLog(directory, clock=clock)
+    # The bench has its own handle on the same append-only file: each service writes from its
+    # own worker thread, and one line is one write.
+    bench_log = ActionLog(directory, clock=clock)
+    apps: AppLauncher | None = None
+    if demo:
+        parts = demo_parts(cfg, clock=clock)
+        controls = GroundControls(
+            parts.cfg, clock=clock, readers=parts.readers, client=parts.client, log=log, demo=True
+        )
+        bench = BenchService(
+            parts.cfg, clock=clock, transport=parts.transport, log=bench_log, demo=True
+        )
+    else:
+        client = HelperClient(cfg.controls.launch, timeout_s=cfg.controls.helper_timeout_s)
+        controls = GroundControls(cfg, clock=clock, readers=readers, client=client, log=log)
+        apps = AppLauncher(cfg.launch, clock=clock, readers=readers)
+        transport: Transport | None = None
+        if air_unit_configured(cfg):
+            transport = SshTransport(cfg.air_unit)
+        bench = BenchService(cfg, clock=clock, transport=transport, log=bench_log)
     return Engine(
         cfg,
         clock=clock,
@@ -312,7 +516,10 @@ def build_engine(cfg: Config, *, clock: Clock | None = None, record: bool = True
             connect_timeout_s=cfg.wfb.connect_timeout_s,
         ),
         recorder=recorder,
-        readers=SystemReaders(timeout_s=cfg.preflight.command_timeout_s),
+        readers=readers,
         listener=listener,
         armed_store=armed_store,
+        controls=controls,
+        apps=apps,
+        bench=bench,
     )

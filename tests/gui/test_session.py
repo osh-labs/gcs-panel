@@ -9,13 +9,20 @@ from pathlib import Path
 import pytest
 from pytestqt.qtbot import QtBot
 
+from gcspanel.airunit.types import BenchOp
 from gcspanel.clock import FakeClock
 from gcspanel.config import Config, load_config
+from gcspanel.control.types import Action
 from gcspanel.engine import (
     Command,
     Engine,
     EngineSnapshot,
+    LaunchApp,
     Mark,
+    RunBench,
+    RunControl,
+    SetBenchActive,
+    SetControlsActive,
     SetManual,
     SetNote,
     SetPreflightActive,
@@ -125,6 +132,60 @@ def test_methods_post_commands(engine: FakeEngine, make: MakeSession) -> None:
         SetPreflightActive(True),
         SetManual("antennas", True),
     ]
+
+
+def test_control_methods_post_commands(engine: FakeEngine, make: MakeSession) -> None:
+    session = make(engine, False)
+    session.run_control("link-restart", -1, False)
+    session.run_control("set-power", 2, False)
+    session.run_control("reload-driver", -1, True)
+    session.set_controls_active(True)
+    session.set_controls_active(False)
+    session.launch_app("qgc")
+    assert engine.posted == [
+        RunControl(Action.LINK_RESTART, None, False),
+        RunControl(Action.SET_POWER, 2, False),
+        RunControl(Action.RELOAD_DRIVER, None, True),
+        SetControlsActive(True),
+        SetControlsActive(False),
+        LaunchApp("qgc"),
+    ]
+
+
+@pytest.mark.parametrize("text", ["", "LINK-START", "reboot", "link-start "])
+def test_an_unknown_action_posts_nothing(engine: FakeEngine, make: MakeSession, text: str) -> None:
+    session = make(engine, False)
+    session.run_control(text, -1, False)
+    assert engine.posted == []
+
+
+def test_bench_methods_post_commands(engine: FakeEngine, make: MakeSession) -> None:
+    session = make(engine, False)
+    session.bench_read()
+    session.bench_change("set-power", 20)
+    session.bench_change("set-channel", 165)
+    session.bench_restore()
+    session.set_bench_active(True)
+    session.set_bench_active(False)
+    session.set_manual("props_off", True)
+    assert engine.posted == [
+        RunBench(BenchOp.READ),
+        RunBench(BenchOp.SET_POWER, 20),
+        RunBench(BenchOp.SET_CHANNEL, 165),
+        RunBench(BenchOp.RESTORE),
+        SetBenchActive(True),
+        SetBenchActive(False),
+        SetManual("props_off", True),
+    ]
+
+
+@pytest.mark.parametrize("text", ["", "SET-POWER", "set-power ", "reboot", "read", "restore"])
+def test_an_unknown_bench_change_posts_nothing(
+    engine: FakeEngine, make: MakeSession, text: str
+) -> None:
+    session = make(engine, False)
+    session.bench_change(text, 1)
+    assert engine.posted == []
 
 
 def test_threaded_snapshots_arrive_on_the_gui_thread(

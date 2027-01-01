@@ -3,6 +3,10 @@
 An unknown state is never reported as disarmed. A stored state that cannot be trusted loads as
 ARMED, so that a damaged file cannot release a control that an armed vehicle must block.
 
+The first save also creates a marker beside the state file (its name plus `.seen`). A missing
+state file next to a marker loads as ARMED with `store_error`, so a removed file does not read
+as "never seen".
+
 Known gap: on a disk that became read-only, an old DISARMED file can be neither replaced nor
 invalidated. The view reports `store_error` while the panel runs, but a restart loads that file.
 """
@@ -34,6 +38,7 @@ class LastKnownStore:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._marker = path.with_name(path.name + ".seen")
 
     def load(self) -> LastKnown:
         """Never raises. Only a missing file means "never seen"."""
@@ -45,16 +50,31 @@ class LastKnownStore:
                 return _UNTRUSTED
             t_utc = float(t_utc)
         except FileNotFoundError:
-            return _NEVER_SEEN
+            return self._missing()
         except (OSError, ValueError, TypeError, LookupError, OverflowError, RecursionError):
             return _UNTRUSTED
         return LastKnown(state, t_utc) if math.isfinite(t_utc) else _UNTRUSTED
 
+    def _missing(self) -> LastKnown:
+        """A missing state file is "never seen" only when no save ever created the marker."""
+        try:
+            os.lstat(self._marker)
+        except FileNotFoundError:
+            return _NEVER_SEEN
+        except (OSError, ValueError):
+            pass  # The marker cannot be checked, so the missing file cannot be trusted.
+        return _UNTRUSTED
+
     def save(self, state: ArmedState, t_utc: float) -> None:
-        """Replace the file atomically. Raises `OSError` on failure and keeps the old file."""
+        """Replace the file atomically. Raises `OSError` on failure and keeps the old file.
+
+        The marker is created first, when it is absent, so that no state file exists without it.
+        """
         if state is ArmedState.UNKNOWN:
             raise ValueError("UNKNOWN is not a state a heartbeat can report")
         self._path.parent.mkdir(parents=True, exist_ok=True)
+        if not os.path.lexists(self._marker):
+            self._marker.touch()
         temporary = self._path.with_name(self._path.name + ".tmp")
         with temporary.open("w", encoding="utf-8") as file:
             json.dump({"state": state.value, "t_utc": t_utc}, file)
@@ -75,7 +95,7 @@ class LastKnownStore:
             with self._path.open("wb") as file:
                 os.fsync(file.fileno())
         except OSError:
-            # Removal is second best, because a missing file loads as UNKNOWN and not as ARMED.
+            # Removal is second best: a missing file loads as ARMED only while the marker exists.
             if self.load().state is ArmedState.DISARMED:
                 self._path.unlink()
 

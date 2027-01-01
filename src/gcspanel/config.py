@@ -38,7 +38,56 @@ _ANY_NUMBER = {
     "preflight.battery_warn_pct",
     "preflight.disk_warn_mb",
 }
-_PORTS = {"wfb.port", "sim.wfb_port", "sim.mavlink_port", "mavlink.listen_port"}
+_PORTS = {
+    "wfb.port",
+    "sim.wfb_port",
+    "sim.mavlink_port",
+    "mavlink.listen_port",
+    "launch.video_port",
+    "air_unit.port",
+}
+# Lowest and highest accepted number, for a key or for each item of a list.
+_RANGES: dict[str, tuple[int, int | None]] = {
+    "controls.power_presets": (1, 63),
+    "controls.hold_ms": (500, None),
+    "controls.override_hold_ms": (500, None),
+    "air_unit.channel_allowlist": (1, 177),
+    "air_unit.power_allowlist": (1, 63),
+}
+# Lists that may be empty, with a sample item that declares the item type. Any other list takes
+# the item type from its first item.
+_MAY_BE_EMPTY: dict[str, str | int] = {
+    "launch.qgc_command": "",
+    "launch.viewer_command": "",
+    "air_unit.ssh_options": "",
+    "air_unit.power_allowlist": 0,
+}
+_COMMANDS = {"launch.qgc_command", "launch.viewer_command"}
+
+# Text keys, or the items of text lists, that must match a pattern in full.
+_REMOTE_FILE = (r"(?!.*\.\.)/[A-Za-z0-9._/-]+", "must be an absolute path of plain characters")
+_KEY_FILE = (r"((~?/)\S+)?", "must be empty, or an absolute or ~/ path without white space")
+_DISPLAY_KEY = (r"[a-z0-9_]+", "must hold only a-z, 0-9, and _")
+_PATTERNS = {
+    "controls.launch": (r"pkexec|sudo", 'must be "pkexec" or "sudo"'),
+    "air_unit.user": (r"[a-z_][a-z0-9_-]*", "must be a plain user name"),
+    "air_unit.identity_file": _KEY_FILE,
+    "air_unit.known_hosts_file": _KEY_FILE,
+    "air_unit.ssh_options": (
+        r"(HostKeyAlgorithms|PubkeyAcceptedAlgorithms|KexAlgorithms|Ciphers|MACs)"
+        r"=[A-Za-z0-9@.,+-]+",
+        "must be an algorithm option as Name=value",
+    ),
+    "air_unit.wfb_file": _REMOTE_FILE,
+    "air_unit.telemetry_file": _REMOTE_FILE,
+    "air_unit.display_keys_wfb": _DISPLAY_KEY,
+    "air_unit.display_keys_telemetry": _DISPLAY_KEY,
+}
+_DISPLAY_KEYS = {"air_unit.display_keys_wfb", "air_unit.display_keys_telemetry"}
+_SECRET_NAME = re.compile(r"key|pass|secret|psk|token|ssid|link_id", re.IGNORECASE)
+
+# Site values that must not appear on the screen.
+_HIDDEN = {"air_unit.host", "air_unit.identity_file", "air_unit.known_hosts_file"}
 
 
 @dataclass(frozen=True)
@@ -117,6 +166,48 @@ class MavlinkConfig:
 
 
 @dataclass(frozen=True)
+class ControlsConfig:
+    launch: str
+    power_presets: tuple[int, ...]
+    readback_interval_s: float
+    stale_after_s: float
+    helper_timeout_s: float
+    confirm_timeout_s: float
+    command_max_age_s: float
+    hold_ms: int
+    override_hold_ms: int
+
+
+@dataclass(frozen=True)
+class LaunchConfig:
+    qgc_command: tuple[str, ...]
+    viewer_command: tuple[str, ...]
+    video_port: int
+    settle_s: float
+
+
+@dataclass(frozen=True)
+class AirUnitConfig:
+    host: str
+    port: int
+    user: str
+    identity_file: str
+    known_hosts_file: str
+    ssh_options: tuple[str, ...]
+    wfb_file: str
+    telemetry_file: str
+    display_keys_wfb: tuple[str, ...]
+    display_keys_telemetry: tuple[str, ...]
+    channel_allowlist: tuple[int, ...]
+    power_allowlist: tuple[int, ...]
+    connect_timeout_s: float
+    command_timeout_s: float
+    reboot_timeout_s: float
+    poll_interval_s: float
+    link_wait_s: float
+
+
+@dataclass(frozen=True)
 class ValidationConfig:
     link_monitor: str
     telemetry: str
@@ -133,6 +224,9 @@ class Config:
     paths: PathsConfig
     sim: SimConfig
     mavlink: MavlinkConfig
+    controls: ControlsConfig
+    launch: LaunchConfig
+    air_unit: AirUnitConfig
     validation: ValidationConfig
 
 
@@ -216,12 +310,18 @@ def data_dir(cfg: Config, env: Mapping[str, str] | None = None) -> Path:
 
 
 def config_rows(cfg: Config) -> tuple[tuple[str, str], ...]:
-    """Every setting as a dotted key and display text, in definition order."""
-    return tuple(
-        (f"{section.name}.{key.name}", _display(getattr(getattr(cfg, section.name), key.name)))
-        for section in fields(cfg)
-        for key in fields(getattr(cfg, section.name))
-    )
+    """Every setting as a dotted key and display text, in definition order.
+
+    The address and the key files of the air unit are shown only as "(set)".
+    """
+    rows = []
+    for section in fields(cfg):
+        values = getattr(cfg, section.name)
+        for key in fields(values):
+            name = f"{section.name}.{key.name}"
+            text = _display(getattr(values, key.name))
+            rows.append((name, "(set)" if text and name in _HIDDEN else text))
+    return tuple(rows)
 
 
 def validation_status(cfg: Config) -> tuple[FeatureStatus, ...]:
@@ -236,6 +336,17 @@ def validation_status(cfg: Config) -> tuple[FeatureStatus, ...]:
         else:
             result.append(FeatureStatus(group, False, f"stage {_STAGES[group]} passed {day}"))
     return tuple(result)
+
+
+def is_locked(cfg: Config, group: str) -> bool:
+    """Whether the hardware validation lock holds `group`. KeyError for an unknown group."""
+    return {status.group: status.locked for status in validation_status(cfg)}[group]
+
+
+def air_unit_configured(cfg: Config) -> bool:
+    """Whether the address and both key files of the air unit are set."""
+    unit = cfg.air_unit
+    return bool(unit.host and unit.identity_file and unit.known_hosts_file)
 
 
 def _home(env: Mapping[str, str]) -> Path:
@@ -272,12 +383,16 @@ def _merge(values: _Sections, data: dict[str, Any], origin: str, warnings: list[
 def _problem(name: str, value: Any, current: Any) -> str | None:
     """Why `value` cannot replace `current`, or None. `current` supplies the expected type."""
     if isinstance(current, list):
-        if not isinstance(value, list) or not value:
-            return "must be a non-empty list"
+        may_be_empty = name in _MAY_BE_EMPTY
+        if not isinstance(value, list) or not (value or may_be_empty):
+            return "must be a list" if may_be_empty else "must be a non-empty list"
+        sample = _MAY_BE_EMPTY[name] if may_be_empty else current[0]
         for item in value:
-            problem = _problem(name, item, current[0])
+            problem = _problem(name, item, sample)
             if problem:
                 return f"item {problem}"
+        if name in _COMMANDS and value and not value[0].startswith("/"):
+            return "must start with the absolute path of a program"
         return None
     if isinstance(current, bool):
         return None if isinstance(value, bool) else "must be true or false"
@@ -294,6 +409,10 @@ def _problem(name: str, value: Any, current: Any) -> str | None:
         return "must fit in 64 bits"
     if name in _PORTS and not 1 <= value <= 65535:
         return "must be a port from 1 to 65535"
+    if name in _RANGES:
+        low, high = _RANGES[name]
+        if value < low or (high is not None and value > high):
+            return f"must be at least {low}" if high is None else f"must be from {low} to {high}"
     if name not in _ANY_NUMBER and value <= 0:
         return "must be above zero"
     return None
@@ -302,6 +421,14 @@ def _problem(name: str, value: Any, current: Any) -> str | None:
 def _text_problem(name: str, value: str) -> str | None:
     if name == "mavlink.listen_host" and not _is_ipv4_loopback(value):
         return "must be an IPv4 loopback address"
+    if name == "air_unit.host" and value and not _is_ip_address(value):
+        return "must be empty or an IP address"
+    if name in _PATTERNS:
+        pattern, problem = _PATTERNS[name]
+        if re.fullmatch(pattern, value) is None:
+            return problem
+    if name in _DISPLAY_KEYS and _SECRET_NAME.search(value):
+        return "must not name a secret"
     section, _, group = name.partition(".")
     if section == "validation" and value and _validation_day(group, value) is None:
         return f'must be "stage{_STAGES[group]}:YYYY-MM-DD"'
@@ -313,6 +440,14 @@ def _is_ipv4_loopback(value: str) -> bool:
         return ipaddress.IPv4Address(value).is_loopback
     except ValueError:
         return False
+
+
+def _is_ip_address(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return "%" not in value  # an IPv6 scope names an interface and may hold any character
 
 
 def _validation_day(group: str, value: str) -> str | None:
@@ -345,6 +480,9 @@ def _build(values: _Sections) -> Config:
         paths=section(PathsConfig, "paths"),
         sim=section(SimConfig, "sim"),
         mavlink=section(MavlinkConfig, "mavlink"),
+        controls=section(ControlsConfig, "controls"),
+        launch=section(LaunchConfig, "launch"),
+        air_unit=section(AirUnitConfig, "air_unit"),
         validation=section(ValidationConfig, "validation"),
     )
 

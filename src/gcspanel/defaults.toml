@@ -69,6 +69,54 @@ log_position = false
 log_ring = 500
 max_rows = 512
 
+[controls]
+# How the root helper is started: "pkexec" or "sudo".
+launch = "pkexec"
+# Power index presets. The tracked value changes only by owner decision.
+power_presets = [1]
+readback_interval_s = 2.0
+stale_after_s = 3.0
+# The longest run of the helper is 70 s.
+helper_timeout_s = 90.0
+confirm_timeout_s = 15.0
+# A command that waited longer than this is dropped.
+command_max_age_s = 2.0
+# Press-and-hold times, at least 500.
+hold_ms = 1000
+override_hold_ms = 2000
+
+[launch]
+# Program and arguments. The program is an absolute path. Empty: not configured.
+qgc_command = []
+viewer_command = []
+video_port = 5600
+settle_s = 5.0
+
+[air_unit]
+# Set host, identity_file, and known_hosts_file in local configuration only.
+# The host is an IP address. Names are not looked up.
+host = ""
+port = 22
+user = "root"
+identity_file = ""
+known_hosts_file = ""
+# Algorithm options for an old SSH server, each "Name=value".
+ssh_options = []
+# File and key names are [SOURCE: owner's record], not observed by this project.
+wfb_file = "/etc/wfb.conf"
+telemetry_file = "/etc/telemetry.conf"
+# Only these keys are shown. A name that looks like a secret is refused.
+display_keys_wfb = ["channel", "driver_txpower_override"]
+display_keys_telemetry = ["router", "channels"]
+# The tracked allowlists change only by owner decision.
+channel_allowlist = [165]
+power_allowlist = []
+connect_timeout_s = 5.0
+command_timeout_s = 15.0
+reboot_timeout_s = 90.0
+poll_interval_s = 3.0
+link_wait_s = 30.0
+
 [validation]
 # Empty: not validated on hardware. Set "stage<N>:YYYY-MM-DD" in local configuration only,
 # after the stage has passed. Each group accepts only its own stage: link_monitor 1, telemetry 2,

@@ -6,6 +6,15 @@
 | `m2-soak-<UTC date>.log` | Informational memory soak with `--mavlink`, tested against simulator |
 | `stage1-operator-sheet.md` | Draft checklist for the owner's check of the read-only monitor, M5 stage 1 |
 | `stage2-operator-sheet.md` | Draft checklist for the owner's check of telemetry, M5 stage 2 |
+| `stage3-operator-sheet.md` | Draft checklist for the owner's check of the ground controls, M5 stage 3 |
+| `stage4-operator-sheet.md` | Draft checklist for the owner's check of the air unit bench page, M5 stage 4 |
+
+## Demo mode
+
+`gcspanel-gui --demo` runs the Controls page and the Bench page against the fakes, behind a
+permanent "DEMO" banner (O15 of `docs/plans/m3-m4/PLAN.md`). It cannot reach the root helper or an
+air unit, and it changes nothing on the system. Use it to review both pages before the stage 3 and
+stage 4 checks. A demo run is not evidence for either stage.
 
 ## What may be stored here
 
