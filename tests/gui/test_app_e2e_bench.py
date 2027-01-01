@@ -502,7 +502,8 @@ def test_restore_of_a_backup_with_channel_132_is_refused_with_the_reason(
     panel.props_off()
     panel.confirm(panel.button("165"))
     assert panel.run_to_end().outcome is BenchOutcome.CONFIRMED
-    assert panel.bench().files is not None and panel.bench().files.backup_channel == 132
+    files = panel.bench().files
+    assert files is not None and files.backup_channel == 132
     if not panel.bench().props_off:
         panel.props_off()
     panel.confirm(panel.button(RESTORE_TEXT))
