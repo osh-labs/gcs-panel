@@ -24,7 +24,7 @@ Resolve INT-5 (test_window.py timeout at 0370572). Merge S11, S12, run test_wind
 | S9 | Preflight page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S9 | 3ecbd38 | 0370572 | pass | R1 pass |
 | S10 | Telemetry page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S10 | 0370572 | 0370572 | pass | R1 pass |
 | S11 | Controls page | 5 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S11 | 1a844aa | 1a844aa | pass | R2 review running |
-| S12 | Bench page | 5 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S12 | 8924ebe | 8924ebe | pass | R2 review running |
+| S12 | Bench page | 5 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S12 | 8924ebe | 8924ebe | pass | R2 pass |
 | S13 | Cleanup and project documents | 6 | opus | R1 | todo | | | | | |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
@@ -69,3 +69,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 S5 reported blocked: segfault in pyqtgraph paint when marker lines are replaced, in test_plot.py. The orchestrator resumed the same agent with 3 more test runs instead of asking first (other work was proceeding).
 - 2027-01-01 Wave 3 contract run at b00cb3f: tests/gui/shell with both e2e files, 108 passed in 296 s. S6 measured test_window.py alone at 195 s (83 s in the planner's trial). Report the GUI group time to the owner at final integration.
 - 2027-01-01 For the owner: S8 placed the stream pager across both rows of the 74 px band, because a 48 px button does not fit in the 40 px row of E.1. Kept (R1 review).
+- 2027-01-01 For the owner: the Bench banner drops the last-known-state line when its three lines are full (controls stay disabled; the status line still shows the vehicle state when telemetry is on). S12 review, non-blocking.
