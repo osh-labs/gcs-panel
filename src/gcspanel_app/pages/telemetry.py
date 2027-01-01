@@ -519,6 +519,8 @@ class _Columns(QWidget):
             label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         for label in (self.name, self.source, self.rate, self.when):
             layout.addWidget(label)
+        # A wider gap: the right-aligned AGE or TIME column ends next to the left-aligned fields.
+        layout.addSpacing(2 * theme.SPACING_PX)
         layout.addWidget(self.fields, 1)
 
     def labels(self) -> tuple[QLabel, ...]:
