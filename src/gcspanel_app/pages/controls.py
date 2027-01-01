@@ -86,7 +86,7 @@ class ControlsPage(QWidget):
         self._override_action: Action | None = None
         self._action_buttons: list[TouchButton] = []
         self._permit_badges: dict[Action, StateBadge] = {}
-        self._reasons: dict[Action, QLabel] = {}
+        self._reasons: dict[Action, _ElidedLabel] = {}
         self._power_requested: QLabel | None = None
         # Made for one opening and dropped after it closes, so that no hold button of the dialog
         # stays in the page while no override is offered.
@@ -300,7 +300,7 @@ class ControlsPage(QWidget):
                 warning = _label()
                 warning.setStyleSheet(f"color: {theme.ORANGE};")
                 warning.setText(STOP_WARNING)
-            self._add_row(grid, row, action, name, under_name=None, under_reason=warning)
+            self._add_row(grid, row, action, name, beside_badge=None, under_reason=warning)
             kind = _kind(action, _decision(controls, action))
             control: TouchButton
             if kind == "hold":
@@ -316,7 +316,7 @@ class ControlsPage(QWidget):
             _no_keyboard(control)
             if kind != "blocked":
                 self._action_buttons.append(control)
-            grid.addWidget(control, row, 2, Qt.AlignmentFlag.AlignLeft)
+            grid.addWidget(control, row, 1, Qt.AlignmentFlag.AlignLeft)
 
         power_row = len(LINK_ROWS)
         self._power_requested = _label()
@@ -325,7 +325,7 @@ class ControlsPage(QWidget):
             power_row,
             Action.SET_POWER,
             POWER_NAME,
-            under_name=self._power_requested,
+            beside_badge=self._power_requested,
             under_reason=None,
         )
         presets = QHBoxLayout()
@@ -346,8 +346,8 @@ class ControlsPage(QWidget):
                 self._action_buttons.append(button)
             presets.addWidget(button)
         presets.addStretch(1)
-        grid.addLayout(presets, power_row, 2)
-        grid.setColumnStretch(1, 1)
+        grid.addLayout(presets, power_row, 1)
+        grid.setColumnStretch(0, 1)
         self._actions_slot.addWidget(self._actions)
 
     def _add_row(
@@ -357,34 +357,42 @@ class ControlsPage(QWidget):
         action: Action,
         name: str,
         *,
-        under_name: QLabel | None,
+        beside_badge: QLabel | None,
         under_reason: QLabel | None,
     ) -> None:
-        """Name, then the permit with its reason on the line below it."""
+        """Name and permit on one line, the reason on the line below them.
+
+        The name shares the permit's column, so that the longest reason and the widest control
+        are the only two widths that add up. The reason is cut with an ellipsis only when even
+        that column is too narrow for it, so the row never widens the page.
+        """
         title = _label(bold=True)
         title.setText(name)
-        names = QVBoxLayout()
-        names.setSpacing(0)
-        names.addWidget(title)
-        if under_name is not None:
-            names.addWidget(under_name)
-        grid.addLayout(names, row, 0)
         badge = StateBadge()
-        reason = _label(dim=True)
+        badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        reason = _ElidedLabel(dim=True)
         self._permit_badges[action] = badge
         self._reasons[action] = reason
+        top = QHBoxLayout()
+        top.setSpacing(2 * theme.SPACING_PX)
+        top.addWidget(title)
+        top.addWidget(badge)
+        if beside_badge is not None:
+            top.addWidget(beside_badge)
+        top.addStretch(1)
         cell = QVBoxLayout()
         cell.setSpacing(0)
-        for widget in (badge, reason, under_reason):
-            if widget is not None:
-                cell.addWidget(widget)
-        grid.addLayout(cell, row, 1)
+        cell.addLayout(top)
+        cell.addWidget(reason)
+        if under_reason is not None:
+            cell.addWidget(under_reason)
+        grid.addLayout(cell, row, 0)
 
     def _update_actions(self, controls: ControlsSnapshot) -> None:
         for action, badge in self._permit_badges.items():
             decision = _decision(controls, action)
             badge.set_state(decision.permit.value)
-            self._reasons[action].setText(decision.reason)
+            self._reasons[action].show_text(decision.reason)
         usable = controls.busy is None and controls.log_ok
         for button in self._action_buttons:  # blocked controls stay disabled
             button.setEnabled(usable)
