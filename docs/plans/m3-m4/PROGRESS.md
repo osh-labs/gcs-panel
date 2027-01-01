@@ -3,21 +3,21 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 1 of 9   Max parallel: 3
+Current wave: 2 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S1, S2, S3 as they finish, then wave 1 contract tests.
+Merge S4, S5, S6 as they finish; S1 review pending.
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Configuration, rule tests, process guard | 1 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S1 | | | | |
+| S1 | Configuration, rule tests, process guard | 1 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S1 | 083a485 | 083a485 | pass | |
 | S2 | Shared types | 1 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S2 | 919743d | 919743d | pass | |
 | S3 | Theme states and confirmation dialog | 1 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S3 | cadd058 | cadd058 | pass | S9, S18: read `dialog.hold_button` after `open_for`; it is a new object each time |
-| S4 | Root helper (M3) | 2 | opus | R2-fable | todo | | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
-| S5 | Fake ground system (M3) | 2 | opus | R1 | todo | | | | | |
+| S4 | Root helper (M3) | 2 | opus | R2-fable | dispatched | claude/affectionate-hawking-kyc6ma--S4 | | | | R2-fable approved by the owner, 2027-01-01, for S4 only |
+| S5 | Fake ground system (M3) | 2 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S5 | | | | |
 | S6 | Interlock and last-known marker (M3) | 2 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S6 | | | | |
 | S7 | Helper client, read-back, action log (M3) | 3 | opus | R2 | todo | | | | | |
 | S8 | Air unit operations and file reader (M4) | 3 | opus | R2 | todo | | | | | |
