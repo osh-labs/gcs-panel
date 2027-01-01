@@ -3,11 +3,11 @@
 Plan: docs/plans/m3-m4/PLAN.md
 Integration branch: claude/affectionate-hawking-kyc6ma   Base: main, after the M1 and M2 pull request merged (PLAN.md P0)
 Updated: 2027-01-01 by orchestrator (preflight)
-Current wave: 5 of 9   Max parallel: 3
+Current wave: 6 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S13 and the S18 fix; then S16, S20.
+Merge S16, S20 and the S18 fix; then S19, S21.
 
 ## Slices
 
@@ -25,14 +25,14 @@ Merge S13 and the S18 fix; then S16, S20.
 | S10 | Ground controls service (M3) | 4 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S10 | 80e0827 | 64f34cf | pass | Early-read confirm finding fixed in 64f34cf; re-review pass |
 | S11 | Application launcher (M3) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S11 | 0710196 | 0710196 | pass | Dropped first if the session is cut |
 | S12 | Fake air unit (M4) | 4 | opus | R1 | verified | claude/affectionate-hawking-kyc6ma--S12 | 6aed120 | 6aed120 | pass | |
-| S13 | Ground controls in the engine (M3) | 5 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S13 | | | | |
+| S13 | Ground controls in the engine (M3) | 5 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S13 | cb6e01b | cb6e01b | pass | |
 | S14 | SSH transport (M4) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S14 | 6064f63 | 6064f63 | pass | |
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | eb7ccb0 | pass | Sudoers staging finding fixed in eb7ccb0; re-review pass |
-| S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
+| S16 | Ground controls in the shell (M3) | 6 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S16 | | | | |
 | S17 | Bench service (M4) | 6 | opus | R2 | merged | claude/affectionate-hawking-kyc6ma--S17 | 203f800 | 203f800 | pass | |
 | S18 | Bench page (M4) | 6 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | ef59ec2 | pass | Review BLOCKING: an open dialog can show old file values; sent back to the slice agent |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | todo | | | | | Merges first in wave 7: M3 checkpoint |
-| S20 | Bench page in the engine (M4) | 7 | opus | R2 | todo | | | | | |
+| S20 | Bench page in the engine (M4) | 7 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S20 | | | | |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | todo | | | | | |
 | S22 | M4 acceptance tests and documents (M4) | 9 | opus | R1 | todo | | | | | |
 | S23 | Project documents | 8 | sonnet | R0 | todo | | | | | O1 to O19 are all confirmed; brief names any later change |
@@ -47,7 +47,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 | 2 | `tests/core/control/test_helper.py tests/core/control/test_interlock.py` | 756a609 | pass (352) |
 | 3 | `tests/core/control/test_helper_with_fake.py tests/core/airunit/test_ops.py` | 0f6f222 | pass (112) |
 | 4 | `tests/core/control/test_service.py` | 80e0827 | pass (47) |
-| 5 | `tests/core/test_engine_contract.py` | | |
+| 5 | `tests/core/test_engine_contract.py` | cb6e01b | pass (9) |
 | 6 | `tests/core/airunit/test_service.py` | 203f800 | pass (45) |
 | 7 | `tests/core/test_engine_contract.py` | | |
 
