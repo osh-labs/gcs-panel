@@ -7,7 +7,7 @@ Current wave: 5 of 9   Max parallel: 3
 
 ## Next step
 
-Merge S13, S17, S18 as they finish; then S16, S20.
+Merge S13, S17 as they finish; then S16, S20.
 
 ## Slices
 
@@ -30,7 +30,7 @@ Merge S13, S17, S18 as they finish; then S16, S20.
 | S15 | Helper packaging templates and firewall proposal (M3) | 5 | opus | R2 | verified | claude/affectionate-hawking-kyc6ma--S15 | 7216a40 | eb7ccb0 | pass | Sudoers staging finding fixed in eb7ccb0; re-review pass |
 | S16 | Ground controls in the shell (M3) | 6 | opus | R1 | todo | | | | | |
 | S17 | Bench service (M4) | 6 | opus | R2 | dispatched | claude/affectionate-hawking-kyc6ma--S17 | | | | |
-| S18 | Bench page (M4) | 6 | opus | R1 | dispatched | claude/affectionate-hawking-kyc6ma--S18 | | | | |
+| S18 | Bench page (M4) | 6 | opus | R1 | merged | claude/affectionate-hawking-kyc6ma--S18 | ef59ec2 | ef59ec2 | pass | |
 | S19 | M3 acceptance tests and documents (M3) | 7 | opus | R1 | todo | | | | | Merges first in wave 7: M3 checkpoint |
 | S20 | Bench page in the engine (M4) | 7 | opus | R2 | todo | | | | | |
 | S21 | Bench page in the shell (M4) | 8 | opus | R1 | todo | | | | | |
@@ -99,3 +99,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 S6: `decide` also blocks a DISARMED view whose last known state is ARMED. Ref E.2 row 3 and the S6 test line disagree for that input; the stricter reading was built. The R2 review found that the tracker cannot produce that view, so no real vehicle state changes
 - 2027-01-01 S4 review run on Fable, as approved (O17)
 - 2027-01-01 S4 choices the plan left open : `state` is null when a run stops before any system command; a `modprobe -r` timeout also restarts the service and reports TIMEOUT; an index with a leading zero or `+` gives USAGE
+- 2027-01-01 S23 is held until S21 is merged: its README text states that the Controls and Bench pages exist
