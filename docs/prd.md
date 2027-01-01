@@ -207,7 +207,7 @@ Built and accepted against the simulator. Hardware check in M5 stage 2: the owne
 | ID | Requirement | Pri |
 |---|---|---|
 | F-301 | Root helper with a fixed command list: `link-start`, `link-stop`, `link-restart`, `set-power <index>`, `reload-driver`. Installed root-owned outside any user-writable path. | M |
-| F-302 | The helper takes no interface, unit, module, or path argument. It finds the single adapter itself and refuses if there is not exactly one. The power index override is module-global, so it applies to every adapter using that driver. | M |
+| F-302 | The helper takes no interface, unit, module, or path argument. It finds the single adapter itself and refuses if there is not exactly one. The power index override is module-global, so it applies to every adapter using that driver. (2027-01-01, owner: `reload-driver` refuses when there is more than one adapter and requires exactly one after the reload; `link-stop` needs none.) | M |
 | F-303 | The helper validates the power index against a root-owned allowlist file, shipped with the bench index only. It rejects 0 and anything outside 1 to 63. | M |
 | F-304 | Interlock per R2 on every link-affecting control, with the reason shown, following the matrix below. | M |
 | F-305 | Recovery override per R3 and the rules below. | M |
@@ -231,6 +231,7 @@ Override rules [PROPOSED]:
 - The dialog shows the last known state and its age (for example "last heartbeat: DISARMED, 14 min ago").
 - Last known ARMED persists across application restarts until a DISARMED heartbeat is seen.
 - Every use is logged.
+- (2027-01-01, owner) A missing last-known file beside an existing marker file loads as ARMED, so the override is not offered; both files are removed by hand to clear it.
 
 Known limitation: arming happens over the separate RC link, so a last-known DISARMED state can be out of date when the telemetry link is down. The override therefore depends on the operator's confirmation. The helper cannot see armed state, so the interlock is enforced in the unprivileged application only; the helper enforces the command list, the allowlist, and the adapter check.
 
@@ -244,11 +245,11 @@ Built and accepted against the simulator and the fake backend. The runtime power
 | ID | Requirement | Pri |
 |---|---|---|
 | F-401 | Reach the air unit over Ethernet by SSH with key authentication and a pinned host key. The address, key location, and host key come from local configuration. The panel stores no password. | M |
-| F-402 | Remote operations are a fixed list: read two configuration files, write one allowlisted key by a templated edit, restart or reboot by one fixed command, restore the panel's own backup. | M |
+| F-402 | Remote operations are a fixed list: read two configuration files, write one allowlisted key by a templated edit, restart or reboot by one fixed command, restore the panel's own backup. (2027-01-01, owner: restore is refused when the backup holds a channel or power value outside the allowlists.) | M |
 | F-403 | Display values from an allowlist of keys. The reader never returns key material. | M |
 | F-404 | Change transmit power index and channel (allowlist only) with backup, apply, read-back, and verify. Verify is a re-read of the file plus the link parameter observed on the ground side. | M |
 | F-405 | Never write the RC channel monitoring setting, never overwrite factory backups, never read or move key files. | M |
-| F-406 | Available only on the bench: the operator confirms props off, and the page is blocked if a vehicle heartbeat reports ARMED. A bench air unit with no flight controller has no heartbeat, so UNKNOWN is permitted here with the confirmation. | M |
+| F-406 | Available only on the bench: the operator confirms props off, and the page is blocked if a vehicle heartbeat reports ARMED. A bench air unit with no flight controller has no heartbeat, so UNKNOWN is permitted here with the confirmation. (2027-01-01, owner: also blocked while there is no heartbeat and the last known state is ARMED, or when telemetry is disabled; with no heartbeat and a last known state of DISARMED or never seen, changes need the propellers-off confirmation.) | M |
 
 | F-407 | Tested against a fake air unit: an SSH server in a container or a fake transport holding copies of the two configuration files in synthetic form. | M |
 | F-408 | The bench page is locked by default (F-501). | M |
