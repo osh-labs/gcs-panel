@@ -50,6 +50,16 @@ test process against `FakeGroundSystem`. They show, tested against simulator:
 - Tracked defaults: no action control, and no system command after any signal the page can emit.
 - The link badge and the armed badge of the status strip do not change with an action.
 
+## Final integration runs (information)
+
+- Full suite at 0e2d422, tested against simulator: gui group 211 s (a soak ran at the same time),
+  core group without PySide6 23 s. Together over the 3-minute CI budget of build plan 5.4; a
+  finding for the owner.
+- Helper under Python 3.14 with no arguments: one JSON line with `"code": "USAGE"`, exit 2.
+- Soak with `--mavlink`, 15 minutes after a 5-minute warmup, as an unprivileged user in the build
+  container: slope 0.483 MB per hour, 61 samples, RESULT PASS. Information only; not evidence for
+  N-4.
+
 ## Open gaps
 
 These stay open until M5 stage 3. None is closed by this milestone.
