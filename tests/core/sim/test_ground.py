@@ -116,7 +116,7 @@ def test_start_without_adapter_leaves_service_failed() -> None:
 
 def test_start_sets_monitor_mode_and_channel_and_keeps_power() -> None:
     system = FakeGroundSystem(service="inactive", power_index=7, channel=149)
-    assert system.mode == "managed" and system.channel is None
+    assert (system.mode, system.channel) == ("managed", None)
     assert run(system, "systemctl", "restart", UNIT) == (0, "")
     assert (system.mode, system.channel, system.power_index) == ("monitor", 149, 7)
     info = system.readers.run(("iw", "dev", "sim0", "info"))
