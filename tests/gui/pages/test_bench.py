@@ -335,6 +335,80 @@ def test_a_state_change_closes_the_dialog_without_an_action(
     assert seen == []
 
 
+@pytest.mark.parametrize(
+    ("text", "files"),
+    [
+        ("165", replace(FILES, channel=165)),
+        ("index 20", replace(FILES, power_index=20)),
+        ("165", None),
+    ],
+)
+def test_a_changed_read_value_closes_the_change_dialog(
+    qtbot: QtBot,
+    page: BenchPage,
+    seen: list[tuple[Any, ...]],
+    text: str,
+    files: AirFiles | None,
+) -> None:
+    show(page)
+    QTest.mouseClick(button(page, text), LEFT)
+    dialog = dialog_of(page)
+    QTest.mousePress(dialog.hold_button, LEFT)
+    show(page, files=files)
+    assert not dialog.isVisible()
+    qtbot.wait(2 * HOLD_MS)
+    assert seen == []
+
+
+def test_a_new_snapshot_with_the_same_values_keeps_the_dialog(
+    qtbot: QtBot, page: BenchPage, seen: list[tuple[Any, ...]]
+) -> None:
+    show(page)
+    QTest.mouseClick(button(page, "165"), LEFT)
+    dialog = dialog_of(page)
+    show(page, files_age_s=3.0, connection_age_s=2.0)
+    assert dialog.isVisible()
+    QTest.mousePress(dialog.hold_button, LEFT)
+    qtbot.waitUntil(lambda: bool(seen), timeout=1000)
+    assert seen == [("change", "set-channel", 165)]
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        replace(FILES, backup_channel=161),
+        replace(FILES, backup_power_index=20),
+        replace(FILES, channel=165),
+        replace(FILES, power_index=1),
+    ],
+)
+def test_changed_backup_or_read_values_close_the_restore_dialog(
+    qtbot: QtBot, page: BenchPage, seen: list[tuple[Any, ...]], files: AirFiles
+) -> None:
+    show(page)
+    QTest.mouseClick(button(page, RESTORE_TEXT), LEFT)
+    dialog = dialog_of(page)
+    QTest.mousePress(dialog.hold_button, LEFT)
+    show(page, files=files)
+    assert not dialog.isVisible()
+    assert page._dialog is None
+    qtbot.wait(2 * HOLD_MS)
+    assert seen == []
+
+
+def test_a_long_allowlist_is_paged(page: BenchPage, seen: list[tuple[Any, ...]]) -> None:
+    channels = tuple(range(149, 178, 4)) + (36, 40, 44, 48)
+    show(page, channel_allowlist=channels)
+    shown = [b.text() for b in change_buttons(page) if b.isVisible()]
+    assert shown == ["index 1", "index 20", "149", "153", "157", "161", "165", "169"]
+    nexts = buttons(page, "Next")
+    assert len(nexts) == 1
+    QTest.mouseClick(nexts[0], LEFT)
+    shown = [b.text() for b in change_buttons(page) if b.isVisible()]
+    assert shown == ["index 1", "index 20", "173", "177", "36", "40", "44", "48"]
+    assert seen == []
+
+
 def test_restore_opens_dialog_with_backup_values(
     qtbot: QtBot, page: BenchPage, seen: list[tuple[Any, ...]]
 ) -> None:
@@ -451,6 +525,7 @@ def test_sizes_and_no_clipping_at_minimum_size(page: BenchPage) -> None:
         {"demo": True, "log_ok": False, "last": last, "files_stale": True},
         {"gate": BLOCKED, "props_off": False, "last": last, "power_allowlist": ()},
         {"configured": False, "connection": Connection.NOT_CONFIGURED, "files": None},
+        {"channel_allowlist": tuple(range(1, 178, 8)), "power_allowlist": tuple(range(1, 64, 4))},
     ):
         page.apply_bench(snapshot(**changes), DISARMED)
         QApplication.processEvents()
