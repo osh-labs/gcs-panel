@@ -30,7 +30,6 @@ from gcspanel.airunit.types import (
     BenchResult,
     BenchSnapshot,
     ReadFiles,
-    Restore,
     SetKey,
 )
 from gcspanel.clock import FakeClock
@@ -494,7 +493,7 @@ def test_restore_after_a_power_change_returns_the_earlier_value(
     assert panel.page._power_read is not None and panel.page._power_read.text() == "5"
 
 
-def test_restore_of_a_backup_with_channel_132_is_refused_with_the_reason(
+def test_restore_of_a_backup_with_channel_132_fails_at_the_read_step_with_the_reason(
     make_panel: Callable[..., Panel],
 ) -> None:
     panel = make_panel(power_index=5)
@@ -506,13 +505,20 @@ def test_restore_of_a_backup_with_channel_132_is_refused_with_the_reason(
     assert files is not None and files.backup_channel == 132
     if not panel.bench().props_off:
         panel.props_off()
+    before = list(panel.fake.ops)
+    wfb_before = panel.fake.wfb_text
     panel.confirm(panel.button(RESTORE_TEXT))
     last = panel.run_to_end()
     assert last.op is BenchOp.RESTORE
-    assert last.outcome in {BenchOutcome.REFUSED, BenchOutcome.FAILED}
+    # Ref F.4: the read step checks the backup against the allowlists and ends FAILED (O13).
+    assert last.outcome is BenchOutcome.FAILED
     assert "132" in last.detail and "refused" in last.detail
     assert "132" in panel.page._result_detail.full_text
-    assert Restore() not in panel.fake.ops
+    assert [step.state for step in last.steps][0] == "failed"
+    # The read step issues one read and nothing else: no backup, write, restore, or restart.
+    assert panel.fake.ops[len(before) :] == [ReadFiles()]
+    assert panel.fake.ops[: len(before)] == before
+    assert panel.fake.wfb_text == wfb_before
     assert panel.fake.radio_channel == 165
 
 
