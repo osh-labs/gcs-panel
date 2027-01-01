@@ -3,11 +3,11 @@
 Plan: docs/plans/ui-signal/PLAN.md
 Integration branch: claude/peaceful-edison-sthtfh   Base: main
 Updated: 2027-01-01 by orchestrator
-Current wave: 3 of 6   Max parallel: 3
+Current wave: 4 of 6   Max parallel: 3
 
 ## Next step
 
-Merge S5 (then run the wave 2 contract tests), S6, S7. Then wave 4 (S8, S9, S10).
+Finish the S6 review. Merge S8 first, then S9, S10, and run test_window.py. Then wave 5 (S11, S12).
 
 ## Slices
 
@@ -18,11 +18,11 @@ Merge S5 (then run the wave 2 contract tests), S6, S7. Then wave 4 (S8, S9, S10)
 | S3 | Buttons, segments, icons, pager, dialog | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S3 | 1fd3748 | ab912fb | pass | R2 pass; fixed by INT-1; see Deferred D2 |
 | S4 | Panels, labels, banner | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S4 | de7bfb7 | de7bfb7 | pass | R2 pass |
 | S5 | Plot panel and signal meter | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S5 | 561bb8d | 561bb8d | pass | fixed by INT-4; R2 pass; see Deferred D3 |
-| S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S6 | | | | |
-| S7 | Settings page and export dialog | 3 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S7 | | | | |
-| S8 | Link page | 4 | opus | R1 | todo | | | | | |
-| S9 | Preflight page | 4 | opus | R1 | todo | | | | | |
-| S10 | Telemetry page | 4 | opus | R1 | todo | | | | | |
+| S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | merged | claude/peaceful-edison-sthtfh--S6 | 5e985a2 | b00cb3f | pass | R2 review running |
+| S7 | Settings page and export dialog | 3 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S7 | b00cb3f | b00cb3f | pass | R1 pass |
+| S8 | Link page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S8 | | | | |
+| S9 | Preflight page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S9 | | | | |
+| S10 | Telemetry page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S10 | | | | |
 | S11 | Controls page | 5 | opus | R2 | todo | | | | | |
 | S12 | Bench page | 5 | opus | R2 | todo | | | | | |
 | S13 | Cleanup and project documents | 6 | opus | R1 | todo | | | | | |
@@ -66,3 +66,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - 2027-01-01 The public members S4 added beyond Ref C (on Panel, Banner, ValueCell) may be used by later slices (orchestrator, S4 review).
 - 2027-01-01 For the owner: S3 added cancelling a hold when the button is disabled or hidden. Ref C says the cancel rules do not change. The change is stricter and has a test; kept (orchestrator, S3 review).
 - 2027-01-01 S5 reported blocked: segfault in pyqtgraph paint when marker lines are replaced, in test_plot.py. The orchestrator resumed the same agent with 3 more test runs instead of asking first (other work was proceeding).
+- 2027-01-01 Wave 3 contract run at b00cb3f: tests/gui/shell with both e2e files, 108 passed in 296 s. S6 measured test_window.py alone at 195 s (83 s in the planner's trial). Report the GUI group time to the owner at final integration.
