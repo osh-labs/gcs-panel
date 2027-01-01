@@ -1,13 +1,14 @@
-"""Main window: strip, stream row, page bar, pages, and footer."""
+"""Main window: navigation bar, status line, pages, marker sheet, and footer."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from PySide6.QtCore import QElapsedTimer, QSize, QTimer
+from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QRect, QSize, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QFrame,
     QHBoxLayout,
     QMainWindow,
     QStackedWidget,
@@ -31,12 +32,18 @@ from gcspanel_app.pages.telemetry import TelemetryPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell.export_dialog import ExportDialog
 from gcspanel_app.shell.footer import Footer
+from gcspanel_app.shell.marker_sheet import SHEET_PX, MarkerSheet
 from gcspanel_app.shell.settings_view import SettingsView
-from gcspanel_app.shell.status_strip import StatusStrip, StreamRow, telemetry_of
-from gcspanel_app.widgets import HoldButton, TouchButton
+from gcspanel_app.shell.status_strip import StatusStrip, telemetry_of
+from gcspanel_app.widgets.buttons import HoldButton, TouchButton, no_keyboard
+from gcspanel_app.widgets.icons import ICONS
 
 _FEED_CHECK_MS = 200
 CLOSE_HOLD_MS = 1000
+NAV_PX = 56
+MARKED_MS = 1500
+MARK_TEXT = "MARK FLICKER"
+MARKED_TEXT = "MARKED"
 
 
 @dataclass(frozen=True)
@@ -47,6 +54,9 @@ class PageSpec:
 
 class MainWindow(QMainWindow):
     """Shows snapshots. When they stop coming, the values in the last one age until stale."""
+
+    markRequested = Signal()  # from the navigation bar
+    noteChosen = Signal(int, str)  # from the marker sheet
 
     def __init__(self, cfg: LoadedConfig, session: Session, pages: Sequence[PageSpec]) -> None:
         super().__init__()
@@ -64,44 +74,67 @@ class MainWindow(QMainWindow):
         self.strip = StatusStrip(
             stale_after_s=self._stale_after_s, show_armed=cfg.config.mavlink.enabled
         )
-        self.stream_row = StreamRow()
         self.settings_view = SettingsView(cfg)
         self.footer = Footer()
         self.export_dialog = ExportDialog(session, self)
         self.stack = QStackedWidget()
         self.page_buttons = QButtonGroup(self)
-        bar = QHBoxLayout()
+
+        nav = QFrame()
+        nav.setObjectName("navigation")
+        nav.setFixedHeight(NAV_PX)
+        nav.setStyleSheet(f"QFrame#navigation {{ background: {theme.CHROME}; }}")
+        bar = QHBoxLayout(nav)
+        bar.setContentsMargins(theme.SPACING_PX, 0, theme.SPACING_PX, 0)
         bar.setSpacing(theme.SPACING_PX)
         for index, page in enumerate((*pages, PageSpec("Settings", self.settings_view))):
-            button = TouchButton(page.title)
+            icon = page.title.lower()
+            # The one place where code changes the case of a text: titles stay in normal case.
+            button = TouchButton(page.title.upper(), icon=icon if icon in ICONS else "")
+            button.setFont(theme.label_font(bold=True))
             button.setCheckable(True)
             button.setChecked(index == 0)
+            no_keyboard(button)
             self.page_buttons.addButton(button, index)
-            bar.addWidget(button, 1)
+            bar.addWidget(button)
             self.stack.addWidget(page.widget)
-        # In the page bar it costs no height. The hold keeps a missed tap on a tab harmless.
-        self.close_button = HoldButton("Hold to close", CLOSE_HOLD_MS)
+        bar.addStretch(1)
+        # A button only grows, so the width of the wider text stays while MARKED shows.
+        self.mark_button = TouchButton(MARK_TEXT, icon="mark", tone="mark")
+        self.mark_button.setFont(theme.label_font(bold=True))
+        no_keyboard(self.mark_button)
+        self._marked_timer = QTimer(self)
+        self._marked_timer.setSingleShot(True)
+        self._marked_timer.setInterval(MARKED_MS)
+        self._marked_timer.timeout.connect(lambda: self.mark_button.setText(MARK_TEXT))
+        self.mark_button.clicked.connect(self._on_mark)
+        bar.addWidget(self.mark_button)
+        # The hold keeps a missed tap on a tab harmless.
+        self.close_button = HoldButton("HOLD: CLOSE", CLOSE_HOLD_MS)
+        self.close_button.setFont(theme.label_font(bold=True))
         self.close_button.setMinimumSize(
             self.close_button.minimumSize().expandedTo(
                 QSize(ui.touch_target_px, ui.touch_target_px)
             )
         )
         self.close_button.held.connect(self.close)
-        bar.addSpacing(theme.SPACING_PX * 2)
         bar.addWidget(self.close_button)
         self.page_buttons.idClicked.connect(self.stack.setCurrentIndex)
 
         central = QWidget()
         layout = QVBoxLayout(central)
-        side, end = theme.SPACING_PX, theme.SPACING_PX // 2
-        layout.setContentsMargins(side, end, side, end)
-        layout.setSpacing(theme.SPACING_PX)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(nav)
         layout.addWidget(self.strip)
-        layout.addWidget(self.stream_row)
-        layout.addLayout(bar)
         layout.addWidget(self.stack, 1)
         layout.addWidget(self.footer)
         self.setCentralWidget(central)
+
+        # Over the page and outside every layout, so that showing it moves nothing.
+        self.marker_sheet = MarkerSheet(ui.marker_notes, central)
+        self.marker_sheet.noteChosen.connect(self.noteChosen)
+        self.stack.installEventFilter(self)
 
         self._since_snapshot = QElapsedTimer()
         self._feed_timer = QTimer(self)
@@ -129,10 +162,34 @@ class MainWindow(QMainWindow):
     def open_export(self) -> None:
         self.export_dialog.open_for(self._rec_file)
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self.stack and event.type() in (QEvent.Type.Resize, QEvent.Type.Move):
+            self._place_sheet()
+        return super().eventFilter(watched, event)
+
+    def _place_sheet(self) -> None:
+        """The lowest part of the page, 8 px in from the sides and from the footer."""
+        side = theme.SPACING_PX
+        page = self.stack.geometry()
+        self.marker_sheet.setGeometry(
+            QRect(
+                page.x() + side,
+                page.bottom() + 1 - side - SHEET_PX,
+                max(0, page.width() - 2 * side),
+                SHEET_PX,
+            )
+        )
+        self.marker_sheet.raise_()
+
+    def _on_mark(self) -> None:
+        self.mark_button.setText(MARKED_TEXT)
+        self._marked_timer.start()
+        self.markRequested.emit()
+
     def _show(self, snap: EngineSnapshot) -> None:
         self.strip.apply(snap)
-        self.stream_row.apply(snap)
         self.footer.apply(snap)
+        self.marker_sheet.apply(snap.link)
         telemetry = telemetry_of(snap)
         armed = None if telemetry is None else telemetry.armed
         for index in range(self.stack.count()):

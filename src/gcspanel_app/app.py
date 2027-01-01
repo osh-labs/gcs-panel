@@ -35,6 +35,9 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     pages.append(PageSpec("Bench", bench))
     window = MainWindow(cfg, session, pages)
 
+    window.markRequested.connect(session.mark)
+    window.noteChosen.connect(session.set_note)
+    # The Link page keeps its own mark button and note row until its rebuild (plan ui-signal S8).
     link.markRequested.connect(session.mark)
     link.noteChosen.connect(session.set_note)
     link.windowChanged.connect(session.set_window)

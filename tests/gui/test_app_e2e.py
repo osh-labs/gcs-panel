@@ -125,7 +125,7 @@ def test_clean_link_is_ok(panel: MakePanel) -> None:
     app = panel("clean")
     app.play()
     assert app.state() == "OK"
-    assert app.window.strip.channel_label.text() == "Channel 165"
+    assert app.window.strip.channel_label.text() == "CH 165"
     assert app.window.footer.updated_label.text() == "updated 0 s ago"
     assert app.window.footer.rec_label.text() == "REC 0:00:00"
 
@@ -149,7 +149,7 @@ def test_a_stopped_server_is_shown_on_the_next_pump(panel: MakePanel) -> None:
     app.session.pump()
     assert app.state() == "DISCONNECTED"
     assert app.page.rssi_tile.value_text() == theme.NO_VALUE
-    assert app.window.strip.channel_label.text() == f"Channel {theme.NO_VALUE}"
+    assert app.window.strip.channel_label.text() == f"CH {theme.NO_VALUE}"
     assert app.page.rssi_plot.series_names()
 
 
@@ -177,13 +177,26 @@ def test_the_display_recovers_from_a_service_restart(panel: MakePanel) -> None:
 def test_mark_flicker_reaches_both_plots_and_the_session_file(panel: MakePanel) -> None:
     app = panel("clean")
     app.play()
-    QTest.mouseClick(app.page.mark_button, Qt.MouseButton.LeftButton)
+    # Mark Flicker is in the navigation bar, and the note comes from the marker sheet.
+    QTest.mouseClick(app.window.mark_button, Qt.MouseButton.LeftButton)
     app.session.pump()
     assert app.page.rssi_plot.marker_numbers() == (1,)
     assert app.page.loss_plot.marker_numbers() == (1,)
+    sheet = app.window.marker_sheet
+    assert sheet.isVisible() and sheet.number_label.text() == "M01"
+    QTest.mouseClick(sheet.note_buttons[0], Qt.MouseButton.LeftButton)
+    app.session.pump()
+    assert not sheet.isVisible()
+    # The Link page's own button, kept until the page is rebuilt, sets a second marker.
+    QTest.mouseClick(app.page.mark_button, Qt.MouseButton.LeftButton)
+    app.session.pump()
+    assert app.page.rssi_plot.marker_numbers() == (1, 2)
+    assert app.page.loss_plot.marker_numbers() == (1, 2)
     (path,) = (app.data / "sessions").iterdir()
     lines = [json.loads(line) for line in path.read_text().splitlines()]
-    assert [line["data"]["number"] for line in lines if line["kind"] == "marker"] == [1]
+    markers = [line["data"] for line in lines if line["kind"] == "marker"]
+    note = app.window.marker_sheet.note_buttons[0].text()
+    assert [(m["number"], m["note"]) for m in markers] == [(1, None), (1, note), (2, None)]
 
 
 def test_main_refuses_to_run_as_root(
