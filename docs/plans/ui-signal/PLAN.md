@@ -1,6 +1,6 @@
 # PLAN: UI redesign, "Signal Analysis" theme
 
-Status: written 2027-01-01 by the planner. The owner approved the design direction on the design canvas and asked for this plan. The items of section 1.2 are [PROPOSED] defaults until the owner answers them. No code for this plan exists.
+Status: written 2027-01-01 by the planner. The owner approved the design direction on the design canvas and asked for this plan. The owner accepted every default of section 1.2 on 2027-01-01. No code for this plan exists.
 
 Base: `main` at `f2f523c`, which holds the M1 to M4 builds and the unbuilt MT plan (`docs/plans/mt-thermal/`).
 
@@ -32,9 +32,9 @@ The design canvas is private to the owner and is not linked here. Slice agents d
 
 ### 1.2 Owner decisions
 
-All are [PROPOSED] defaults. S13 records the answers in `docs/decisions.md`.
+The owner accepted every default as written on 2027-01-01. An accepted item is a design decision, not a hardware observation. S13 records the items in `docs/decisions.md`.
 
-| # | Item | Default used | Why it needs an answer |
+| # | Item | Default used | Why it was asked |
 |---|---|---|---|
 | O1 | Where the state of each stream is shown | On the Link page only. The status line on every page shows the primary stream | It changes accepted difference D2 of the PRD, which put the stream row under the status strip on every page |
 | O2 | Range of the RSSI plot and meter | -90 to -30 dBm, in `defaults.toml`. It replaces -100 to -20. The canvas drew -80 to -40 | A narrower range shows a dip better, but a signal below it leaves the plot. -90 is a compromise, not a measured limit |
@@ -529,7 +529,7 @@ Common to every slice: GUI tests run with `QT_QPA_PLATFORM=offscreen`. Lint and 
 
 | # | Risk | What limits it |
 |---|---|---|
-| K1 | 16 px is too small outdoors on a glossy screen | O3: the owner looks at the canvas on the ground station before wave 1 |
+| K1 | 16 px is too small outdoors on a glossy screen | The owner accepted 16 px (O3). Whether it was looked at outdoors is not recorded. It stays open until M5 stage 1, and a look at the canvas on the ground station before wave 1 is still the cheapest check |
 | K2 | A change of the view weakens a safety guard | Section 1.3, R2 reviews of S11 and S12, check I-7 |
 | K3 | A page fits alone and not in the window | The contract run of `test_window.py` at the end of waves 3, 4, and 5 |
 | K4 | Three plots redraw where there were two | Same data and redraw rule; step 5 of 6.3; N-5 is measured at M5 stage 1 |

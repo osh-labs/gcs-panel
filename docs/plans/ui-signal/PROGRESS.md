@@ -7,7 +7,7 @@ Current wave: 0 of 6   Max parallel: 3
 
 ## Next step
 
-Get the owner's answers to O1 to O7 (PLAN.md section 1.2) and record them under Decisions. Then run preconditions P0 to P5 and dispatch S1 and S2 (wave 1).
+Run preconditions P0 to P5 and dispatch S1 and S2 (wave 1).
 
 ## Slices
 
@@ -55,4 +55,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Decisions
 
-- (owner's answers to O1 to O7 go here)
+- 2027-01-01 O1 to O7 of PLAN.md section 1.2 accepted as written (owner). O5: this plan is built before the MT plan
