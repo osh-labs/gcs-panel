@@ -7,8 +7,10 @@ import pytest
 
 from gcspanel.config import (
     LoadedConfig,
+    air_unit_configured,
     config_rows,
     data_dir,
+    is_locked,
     load_config,
     validation_status,
 )
@@ -61,6 +63,36 @@ DEFAULTS: dict[str, object] = {
     "mavlink.log_position": False,
     "mavlink.log_ring": 500,
     "mavlink.max_rows": 512,
+    "controls.launch": "pkexec",
+    "controls.power_presets": (1,),
+    "controls.readback_interval_s": 2.0,
+    "controls.stale_after_s": 3.0,
+    "controls.helper_timeout_s": 90.0,
+    "controls.confirm_timeout_s": 15.0,
+    "controls.command_max_age_s": 2.0,
+    "controls.hold_ms": 1000,
+    "controls.override_hold_ms": 2000,
+    "launch.qgc_command": (),
+    "launch.viewer_command": (),
+    "launch.video_port": 5600,
+    "launch.settle_s": 5.0,
+    "air_unit.host": "",
+    "air_unit.port": 22,
+    "air_unit.user": "root",
+    "air_unit.identity_file": "",
+    "air_unit.known_hosts_file": "",
+    "air_unit.ssh_options": (),
+    "air_unit.wfb_file": "/etc/wfb.conf",
+    "air_unit.telemetry_file": "/etc/telemetry.conf",
+    "air_unit.display_keys_wfb": ("channel", "driver_txpower_override"),
+    "air_unit.display_keys_telemetry": ("router", "channels"),
+    "air_unit.channel_allowlist": (165,),
+    "air_unit.power_allowlist": (),
+    "air_unit.connect_timeout_s": 5.0,
+    "air_unit.command_timeout_s": 15.0,
+    "air_unit.reboot_timeout_s": 90.0,
+    "air_unit.poll_interval_s": 3.0,
+    "air_unit.link_wait_s": 30.0,
     "validation.link_monitor": "",
     "validation.telemetry": "",
     "validation.ground_controls": "",
@@ -280,3 +312,186 @@ def test_data_dir(tmp_path: Path) -> None:
     for configured, expected in (("/data", "/data"), ("~/logs", "/h/logs"), ("~", "/h")):
         changed = replace(cfg, paths=replace(cfg.paths, data_dir=configured))
         assert data_dir(changed, {"HOME": "/h", "XDG_DATA_HOME": "/x"}) == Path(expected)
+
+
+ABOVE_ZERO = [
+    "controls.readback_interval_s",
+    "controls.stale_after_s",
+    "controls.helper_timeout_s",
+    "controls.confirm_timeout_s",
+    "controls.command_max_age_s",
+    "launch.settle_s",
+    "air_unit.connect_timeout_s",
+    "air_unit.command_timeout_s",
+    "air_unit.reboot_timeout_s",
+    "air_unit.poll_interval_s",
+    "air_unit.link_wait_s",
+]
+MAY_BE_EMPTY = [
+    "launch.qgc_command",
+    "launch.viewer_command",
+    "air_unit.ssh_options",
+    "air_unit.power_allowlist",
+]
+NEVER_EMPTY = [
+    "controls.power_presets",
+    "air_unit.display_keys_wfb",
+    "air_unit.display_keys_telemetry",
+    "air_unit.channel_allowlist",
+]
+
+
+def override(name: str, toml: str) -> str:
+    section, key = name.split(".")
+    return f"[{section}]\n{key} = {toml}\n"
+
+
+@pytest.mark.parametrize(
+    ("name", "toml", "expected"),
+    [
+        ("controls.launch", "'sudo'", "sudo"),
+        ("controls.power_presets", "[1, 63]", (1, 63)),
+        *((name, "0.5", 0.5) for name in ABOVE_ZERO),
+        ("controls.hold_ms", "500", 500),
+        ("controls.override_hold_ms", "500", 500),
+        ("launch.qgc_command", "['/opt/qgc', '--x']", ("/opt/qgc", "--x")),
+        ("launch.viewer_command", "['/opt/viewer']", ("/opt/viewer",)),
+        ("launch.video_port", "65535", 65535),
+        ("air_unit.host", "'127.0.0.2'", "127.0.0.2"),
+        ("air_unit.host", "'::1'", "::1"),
+        ("air_unit.port", "2222", 2222),
+        ("air_unit.user", "'_bench-1'", "_bench-1"),
+        ("air_unit.identity_file", "'~/keys/unit'", "~/keys/unit"),
+        ("air_unit.known_hosts_file", "'/keys/hosts'", "/keys/hosts"),
+        (
+            "air_unit.ssh_options",
+            "['HostKeyAlgorithms=+ssh-rsa', 'MACs=a@b.c,d']",
+            ("HostKeyAlgorithms=+ssh-rsa", "MACs=a@b.c,d"),
+        ),
+        ("air_unit.wfb_file", "'/etc/a-b/c_1.conf'", "/etc/a-b/c_1.conf"),
+        ("air_unit.telemetry_file", "'/etc/other.conf'", "/etc/other.conf"),
+        ("air_unit.display_keys_wfb", "['bandwidth']", ("bandwidth",)),
+        ("air_unit.display_keys_telemetry", "['serial', 'baud_2']", ("serial", "baud_2")),
+        ("air_unit.channel_allowlist", "[1, 177]", (1, 177)),
+        ("air_unit.power_allowlist", "[1, 63]", (1, 63)),
+    ],
+)
+def test_control_override_is_accepted(
+    tmp_path: Path, name: str, toml: str, expected: object
+) -> None:
+    loaded = load_text(tmp_path, override(name, toml))
+    assert loaded.warnings == ()
+    assert value(loaded, name) == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "toml"),
+    [
+        ("controls.launch", "'doas'"),
+        ("controls.launch", "''"),
+        ("controls.power_presets", "[0]"),
+        ("controls.power_presets", "[1, 64]"),
+        ("controls.power_presets", "[1.0]"),
+        ("controls.power_presets", "[true]"),
+        *((name, "0") for name in ABOVE_ZERO),
+        ("controls.hold_ms", "499"),
+        ("controls.hold_ms", "1000.0"),
+        ("controls.override_hold_ms", "499"),
+        ("launch.qgc_command", "['qgc']"),
+        ("launch.qgc_command", "['/opt/qgc', 1]"),
+        ("launch.qgc_command", "'/opt/qgc'"),
+        ("launch.viewer_command", "['./viewer']"),
+        ("launch.video_port", "65536"),
+        ("air_unit.host", "'air-unit'"),
+        ("air_unit.host", "'::1%sim0'"),
+        ("air_unit.port", "0"),
+        ("air_unit.user", "'-oProxyCommand'"),
+        ("air_unit.user", "''"),
+        ("air_unit.user", '"root\\n"'),
+        ("air_unit.identity_file", "'keys/unit'"),
+        ("air_unit.identity_file", "'/keys/my unit'"),
+        ("air_unit.known_hosts_file", "'~other/hosts'"),
+        ("air_unit.ssh_options", "['ProxyCommand=x']"),
+        ("air_unit.ssh_options", "['Ciphers=a b']"),
+        ("air_unit.ssh_options", "['Ciphers']"),
+        ("air_unit.ssh_options", "[1]"),
+        ("air_unit.wfb_file", "'etc/wfb.conf'"),
+        ("air_unit.wfb_file", "'/etc/../wfb.conf'"),
+        ("air_unit.telemetry_file", "'/etc/a;b'"),
+        ("air_unit.telemetry_file", "''"),
+        ("air_unit.display_keys_wfb", "['Channel']"),
+        ("air_unit.display_keys_wfb", "['channel', 'link_id']"),
+        ("air_unit.display_keys_telemetry", "['a b']"),
+        ("air_unit.display_keys_telemetry", "['wifi_password']"),
+        ("air_unit.channel_allowlist", "[0]"),
+        ("air_unit.channel_allowlist", "[178]"),
+        ("air_unit.power_allowlist", "[0]"),
+        ("air_unit.power_allowlist", "[64]"),
+        ("air_unit.power_allowlist", "['1']"),
+        *((name, "[]") for name in NEVER_EMPTY),
+    ],
+)
+def test_control_override_is_refused(tmp_path: Path, name: str, toml: str) -> None:
+    loaded = load_text(tmp_path, override(name, toml))
+    assert value(loaded, name) == DEFAULTS[name]
+    assert len(loaded.warnings) == 1
+    assert f"{name} " in loaded.warnings[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "filled"),
+    list(zip(MAY_BE_EMPTY, ("['/a']", "['/a']", "['MACs=a']", "[2]"), strict=True)),
+)
+def test_list_may_be_emptied_and_filled_again(tmp_path: Path, name: str, filled: str) -> None:
+    local = tmp_path / "gcspanel.local.toml"
+    local.write_text(override(name, filled))
+    emptied = load_text(tmp_path, override(name, "[]"))
+    assert (value(emptied, name), emptied.warnings) == ((), ())
+
+    local.write_text(override(name, "[]"))
+    refilled = load_text(tmp_path, override(name, filled))
+    assert value(refilled, name) != ()
+    assert refilled.warnings == ()
+
+
+def test_refused_value_keeps_the_earlier_file(tmp_path: Path) -> None:
+    (tmp_path / "gcspanel.local.toml").write_text(override("air_unit.power_allowlist", "[2]"))
+    loaded = load_text(tmp_path, override("air_unit.power_allowlist", "[99]"))
+    assert loaded.config.air_unit.power_allowlist == (2,)
+    assert len(loaded.warnings) == 1
+
+
+@pytest.mark.parametrize(("group", "own"), [("ground_controls", 3), ("air_unit", 4)])
+def test_is_locked_until_the_own_stage_passed(tmp_path: Path, group: str, own: int) -> None:
+    assert is_locked(load(tmp_path).config, group)
+    for stage in range(1, 6):
+        text = override(f"validation.{group}", f"'stage{stage}:2030-01-02'")
+        assert is_locked(load_text(tmp_path, text).config, group) is (stage != own)
+
+
+def test_is_locked_rejects_an_unknown_group(tmp_path: Path) -> None:
+    cfg = load(tmp_path).config
+    assert not is_locked(cfg, "link_monitor")
+    with pytest.raises(KeyError):
+        is_locked(cfg, "nothing")
+
+
+def test_air_unit_needs_all_three_values_and_never_shows_them(tmp_path: Path) -> None:
+    site = {
+        "host": "127.0.0.2",
+        "identity_file": "/keys/unit",
+        "known_hosts_file": "~/keys/hosts",
+    }
+    assert not air_unit_configured(load(tmp_path).config)
+    assert dict(config_rows(load(tmp_path).config))["air_unit.host"] == ""
+    for missing in site:
+        some = "".join(f"{key} = '{text}'\n" for key, text in site.items() if key != missing)
+        assert not air_unit_configured(load_text(tmp_path, f"[air_unit]\n{some}").config)
+
+    every = "".join(f"{key} = '{text}'\n" for key, text in site.items())
+    cfg = load_text(tmp_path, f"[air_unit]\n{every}").config
+    assert air_unit_configured(cfg)
+    rows = dict(config_rows(cfg))
+    for key, text in site.items():
+        assert rows[f"air_unit.{key}"] == "(set)"
+        assert not any(text in shown for shown in rows.values())
