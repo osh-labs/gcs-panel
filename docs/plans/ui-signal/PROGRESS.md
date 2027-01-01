@@ -3,11 +3,11 @@
 Plan: docs/plans/ui-signal/PLAN.md
 Integration branch: claude/peaceful-edison-sthtfh   Base: main
 Updated: 2027-01-01 by orchestrator
-Current wave: 4 of 6   Max parallel: 3
+Current wave: 5 of 6   Max parallel: 3
 
 ## Next step
 
-Finish the S6 review. Merge S8 first, then S9, S10, and run test_window.py. Then wave 5 (S11, S12).
+Resolve INT-5 (test_window.py timeout at 0370572). Merge S11, S12, run test_window.py. Then S13.
 
 ## Slices
 
@@ -20,11 +20,11 @@ Finish the S6 review. Merge S8 first, then S9, S10, and run test_window.py. Then
 | S5 | Plot panel and signal meter | 2 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S5 | 561bb8d | 561bb8d | pass | fixed by INT-4; R2 pass; see Deferred D3 |
 | S6 | Shell: navigation, status line, footer, marker sheet | 3 | opus | R2 | verified | claude/peaceful-edison-sthtfh--S6 | 5e985a2 | b00cb3f | pass | R2 pass |
 | S7 | Settings page and export dialog | 3 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S7 | b00cb3f | b00cb3f | pass | R1 pass |
-| S8 | Link page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S8 | | | | |
-| S9 | Preflight page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S9 | | | | |
-| S10 | Telemetry page | 4 | opus | R1 | dispatched | claude/peaceful-edison-sthtfh--S10 | | | | |
-| S11 | Controls page | 5 | opus | R2 | todo | | | | | |
-| S12 | Bench page | 5 | opus | R2 | todo | | | | | |
+| S8 | Link page | 4 | opus | R1 | merged | claude/peaceful-edison-sthtfh--S8 | 1057d0f | 0370572 | pass | agent ran out of runs after a hang; orchestrator ran targets, 53 passed; R1 running |
+| S9 | Preflight page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S9 | 3ecbd38 | 0370572 | pass | R1 pass |
+| S10 | Telemetry page | 4 | opus | R1 | verified | claude/peaceful-edison-sthtfh--S10 | 0370572 | 0370572 | pass | R1 pass |
+| S11 | Controls page | 5 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S11 | | | | |
+| S12 | Bench page | 5 | opus | R2 | dispatched | claude/peaceful-edison-sthtfh--S12 | | | | |
 | S13 | Cleanup and project documents | 6 | opus | R1 | todo | | | | | |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
@@ -56,6 +56,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 - INT-1: cross-slice, badge diamond test fixed (geometry only), ab912fb, 42 passed.
 - INT-2: Deferred D1 and the focus rule order, 582e9df, 129 passed.
 - INT-3: Deferred D2 fixed, 54 passed.
+- INT-5 dispatched: wave 4 contract run, `test_window.py` killed by its 590 s limit at 0370572. At b00cb3f it took 195 s.
 - INT-4: S5 segfault. Cause older than S5: `PlotPanel._group` made each panel reference itself, so the garbage collector could free a shown, parentless panel during its own paint. Now weak references. Merged with S5 in 561bb8d; 168 passed, including the wave 2 contract run of `tests/gui/widgets`.
 
 ## Decisions
