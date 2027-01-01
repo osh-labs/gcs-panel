@@ -824,6 +824,9 @@ def test_sizes_and_no_clipping_at_the_minimum_size(
     case: str,
 ) -> None:
     ui = cfg.config.ui
+    # The feed check runs on wall time. When it fires inside assert_fits, it shows an aged
+    # snapshot whose layout is still pending when the widths are read. Aging has its own tests.
+    window._feed_timer.stop()
     window.resize(ui.min_width, ui.min_height)
     window.show()
     click(tab(window, title))
