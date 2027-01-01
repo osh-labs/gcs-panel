@@ -416,11 +416,13 @@ def test_each_distinct_reason_is_shown_in_full_with_its_actions(
     shown = banner_shown(page)
     for line in MIXED:
         assert any(text.startswith(line) for text in shown), (line, shown)
+    # The last known state and its age are drawn in full (Ref E.4), as drawn after eliding.
+    assert any("last heartbeat: DISARMED, 14 min ago" in text for text in shown), shown
     if log_ok:
         assert "last heartbeat: DISARMED, 14 min ago" in shown
     else:
-        # The alarm replaces the first line, and hides no reason.
-        assert shown[0] == LOG_TEXT
+        # The alarm stays first, hides no reason, and carries the last known state.
+        assert shown[0] == f"{LOG_TEXT}; last heartbeat: DISARMED, 14 min ago"
         assert len(shown) == 3
 
 
@@ -433,12 +435,16 @@ def test_three_reasons_and_the_alarm_hide_no_reason(page: ControlsPage) -> None:
         Action.SET_POWER.value: Decision(Permit.BLOCKED, "vehicle is ARMED"),
     }
     for log_ok in (True, False):
-        show(page, NO_HEARTBEAT, permits=mixed, log_ok=log_ok)
-        shown = "\n".join(banner_shown(page))
+        show(page, NO_HEARTBEAT, permits=mixed, log_ok=log_ok, demo=True)
+        lines = banner_shown(page)
+        shown = "\n".join(lines)
         assert "START: vehicle is DISARMED" in shown
         assert "RESTART, RELOAD: no heartbeat" in shown
         assert "STOP, SET POWER: vehicle is ARMED" in shown
         assert (LOG_TEXT in shown) is not log_ok
+        assert lines[0].startswith(LOG_TEXT) is not log_ok
+        # The last known state and its age are drawn in full, not elided.
+        assert "last heartbeat: DISARMED, 14 min ago" in shown, lines
 
 
 @pytest.mark.parametrize("armed", [DISARMED, NO_HEARTBEAT])

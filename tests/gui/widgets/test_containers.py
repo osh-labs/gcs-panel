@@ -11,7 +11,7 @@ from pytestqt.qtbot import QtBot
 
 from gcspanel_app import theme
 from gcspanel_app.widgets.badge import StateBadge
-from gcspanel_app.widgets.banner import BANNER_PX, NOTICE_MAX_PX, Banner
+from gcspanel_app.widgets.banner import BANNER_PX, NOTICE_MAX_PX, Banner, fit_lines
 from gcspanel_app.widgets.labels import ElidedLabel, age_text, set_dim, text_label
 from gcspanel_app.widgets.panel import HEADER_PX, KeyValueRows, Panel, ValueCell
 
@@ -283,6 +283,15 @@ def test_banner_lines(qtbot: QtBot) -> None:
     banner.show_state("ARMED", ["one"])
     assert banner.line_texts() == ("one",)
     assert not second.isVisibleTo(banner)
+
+
+def test_fit_lines_keeps_the_alarm_first_and_shortens_the_longest_line() -> None:
+    assert fit_lines("", ["a", "b"]) == ["a", "b"]
+    assert fit_lines("alarm", ["a", "b"]) == ["alarm", "a", "b"]
+    long_a, long_b = "x" * 70, "y" * 70
+    assert fit_lines("alarm", [long_a, long_b, "known"]) == ["alarm; known", long_a, long_b]
+    assert fit_lines("", ["short", long_a, long_b, "known"]) == ["short; known", long_a, long_b]
+    assert len(fit_lines("alarm", ["a", "b", "c", "d", "e"])) == 3
 
 
 def test_banner_alarm_replaces_the_first_line(qtbot: QtBot) -> None:

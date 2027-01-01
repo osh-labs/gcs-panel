@@ -39,7 +39,7 @@ from gcspanel.control.types import (
 from gcspanel.mavlink.types import ArmedView
 from gcspanel_app import theme
 from gcspanel_app.widgets import ConfirmHoldDialog, HoldButton, Pager, StateBadge, TouchButton
-from gcspanel_app.widgets.banner import Banner
+from gcspanel_app.widgets.banner import Banner, fit_lines
 from gcspanel_app.widgets.buttons import Tone, no_keyboard
 from gcspanel_app.widgets.labels import ElidedLabel, age_text, text_label
 from gcspanel_app.widgets.panel import Panel, ValueCell
@@ -245,9 +245,9 @@ class ControlsPage(QWidget):
     def _show_banner(self, controls: ControlsSnapshot, armed: ArmedView | None) -> None:
         state = "UNKNOWN" if armed is None else armed.state.value
         alarm = "" if controls.log_ok else LOG_TEXT
-        lines = banner_lines(controls, last_known_text(armed), alarm=bool(alarm))
+        lines = banner_lines(controls, last_known_text(armed), alarm=alarm)
         notice = DEMO_TEXT if controls.demo else ""
-        self._banner.show_state(state, lines, notice=notice, alarm=alarm)
+        self._banner.show_state(state, lines, notice=notice, alarm=lines[0] if alarm else "")
         self._locked.setVisible(controls.locked)
         self._lock_text.show_text(controls.lock_text)
         self._lock_text.setVisible(bool(controls.lock_text))
@@ -564,13 +564,13 @@ class ControlsPage(QWidget):
 # Helpers
 
 
-def banner_lines(controls: ControlsSnapshot, last_known: str, *, alarm: bool) -> list[str]:
-    """The reason lines and the last known state, in at most three banner lines.
+def banner_lines(controls: ControlsSnapshot, last_known: str, *, alarm: str) -> list[str]:
+    """The banner lines: the alarm line when given, the reasons, and the last known state.
 
     When every action has the same reason, one line gives it. Otherwise each distinct reason has
-    a line that starts with the actions it holds for. An alarm replaces the first line of the
-    banner, so with an alarm the lines start with an empty one and no reason is hidden. When the
-    lines do not fit, the last known state joins the last line.
+    a line that starts with the actions it holds for. The first line is the alarm when given,
+    which the banner draws in RED in its place. When the lines do not fit, `fit_lines` joins
+    them so that the last known state and every reason are drawn whole.
     """
     groups: dict[str, list[str]] = {}
     for action in (*(action for action, _name, _hold in LINK_ROWS), Action.SET_POWER):
@@ -579,13 +579,7 @@ def banner_lines(controls: ControlsSnapshot, last_known: str, *, alarm: bool) ->
         reasons = list(groups)
     else:
         reasons = [f"{', '.join(names)}: {reason}" for reason, names in groups.items()]
-    lines = ([""] if alarm else []) + reasons
-    room = BANNER_LINES - len(lines)
-    if room >= 1:
-        return [*lines, last_known]
-    kept = lines[: BANNER_LINES - 1]
-    rest = [*lines[BANNER_LINES - 1 :], last_known]
-    return [*kept, "; ".join(rest)]
+    return fit_lines(alarm, [*reasons, last_known], BANNER_LINES)
 
 
 def _structure(controls: ControlsSnapshot | None) -> object:

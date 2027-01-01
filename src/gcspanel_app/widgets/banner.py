@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import product
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
@@ -15,6 +16,36 @@ BANNER_PX = 80
 MAX_LINES = 3
 NOTICE_MAX_PX = 320
 _NOTICE_PAD_PX = 12
+
+
+def fit_lines(alarm: str, items: Sequence[str], lines: int = MAX_LINES) -> list[str]:
+    """`items`, after `alarm` when it is given, in at most `lines` banner lines.
+
+    When there are more items than lines, items are joined with "; ". Of the groupings, the one
+    whose longest line has the fewest characters is used, so that no text is elided when it can
+    be avoided; on a tie, the last item is the one joined. The alarm stays on the first line,
+    and lines keep the order of their first item.
+    """
+    texts = ([alarm] if alarm else []) + [item for item in items if item]
+    if len(texts) <= lines:
+        return texts
+    best: tuple[int, int, tuple[int, ...]] | None = None
+    for groups in product(range(lines), repeat=len(texts)):
+        # Each line is first used in order, so the first text (the alarm) is on line 0.
+        if any(group > max(groups[:index], default=-1) + 1 for index, group in enumerate(groups)):
+            continue
+        if len(set(groups)) < lines:
+            continue
+        sizes = [0] * lines
+        for text, group in zip(texts, groups, strict=True):
+            sizes[group] += len(text) + (2 if sizes[group] else 0)
+        key = (max(sizes), -len(set(groups[:-1])), groups)
+        if best is None or key < best:
+            best = key
+    assert best is not None
+    return [
+        "; ".join(t for t, g in zip(texts, best[2], strict=True) if g == n) for n in range(lines)
+    ]
 
 
 class Banner(QFrame):
