@@ -72,7 +72,7 @@ These need an owner decision (Q2). The recommendation is stated in each row.
 | # | Mockup | Requirement or finding | Recommendation |
 |---|---|---|---|
 | D1 | One RSSI trace | The adapter reports per antenna, and WFB-ng can report several entries per antenna [SOURCE] | One trace per antenna; the tile shows the best antenna and lists the others. |
-| D2 | No FEC-recovered count, session FEC values, MCS, or per-stream state | Required for M1 | Add an FEC-recovered trace (secondary axis) and a per-stream row (video, mavlink, tunnel) under the status strip. |
+| D2 | No FEC-recovered count, session FEC values, MCS, or per-stream state | Required for M1 | Add an FEC-recovered trace (secondary axis) and a per-stream row (video, mavlink, tunnel) under the status strip. 2027-01-01 (plan ui-signal O1): the per-stream state is shown on the Link page only; the status line on every page shows the primary stream. |
 | D3 | Healthy case only | Stale and no-signal presentation is required | Use the states in 6.2. |
 | D4 | Series distinguished by color alone | State must not be signaled by color alone | Different line styles and direct labels; state indicators carry text and an icon shape. |
 | D5 | Spin boxes with small arrows; small text | 48 px touch targets | Preset buttons and large steppers; no free-text entry on power controls. |
@@ -112,8 +112,8 @@ Priority uses MoSCoW: M (must), S (should), C (could).
 | F-104 | Compute per stream and per interval the metrics in section 7. | M |
 | F-105 | Show a state per stream using 6.2. The status strip shows the state of the primary stream. | M |
 | F-106 | Show RSSI and SNR (min, average, max) per antenna, plus frequency, MCS, bandwidth, and session FEC type, k, and n, using the antenna rules in 6.4. | M |
-| F-107 | Rolling plots: RSSI, and loss before and after FEC, on one synchronized time axis. Window 1, 5 (default), or 15 minutes. A missing interval draws a gap, not an interpolated line. | M |
-| F-108 | Mark Flicker: one press writes a timestamped, numbered marker to the log and draws it on every plot. | M |
+| F-107 | Rolling plots: RSSI, and loss before and after FEC, on one synchronized time axis. Window 1, 5 (default), or 15 minutes. A missing interval draws a gap, not an interpolated line. 2027-01-01 (plan ui-signal): the Link page shows three stacked plots on one time axis: RSSI, packet loss before and after FEC, and FEC recovered. | M |
+| F-108 | Mark Flicker: one press writes a timestamped, numbered marker to the log and draws it on every plot. 2027-01-01 (plan ui-signal O6): the Mark Flicker button is in the navigation bar on every page, and the note prompt appears on every page. | M |
 | F-109 | Pause: freeze the plots for inspection. Recording and state indicators continue. | S |
 | F-110 | Session log: one JSONL file per session holding raw `rx` and `tx` records, connection events, and markers. Starts automatically; the footer shows REC and elapsed time. | M |
 | F-111 | The `settings` record is stored through an allowlist: only named keys are kept (WFB-ng version, log interval, channel, region, per-stream FEC values). Every other value is replaced by its type name. | M |
@@ -299,7 +299,7 @@ From upstream source at `release-26.11` [SOURCE]:
 | ID | Requirement |
 |---|---|
 | N-1 | Touch targets at least 48 logical px. No hover, right-click, or keyboard needed for any M1 function. |
-| N-2 | High-contrast theme for outdoor use. State is never signaled by color alone. |
+| N-2 | High-contrast theme for outdoor use. State is never signaled by color alone. 2027-01-01 (plan ui-signal O3): body text is 16 px and the smallest text 14 px, in the bundled JetBrains Mono font. |
 | N-3 | The UI thread never blocks on a socket, a subprocess, or a file write. |
 | N-4 | Memory: over a 60-minute run of the GUI and core at real rate, resident memory after a 10-minute warm-up grows by less than 1 MB per hour [PROPOSED threshold]. Plot and inspector buffers are bounded. |
 | N-5 | CPU: under 5 % of one core at steady state in M1 on the target machine [PROPOSED threshold], measured at integration and in the owner's check. Plots redraw at the record rate, not faster. |

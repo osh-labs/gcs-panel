@@ -60,10 +60,12 @@ src/gcspanel/              Qt-free core
   cli.py                   monitor, preflight, sim, export
 src/gcspanel_app/          PySide6 shell
   session.py               Only object that calls the core; owns the worker thread
-  theme.py                 Only owner of colors, fonts, sizes
-  shell/                   Window, page bar, status strip, footer, settings view, export dialog
+  theme.py                 Only owner of colors, fonts, sizes; loads the bundled fonts
+  fonts/                   JetBrains Mono 2.304 Regular and Bold, with its OFL.txt (plan ui-signal O4)
+  shell/                   Window, navigation, status line, footer, marker sheet, settings view, export dialog
   pages/                   link, preflight (M1); telemetry, controls, bench (later)
-  widgets/                 Plot adapter, tiles
+  widgets/                 Plot adapter, segment meter, buttons, segments, icons, pager, confirm dialog,
+                           labels, panels, banner, state badge
 (no top-level helper/ directory: the helper source is src/gcspanel/control/helper.py, see plan m3-m4 decision O2)
 tests/core/<area>/         Core tests, run without PySide6
 tests/gui/<area>/          Offscreen GUI tests

@@ -60,3 +60,10 @@ Append-only. One line per row. A supersession is a new row; the old row gets an 
 | 2027-01-01 | Plan m3-m4 O17: The deep review of the helper slice is approved at R2-fable. The approval covers that slice only. | Owner |
 | 2027-01-01 | Plan m3-m4 O18: No `gcspanel` subcommand for controls or the bench page. The helper can be called directly for the M5 stage 3 checks. | Owner |
 | 2027-01-01 | Plan m3-m4 O19: A control command that waits more than 2.0 s in the engine's queue is refused as expired. | Owner |
+| 2027-01-01 | Plan ui-signal O1: The state of each stream is shown on the Link page only. The status line on every page shows the primary stream. This changes accepted difference D2 of the PRD (stream row under the status strip on every page). | Owner |
+| 2027-01-01 | Plan ui-signal O2: The RSSI plot and meter range is -90 to -30 dBm, in `defaults.toml`, replacing -100 to -20. It is a compromise, not a measured limit; a signal below it leaves the plot, and the number is still shown. | Owner |
+| 2027-01-01 | Plan ui-signal O3: Text size is 16 px body and 14 px smallest, replacing 14 pt body text (about 18.7 px). It is smaller than what was accepted for outdoor use; a larger size later means a new layout for every page. | Owner |
+| 2027-01-01 | Plan ui-signal O4: The font is JetBrains Mono 2.304, Regular and Bold, shipped in `src/gcspanel_app/fonts/` with its SIL Open Font License 1.1 text. Shipping the font makes text widths equal on every machine. | Owner |
+| 2027-01-01 | Plan ui-signal O5: The ui-signal plan is built before the mt-thermal plan. The mt-thermal planner then revises its GUI slices against this build. | Owner |
+| 2027-01-01 | Plan ui-signal O6: Mark Flicker is on every page, in the navigation bar, and the note prompt appears on every page. | Owner |
+| 2027-01-01 | Plan ui-signal O7: The old appearance is replaced. There is no theme switch. | Owner |

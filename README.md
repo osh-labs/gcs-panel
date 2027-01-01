@@ -64,3 +64,6 @@ An unknown key or a wrong value gives a warning and keeps the earlier value.
 ## License
 
 GPL-3.0. See `LICENSE`.
+
+The bundled font, JetBrains Mono 2.304 (Regular and Bold) in `src/gcspanel_app/fonts/`, is
+licensed under the SIL Open Font License 1.1. See `src/gcspanel_app/fonts/OFL.txt`.
