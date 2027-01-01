@@ -1,7 +1,7 @@
 ---
 name: slice-integrator
 description: Resolves merge conflicts and cross-slice failures, and runs final integration. Called by the orchestrator; starts fresh each time.
-model: opus
+model: claude-opus-5-5
 effort: medium
 tools: Read, Edit, Write, Bash, Grep, Glob
 maxTurns: 40

@@ -1,7 +1,7 @@
 ---
 name: slice-implementer
 description: Implements one slice of a build plan in its own worktree and replies in a fixed report format.
-model: opus
+model: claude-opus-5-5
 effort: medium
 tools: Read, Edit, Write, Bash, Grep, Glob
 maxTurns: 60
