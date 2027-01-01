@@ -49,6 +49,7 @@ from gcspanel_app.pages.controls import (
     LINK_ROWS,
     OVERRIDE_BUTTON_TEXT,
     ControlsPage,
+    preset_text,
 )
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow
@@ -263,7 +264,11 @@ class Panel:
         return found[0]
 
     def tile(self, key: str) -> str:
-        return self.page._tiles[key].value_text()
+        """A read-back value: the read-back row, or the index of panel 02 for "power"."""
+        page = self.page
+        cell = page._power_cell if key == "power" else page._cells[key]
+        assert cell is not None
+        return cell.value_text()
 
     def result_text(self) -> str:
         page = self.page
@@ -334,7 +339,7 @@ def test_restart_held_while_disarmed_ends_confirmed_and_badges_stay(
     before = panel.badges()
     assert before == ("OK", "DISARMED")
 
-    panel.hold(panel.button("Hold to restart link"))
+    panel.hold(panel.button("HOLD TO RESTART LINK"))
     seen = []
     for _ in range(MAX_PUMPS):
         panel.beat("disarmed")
@@ -360,7 +365,7 @@ def test_power_hold_sets_the_index_and_the_tile_shows_the_read_back(
     panel = make_panel(power_index=5)
     _disarmed(panel)
     assert panel.tile("power") == "5"
-    panel.hold(panel.button("Hold: index 1"))
+    panel.hold(panel.button(preset_text(1)))
     panel.pump_until(_final, beat="disarmed", advance_s=0.1)
     last = panel.controls().last
     assert last is not None and last.outcome is Outcome.CONFIRMED
@@ -402,14 +407,14 @@ def test_silence_after_disarmed_offers_the_override_once(
         assert permits[action.value].permit is Permit.OVERRIDE
     overrides = panel.buttons(OVERRIDE_BUTTON_TEXT)
     assert len(overrides) == 3  # start, restart, reload
-    assert not panel.button("Hold to stop link").isEnabled()
-    assert not panel.button("Hold: index 1").isEnabled()
+    assert not panel.button("HOLD TO STOP LINK").isEnabled()
+    assert not panel.button(preset_text(1)).isEnabled()
 
     QTest.mouseClick(overrides[1], LEFT)  # restart
     dialog = panel.page._dialog
     assert isinstance(dialog, ConfirmHoldDialog)
     assert dialog.isVisible()
-    assert "Restart link" in dialog._lines.text()
+    assert "RESTART LINK" in dialog._lines.text()
     assert "last heartbeat: DISARMED" in dialog._lines.text()
     assert not dialog.hold_button.isEnabled()
     QTest.mouseClick(dialog.statement_button, LEFT)
@@ -450,7 +455,7 @@ def test_ignored_change_shows_not_confirmed_and_the_value_read(
     panel = make_panel(service="inactive")
     _disarmed(panel)
     panel.fake.fail_next("systemctl", "restart", exit_status=0)  # succeeds and changes nothing
-    panel.hold(panel.button("Hold to restart link"))
+    panel.hold(panel.button("HOLD TO RESTART LINK"))
     panel.pump_until(_final, beat="disarmed", advance_s=0.5)
     last = panel.controls().last
     assert last is not None and last.outcome is Outcome.NOT_CONFIRMED
@@ -470,7 +475,7 @@ def test_tracked_defaults_show_no_action_control_and_run_nothing(
     assert controls.locked
     assert panel.page.findChildren(HoldButton) == []
     texts = {b.text() for b in panel.page.findChildren(QPushButton)}
-    assert not texts & (ACTION_TEXTS | {OVERRIDE_BUTTON_TEXT, "Hold: index 1"})
+    assert not texts & (ACTION_TEXTS | {OVERRIDE_BUTTON_TEXT, preset_text(1)})
     labels = "\n".join(label.text() for label in panel.page.findChildren(QLabel))
     assert "LOCKED" in panel.page._lock_badge.state_text() or "LOCKED" in labels
 

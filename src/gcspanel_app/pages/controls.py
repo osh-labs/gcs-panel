@@ -1,22 +1,24 @@
-"""Controls page: read-back, the ground controls with their interlock state, and the result.
+"""Controls page: the interlock banner, the read-back, the ground controls, and the result.
 
 The page reads snapshots and emits signals. It starts no process and opens nothing. Every value it
 shows as the state of the system is a value read from the system (rule 4). A requested value is
 shown only while its action runs, and it is labeled "requested".
+
+Heights at the minimum window (Ref E.4): banner 80, read-back 60, middle 362, bottom 126. Extra
+height goes to the middle row. No hold or override button lies in the lowest 82 px, where the
+marker sheet of the shell can cover the page.
 """
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QHideEvent, QResizeEvent, QShowEvent
+from PySide6.QtGui import QHideEvent, QShowEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
-    QLabel,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -36,36 +38,63 @@ from gcspanel.control.types import (
 )
 from gcspanel.mavlink.types import ArmedView
 from gcspanel_app import theme
-from gcspanel_app.widgets import ConfirmHoldDialog, HoldButton, StateBadge, Tile, TouchButton
+from gcspanel_app.widgets import ConfirmHoldDialog, HoldButton, Pager, StateBadge, TouchButton
+from gcspanel_app.widgets.banner import Banner
+from gcspanel_app.widgets.buttons import Tone, no_keyboard
+from gcspanel_app.widgets.labels import ElidedLabel, age_text, text_label
+from gcspanel_app.widgets.panel import Panel, ValueCell
 
 NOT_AVAILABLE = "not available"
-DEMO_TEXT = "DEMO: simulated, nothing is changed"
+DEMO_TEXT = "DEMO: nothing is changed"
 LOG_TEXT = "action log cannot be written: actions are refused"
 UNLOCK_TEXT = "unlocked by the M5 stage 3 validation"
-STOP_WARNING = "Stopping the link can trigger the vehicle's failsafe"
-OVERRIDE_TITLE = "Recovery override"
+STOP_WARNING = "Can trigger the vehicle's failsafe"
+OVERRIDE_TITLE = "RECOVERY OVERRIDE"
 OVERRIDE_STATE_TEXT = "The telemetry link is down. The vehicle state is not known."
-OVERRIDE_STATEMENT = "Vehicle is disarmed, props clear"
-OVERRIDE_HOLD_TEXT = "Hold to override"
-OVERRIDE_BUTTON_TEXT = "Override"
+OVERRIDE_STATEMENT = "VEHICLE IS DISARMED, PROPS CLEAR"
+OVERRIDE_HOLD_TEXT = "HOLD TO OVERRIDE"
+OVERRIDE_BUTTON_TEXT = "OVERRIDE..."
 NOT_READ = "not read yet"
+NO_ACTION_TEXT = "No action in this session."
+POWER_NOTE = "A driver index. Applied now, not saved."
+STALE_TEXT = "STALE"
 
-# The four link controls, in display order: action, row name, hold text.
+BANNER_LINES = 3
+READ_BACK_PX = 60
+BOTTOM_PX = 126
+POWER_COLUMNS = 2
+POWER_MAX_UNPAGED = 4  # at most this many presets without a pager
+POWER_PER_PAGE = 2  # with a pager
+LAUNCHER_MIN_PX = 160
+
+# The four link controls, in display order: action, card name, hold text.
 LINK_ROWS: tuple[tuple[Action, str, str], ...] = (
-    (Action.LINK_START, "Start link", "Hold to start link"),
-    (Action.LINK_STOP, "Stop link", "Hold to stop link"),
-    (Action.LINK_RESTART, "Restart link", "Hold to restart link"),
-    (Action.RELOAD_DRIVER, "Reload driver", "Hold to reload driver"),
+    (Action.LINK_START, "START LINK", "HOLD TO START LINK"),
+    (Action.LINK_RESTART, "RESTART LINK", "HOLD TO RESTART LINK"),
+    (Action.RELOAD_DRIVER, "RELOAD DRIVER", "HOLD TO RELOAD DRIVER"),
+    (Action.LINK_STOP, "STOP LINK", "HOLD TO STOP LINK"),
 )
-POWER_NAME = "TX power index"
+POWER_NAME = "TRANSMIT POWER"
 _ACTION_NAMES: dict[Action, str] = {
     **{action: name for action, name, _hold in LINK_ROWS},
-    Action.SET_POWER: "Set TX power index",
+    Action.SET_POWER: "SET TX POWER INDEX",
+}
+# The names that start a reason line of the banner, in the order of the cards.
+_SHORT_NAMES: dict[Action, str] = {
+    Action.LINK_START: "START",
+    Action.LINK_RESTART: "RESTART",
+    Action.RELOAD_DRIVER: "RELOAD",
+    Action.LINK_STOP: "STOP",
+    Action.SET_POWER: "SET POWER",
 }
 # The override is offered only for these actions, and only while their permit is OVERRIDE ONLY.
 _OVERRIDE_ACTIONS = frozenset({Action.LINK_START, Action.LINK_RESTART, Action.RELOAD_DRIVER})
 
 type _Kind = str  # "hold", "override", "blocked"
+
+
+def preset_text(index: int) -> str:
+    return f"HOLD TO SET INDEX {index}"
 
 
 class ControlsPage(QWidget):
@@ -86,14 +115,16 @@ class ControlsPage(QWidget):
         self._override_action: Action | None = None
         self._action_buttons: list[TouchButton] = []
         self._permit_badges: dict[Action, StateBadge] = {}
-        self._reasons: dict[Action, _ElidedLabel] = {}
-        self._power_requested: QLabel | None = None
+        self._power_cell: ValueCell | None = None
+        self._power_note: ElidedLabel | None = None
+        self._preset_buttons: list[TouchButton] = []
+        self._power_pager: Pager | None = None
+        self._power_page = 0
         # Made for one opening and dropped after it closes, so that no hold button of the dialog
         # stays in the page while no override is offered.
         self._dialog: ConfirmHoldDialog | None = None
 
-        self._unavailable = _label()
-        self._unavailable.setText(NOT_AVAILABLE)
+        self._unavailable = text_label(NOT_AVAILABLE)
         self._unavailable.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._body = QWidget()
         outer = QVBoxLayout(self)
@@ -102,80 +133,78 @@ class ControlsPage(QWidget):
         outer.addWidget(self._body)
 
         layout = QVBoxLayout(self._body)
-        half = theme.SPACING_PX // 2
-        layout.setContentsMargins(theme.SPACING_PX, half, theme.SPACING_PX, half)
-        layout.setSpacing(half)
+        layout.setContentsMargins(*(theme.SPACING_PX,) * 4)
+        layout.setSpacing(theme.SPACING_PX)
 
-        # 1. Notice line
-        self._lock_badge = StateBadge()
-        self._notice = _label()
-        self._notice.setStyleSheet(f"color: {theme.ORANGE};")
-        notice = QHBoxLayout()
-        notice.setSpacing(2 * theme.SPACING_PX)
-        notice.addWidget(self._lock_badge)
-        notice.addWidget(self._notice)
-        notice.addStretch(1)
-        layout.addLayout(notice)
+        # Banner: the armed state, the reasons, the last known state, demo, and the log alarm.
+        self._banner = Banner()
+        layout.addWidget(self._banner)
 
-        # 2. Interlock line
-        self._armed_badge = StateBadge()
-        self._last_known = _label(dim=True)
-        interlock = QHBoxLayout()
-        interlock.setSpacing(2 * theme.SPACING_PX)
-        interlock.addWidget(self._armed_badge)
-        interlock.addWidget(self._last_known)
-        interlock.addStretch(1)
-        layout.addLayout(interlock)
-
-        # 3. Read-back tiles
-        self._tiles = {
-            "service": Tile("Service"),
-            "adapters": Tile("Adapters"),
-            "mode": Tile("Mode and channel"),
-            "power": Tile("Ground TX power index"),
+        # Read-back
+        read_back = QFrame()
+        read_back.setObjectName("tile")
+        read_back.setFixedHeight(READ_BACK_PX)
+        row = QHBoxLayout(read_back)
+        row.setContentsMargins(12, 6, 12, 6)
+        row.setSpacing(2 * theme.SPACING_PX)
+        self._cells = {
+            "service": ValueCell("SERVICE", value_font=theme.title_font()),
+            "adapters": ValueCell("ADAPTERS", value_font=theme.title_font()),
+            "mode": ValueCell("MODE", value_font=theme.title_font()),
+            "channel": ValueCell("CHANNEL", value_font=theme.title_font()),
+            "age": ValueCell("READ BACK", value_font=theme.title_font()),
         }
-        tiles = QHBoxLayout()
-        tiles.setSpacing(theme.SPACING_PX)
-        for tile in self._tiles.values():
-            tile_layout = tile.layout()
-            if tile_layout is not None:
-                tile_layout.setContentsMargins(*(theme.SPACING_PX // 2,) * 4)
-            tiles.addWidget(tile, 1)
-        layout.addLayout(tiles)
+        for cell in self._cells.values():
+            row.addWidget(cell, 1)
+        layout.addWidget(read_back)
 
-        # 4 and 5. Link controls and power: rebuilt when their structure changes.
-        self._actions_slot = QVBoxLayout()
-        self._actions_slot.setContentsMargins(0, 0, 0, 0)
+        # Middle: the locked notice, or panels 01 and 02, rebuilt when their structure changes.
+        self._locked = QWidget()
+        locked = QVBoxLayout(self._locked)
+        locked.setContentsMargins(12, 12, 12, 12)
+        locked.setSpacing(theme.SPACING_PX)
+        self._lock_badge = StateBadge()
+        self._lock_badge.set_state("LOCKED")
+        self._lock_text = ElidedLabel()
+        locked.addWidget(self._lock_badge)
+        locked.addWidget(self._lock_text)
+        locked.addWidget(text_label(UNLOCK_TEXT, dim=True))
+        locked.addStretch(1)
+        self._middle = QVBoxLayout()
+        self._middle.setContentsMargins(0, 0, 0, 0)
+        self._middle.addWidget(self._locked)
         self._actions: QWidget | None = None
-        layout.addLayout(self._actions_slot)
+        layout.addLayout(self._middle, 1)
 
-        # 6 and 7. Result panel and applications
-        bottom = QHBoxLayout()
-        bottom.setSpacing(theme.SPACING_PX)
-        result = QFrame()
-        result.setObjectName("tile")
-        result_layout = QVBoxLayout(result)
-        result_layout.setContentsMargins(*(theme.SPACING_PX,) * 4)
-        result_layout.setSpacing(0)
+        # Bottom: 03 LAST ACTION and 04 APPLICATIONS
+        bottom = QWidget()
+        bottom.setFixedHeight(BOTTOM_PX)
+        bottom_row = QHBoxLayout(bottom)
+        bottom_row.setContentsMargins(0, 0, 0, 0)
+        bottom_row.setSpacing(theme.SPACING_PX)
+        result = Panel(3, "LAST ACTION")
+        result.body.setContentsMargins(12, 6, 12, 6)
+        result.body.setSpacing(2)
         self._result_badge = StateBadge()
-        self._result_detail = _ElidedLabel()
-        self._result_before = _ElidedLabel(dim=True)
-        self._result_after = _ElidedLabel(dim=True)
+        self._result_badge.set_small(True)
         self._result_badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        self._result_detail = ElidedLabel(font=theme.small_font())
+        self._result_before = ElidedLabel(dim=True, font=theme.small_font())
+        self._result_after = ElidedLabel(dim=True, font=theme.small_font())
         first = QHBoxLayout()
         first.setSpacing(2 * theme.SPACING_PX)
         first.addWidget(self._result_badge)
         first.addWidget(self._result_detail, 1)
-        result_layout.addLayout(first)
-        result_layout.addWidget(self._result_before)
-        result_layout.addWidget(self._result_after)
-        bottom.addWidget(result, 1)
+        result.body.addLayout(first)
+        result.body.addWidget(self._result_before)
+        result.body.addWidget(self._result_after)
+        result.body.addStretch(1)
+        bottom_row.addWidget(result, 1)
         self._apps_slot = QHBoxLayout()
         self._apps_slot.setContentsMargins(0, 0, 0, 0)
         self._apps: QWidget | None = None
-        bottom.addLayout(self._apps_slot)
-        layout.addLayout(bottom)
-        layout.addStretch(1)
+        bottom_row.addLayout(self._apps_slot)
+        layout.addWidget(bottom)
 
         self.apply_controls(None, None)
 
@@ -194,10 +223,9 @@ class ControlsPage(QWidget):
             self._rebuild_apps(())
             return
 
-        self._show_notice(controls)
-        self._show_armed(armed)
-        self._show_ground(controls.ground)
+        self._show_banner(controls, armed)
         self._rebuild_actions(controls)
+        self._show_ground(controls.ground)
         self._update_actions(controls)
         self._show_result(controls.last)
         self._rebuild_apps(controls.launchers)
@@ -214,48 +242,45 @@ class ControlsPage(QWidget):
 
     # Display
 
-    def _show_notice(self, controls: ControlsSnapshot) -> None:
-        if controls.locked:
-            lock = "; ".join(part for part in (controls.lock_text, UNLOCK_TEXT) if part)
-            self._lock_badge.set_state("LOCKED", lock)
-        self._lock_badge.setVisible(controls.locked)
-        shown = ((controls.demo, DEMO_TEXT), (not controls.log_ok, LOG_TEXT))
-        notices = [text for on, text in shown if on]
-        self._notice.setText("  |  ".join(notices))
-        self._notice.setVisible(bool(notices))
-
-    def _show_armed(self, armed: ArmedView | None) -> None:
-        if armed is None:
-            self._armed_badge.set_state("UNKNOWN", "telemetry is off")
-        else:
-            age = armed.heartbeat_age_s
-            detail = "no heartbeat" if age is None else f"heartbeat {_age_text(age)}"
-            self._armed_badge.set_state(armed.state.value, detail)
-        self._last_known.setText(last_known_text(armed))
+    def _show_banner(self, controls: ControlsSnapshot, armed: ArmedView | None) -> None:
+        state = "UNKNOWN" if armed is None else armed.state.value
+        alarm = "" if controls.log_ok else LOG_TEXT
+        lines = banner_lines(controls, last_known_text(armed), alarm=bool(alarm))
+        notice = DEMO_TEXT if controls.demo else ""
+        self._banner.show_state(state, lines, notice=notice, alarm=alarm)
+        self._locked.setVisible(controls.locked)
+        self._lock_text.show_text(controls.lock_text)
+        self._lock_text.setVisible(bool(controls.lock_text))
 
     def _show_ground(self, ground: GroundView | None) -> None:
+        cells = self._cells
         if ground is None:
-            for tile in self._tiles.values():
-                tile.set_value(None)
-                tile.set_lines((NOT_READ,))
+            for key in ("service", "adapters", "mode", "channel"):
+                cells[key].set_value(None)
+            cells["age"].set_value(NOT_READ, dim=True)
+            if self._power_cell is not None:
+                self._power_cell.set_value(None)
             return
         state = ground.state
+        stale = ground.stale
         values = {
             "service": state.service,
             "adapters": _number(state.adapters),
-            "mode": _mode_text(state),
-            "power": _number(state.power_index),
+            "mode": state.mode,
+            "channel": _number(state.channel),
         }
-        age = f"read {_age_text(ground.age_s)}"
-        lines = (f"{age}  STALE",) if ground.stale else (age,)
-        for key, tile in self._tiles.items():
-            tile.set_value(values[key], dim=ground.stale)
-            tile.set_lines(lines)
+        for key, value in values.items():
+            cells[key].set_value(value, dim=stale)
+        age = age_text(ground.age_s)
+        cells["age"].set_value(f"{STALE_TEXT} {age}" if stale else age, dim=stale)
+        if self._power_cell is not None:
+            self._power_cell.set_value(_number(state.power_index), dim=stale)
 
     def _show_result(self, last: ActionResult | None) -> None:
         if last is None:
-            self._result_badge.set_state("", "no action yet")
-            self._result_detail.show_text("")
+            self._result_badge.set_state("")
+            self._result_badge.setVisible(False)
+            self._result_detail.show_text(NO_ACTION_TEXT)
             self._result_before.show_text("")
             self._result_after.show_text("")
             return
@@ -263,7 +288,8 @@ class ControlsPage(QWidget):
         if last.index is not None:
             title += f" {last.index}"
         if last.override:
-            title += ", override"
+            title += ", OVERRIDE"
+        self._result_badge.setVisible(True)
         self._result_badge.set_state(last.outcome.value, title)
         self._result_detail.show_text(last.detail)
         self._result_before.show_text(f"before: {_state_text(last.before)}")
@@ -277,126 +303,158 @@ class ControlsPage(QWidget):
             return
         self._structure = structure
         if self._actions is not None:
-            self._actions_slot.removeWidget(self._actions)
+            self._middle.removeWidget(self._actions)
             self._actions.hide()
             self._actions.setParent(None)
             self._actions.deleteLater()
             self._actions = None
         self._action_buttons = []
         self._permit_badges = {}
-        self._reasons = {}
-        self._power_requested = None
+        self._power_cell = None
+        self._power_note = None
+        self._preset_buttons = []
+        self._power_pager = None
         if controls is None or controls.locked:
             return
 
         self._actions = QWidget()
-        grid = QGridLayout(self._actions)
+        row = QHBoxLayout(self._actions)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(theme.SPACING_PX)
+        # 3 : 2, so that the Stop note fits its card and two preset buttons fit side by side.
+        row.addWidget(self._link_panel(controls), 3)
+        row.addWidget(self._power_panel(controls), 2)
+        self._middle.addWidget(self._actions)
+
+    def _link_panel(self, controls: ControlsSnapshot) -> Panel:
+        panel = Panel(1, "LINK SERVICE")
+        grid = QGridLayout()
         grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(theme.SPACING_PX)
-        grid.setVerticalSpacing(theme.SPACING_PX // 2)
-        for row, (action, name, hold_text) in enumerate(LINK_ROWS):
-            warning = None
-            if action is Action.LINK_STOP:
-                warning = _label()
-                warning.setStyleSheet(f"color: {theme.ORANGE};")
-                warning.setText(STOP_WARNING)
-            self._add_row(grid, row, action, name, beside_badge=None, under_reason=warning)
+        grid.setSpacing(theme.SPACING_PX)
+        for position, (action, name, hold_text) in enumerate(LINK_ROWS):
+            stop = action is Action.LINK_STOP
+            tone: Tone = "caution" if stop else "normal"
             kind = _kind(action, _decision(controls, action))
             control: TouchButton
             if kind == "hold":
-                hold = HoldButton(hold_text, self._hold_ms)
+                hold = HoldButton(hold_text, self._hold_ms, tone=tone)
                 hold.held.connect(_bind(self._request, action, -1))
                 control = hold
             elif kind == "override":
-                control = TouchButton(OVERRIDE_BUTTON_TEXT)
+                control = TouchButton(OVERRIDE_BUTTON_TEXT, tone="mark")
+                control.setMinimumHeight(theme.HOLD_PX)
                 control.clicked.connect(_bind(self._open_override, action))
             else:
-                control = TouchButton(hold_text)
+                control = TouchButton(hold_text, tone=tone)
+                control.setMinimumHeight(theme.HOLD_PX)
                 control.setEnabled(False)
-            _no_keyboard(control)
+            no_keyboard(control)
             if kind != "blocked":
                 self._action_buttons.append(control)
-            grid.addWidget(control, row, 1, Qt.AlignmentFlag.AlignLeft)
+            card = self._card(action, name, STOP_WARNING if stop else "", control)
+            grid.addWidget(card, position // 2, position % 2)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        panel.body.addLayout(grid)
+        panel.body.addStretch(1)
+        return panel
 
-        power_row = len(LINK_ROWS)
-        self._power_requested = _label()
-        self._add_row(
-            grid,
-            power_row,
-            Action.SET_POWER,
-            POWER_NAME,
-            beside_badge=self._power_requested,
-            under_reason=None,
+    def _card(self, action: Action, name: str, note: str, control: TouchButton) -> QFrame:
+        """Name and permit, a line for a note, and the control across the full width."""
+        card = QFrame()
+        card.setObjectName("card")
+        card.setStyleSheet(
+            f"QFrame#card {{ border: 1px solid {theme.DIVIDER};"
+            f" border-radius: {theme.RADIUS_PX}px; }}"
         )
-        presets = QHBoxLayout()
-        presets.setSpacing(theme.SPACING_PX)
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(*(theme.SPACING_PX,) * 4)
+        layout.setSpacing(theme.SPACING_PX // 2)
+        badge = StateBadge()
+        badge.set_small(True)
+        badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        self._permit_badges[action] = badge
+        top = QHBoxLayout()
+        top.setSpacing(theme.SPACING_PX)
+        top.addWidget(text_label(name, font=theme.label_font(bold=True)))
+        top.addStretch(1)
+        top.addWidget(badge)
+        layout.addLayout(top)
+        note_label = ElidedLabel(font=theme.small_font())
+        note_label.set_color(theme.ORANGE if note else theme.TEXT_DIM)
+        note_label.show_text(note)
+        layout.addWidget(note_label)
+        control.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        layout.addWidget(control)
+        return card
+
+    def _power_panel(self, controls: ControlsSnapshot) -> Panel:
+        panel = Panel(2, POWER_NAME)
+        badge = StateBadge()
+        badge.set_small(True)
+        self._permit_badges[Action.SET_POWER] = badge
+        panel.add_header_widget(badge)
+        self._power_cell = ValueCell("INDEX READ BACK")
+        panel.body.addWidget(self._power_cell)
+        self._power_note = ElidedLabel(dim=True, font=theme.small_font())
+        panel.body.addWidget(self._power_note)
+
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(theme.SPACING_PX)
         power_kind = _kind(Action.SET_POWER, _decision(controls, Action.SET_POWER))
-        for index in controls.power_presets:
-            text = f"Hold: index {index}"
+        presets = controls.power_presets
+        paged = len(presets) > POWER_MAX_UNPAGED
+        per_page = POWER_PER_PAGE if paged else POWER_MAX_UNPAGED
+        for position, index in enumerate(presets):
+            text = preset_text(index)
             button: TouchButton
             if power_kind == "hold":
                 hold = HoldButton(text, self._hold_ms)
                 hold.held.connect(_bind(self._request, Action.SET_POWER, index))
                 button = hold
+                self._action_buttons.append(button)
             else:
                 button = TouchButton(text)
+                button.setMinimumHeight(theme.HOLD_PX)
                 button.setEnabled(False)
-            _no_keyboard(button)
-            if power_kind == "hold":
-                self._action_buttons.append(button)
-            presets.addWidget(button)
-        presets.addStretch(1)
-        grid.addLayout(presets, power_row, 1)
-        grid.setColumnStretch(0, 1)
-        self._actions_slot.addWidget(self._actions)
+            no_keyboard(button)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            slot = position % per_page
+            grid.addWidget(button, slot // POWER_COLUMNS, slot % POWER_COLUMNS)
+            self._preset_buttons.append(button)
+        for column in range(POWER_COLUMNS):
+            grid.setColumnStretch(column, 1)
+        panel.body.addLayout(grid)
+        panel.body.addStretch(1)
+        if paged:
+            pager = Pager()
+            pages = -(-len(presets) // POWER_PER_PAGE)
+            pager.set_page_count(pages)
+            pager.set_page(min(self._power_page, pages - 1))
+            pager.pageChanged.connect(self._show_power_page)
+            pager_row = QHBoxLayout()
+            pager_row.addStretch(1)
+            pager_row.addWidget(pager)
+            panel.body.addLayout(pager_row)
+            self._power_pager = pager
+        self._show_power_page(self._power_pager.page() if self._power_pager else 0)
+        return panel
 
-    def _add_row(
-        self,
-        grid: QGridLayout,
-        row: int,
-        action: Action,
-        name: str,
-        *,
-        beside_badge: QLabel | None,
-        under_reason: QLabel | None,
-    ) -> None:
-        """Name and permit on one line, the reason on the line below them.
-
-        The name shares the permit's column, so that the longest reason and the widest control
-        are the only two widths that add up. The reason is cut with an ellipsis only when even
-        that column is too narrow for it, so the row never widens the page.
-        """
-        title = _label(bold=True)
-        title.setText(name)
-        badge = StateBadge()
-        badge.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-        reason = _ElidedLabel(dim=True)
-        self._permit_badges[action] = badge
-        self._reasons[action] = reason
-        top = QHBoxLayout()
-        top.setSpacing(2 * theme.SPACING_PX)
-        top.addWidget(title)
-        top.addWidget(badge)
-        if beside_badge is not None:
-            top.addWidget(beside_badge)
-        top.addStretch(1)
-        cell = QVBoxLayout()
-        cell.setSpacing(0)
-        cell.addLayout(top)
-        cell.addWidget(reason)
-        if under_reason is not None:
-            cell.addWidget(under_reason)
-        grid.addLayout(cell, row, 0)
+    def _show_power_page(self, page: int) -> None:
+        paged = self._power_pager is not None
+        self._power_page = page if paged else 0
+        for position, button in enumerate(self._preset_buttons):
+            on_page = not paged or position // POWER_PER_PAGE == page
+            button.setVisible(on_page)
 
     def _update_actions(self, controls: ControlsSnapshot) -> None:
         for action, badge in self._permit_badges.items():
-            decision = _decision(controls, action)
-            badge.set_state(decision.permit.value)
-            self._reasons[action].show_text(decision.reason)
+            badge.set_state(_decision(controls, action).permit.value)
         usable = controls.busy is None and controls.log_ok
         for button in self._action_buttons:  # blocked controls stay disabled
             button.setEnabled(usable)
-        if self._power_requested is not None:
+        if self._power_note is not None:
             last = controls.last
             requested = (
                 controls.busy is Action.SET_POWER
@@ -404,9 +462,12 @@ class ControlsPage(QWidget):
                 and last.action is Action.SET_POWER
                 and last.index is not None
             )
-            text = f"requested: index {last.index}" if requested and last is not None else ""
-            self._power_requested.setText(text)
-            self._power_requested.setVisible(bool(text))
+            if requested and last is not None:
+                self._power_note.show_text(f"requested: index {last.index}")
+                self._power_note.set_color(theme.TEXT)
+            else:
+                self._power_note.show_text(POWER_NOTE)
+                self._power_note.set_color(theme.TEXT_DIM)
 
     def _usable(self, action: Action, permit: Permit) -> bool:
         controls = self._controls
@@ -477,46 +538,54 @@ class ControlsPage(QWidget):
             self._apps = None
         if not launchers:
             return
-        self._apps = QWidget()
-        column = QHBoxLayout(self._apps)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(theme.SPACING_PX)
+        panel = Panel(4, "APPLICATIONS")
+        panel.body.setContentsMargins(12, 4, 12, 4)
+        row = QHBoxLayout()
+        row.setSpacing(theme.SPACING_PX)
         for view in launchers:
-            text = view.label if view.available else f"{view.label}: {view.reason}"
-            button = TouchButton(text)
+            column = QVBoxLayout()
+            column.setSpacing(2)
+            button = TouchButton(view.label)
+            button.setMinimumWidth(LAUNCHER_MIN_PX)
             button.setEnabled(view.available)
             button.clicked.connect(_bind_name(self.launchRequested.emit, view.name))
-            _no_keyboard(button)
-            column.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
-        self._apps_slot.addWidget(self._apps)
-
-
-class _ElidedLabel(QLabel):
-    """One line that never widens its parent. Text that does not fit is cut with an ellipsis."""
-
-    def __init__(self, *, dim: bool = False) -> None:
-        super().__init__()
-        self.full_text = ""
-        self.setFont(theme.body_font())
-        self.setTextFormat(Qt.TextFormat.PlainText)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        self.setMinimumHeight(theme.lines_height(self.fontMetrics(), 1))
-        _set_dim(self, dim)
-
-    def show_text(self, text: str) -> None:
-        self.full_text = " ".join(text.split())
-        self._elide()
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        self._elide()
-
-    def _elide(self) -> None:
-        metrics = self.fontMetrics()
-        self.setText(metrics.elidedText(self.full_text, Qt.TextElideMode.ElideRight, self.width()))
+            no_keyboard(button)
+            reason = ElidedLabel(dim=True, font=theme.small_font())
+            reason.show_text("" if view.available else view.reason)
+            column.addWidget(button)
+            column.addWidget(reason)
+            column.addStretch(1)
+            row.addLayout(column)
+        panel.body.addLayout(row)
+        self._apps = panel
+        self._apps_slot.addWidget(panel)
 
 
 # Helpers
+
+
+def banner_lines(controls: ControlsSnapshot, last_known: str, *, alarm: bool) -> list[str]:
+    """The reason lines and the last known state, in at most three banner lines.
+
+    When every action has the same reason, one line gives it. Otherwise each distinct reason has
+    a line that starts with the actions it holds for. An alarm replaces the first line of the
+    banner, so with an alarm the lines start with an empty one and no reason is hidden. When the
+    lines do not fit, the last known state joins the last line.
+    """
+    groups: dict[str, list[str]] = {}
+    for action in (*(action for action, _name, _hold in LINK_ROWS), Action.SET_POWER):
+        groups.setdefault(_decision(controls, action).reason, []).append(_SHORT_NAMES[action])
+    if len(groups) == 1:
+        reasons = list(groups)
+    else:
+        reasons = [f"{', '.join(names)}: {reason}" for reason, names in groups.items()]
+    lines = ([""] if alarm else []) + reasons
+    room = BANNER_LINES - len(lines)
+    if room >= 1:
+        return [*lines, last_known]
+    kept = lines[: BANNER_LINES - 1]
+    rest = [*lines[BANNER_LINES - 1 :], last_known]
+    return [*kept, "; ".join(rest)]
 
 
 def _structure(controls: ControlsSnapshot | None) -> object:
@@ -553,14 +622,6 @@ def _number(value: int | None) -> str | None:
     return None if value is None else str(value)
 
 
-def _mode_text(state: GroundState) -> str | None:
-    if state.mode is None and state.channel is None:
-        return None
-    mode = state.mode if state.mode is not None else theme.NO_VALUE
-    channel = str(state.channel) if state.channel is not None else theme.NO_VALUE
-    return f"{mode} {channel}"
-
-
 def _state_text(state: GroundState | None) -> str:
     if state is None:
         return NOT_AVAILABLE
@@ -572,33 +633,3 @@ def _state_text(state: GroundState | None) -> str:
         f"service {show(state.service)}, adapters {show(state.adapters)}, "
         f"mode {show(state.mode)}, channel {show(state.channel)}, index {show(state.power_index)}"
     )
-
-
-def _age_text(age_s: float) -> str:
-    if not math.isfinite(age_s) or age_s < 0:
-        return "age unknown"
-    if age_s < 10:
-        return f"{age_s:.1f} s ago"
-    if age_s < 60:
-        return f"{int(age_s)} s ago"
-    if age_s < 3600:
-        return f"{int(age_s // 60)} min ago"
-    return f"{int(age_s // 3600)} h ago"
-
-
-def _label(*, bold: bool = False, dim: bool = False) -> QLabel:
-    label = QLabel()
-    label.setFont(theme.body_font(bold=bold))
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    _set_dim(label, dim)
-    return label
-
-
-def _set_dim(label: QLabel, dim: bool) -> None:
-    label.setStyleSheet(f"color: {theme.TEXT_DIM if dim else theme.TEXT};")
-
-
-def _no_keyboard(button: TouchButton) -> None:
-    """Keep Enter and Space from working the button."""
-    button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    button.setAutoDefault(False)
