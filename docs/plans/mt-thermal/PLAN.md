@@ -1,8 +1,8 @@
 # PLAN: MT, air-unit temperature and link-health run log
 
-Status: written 2026-12-31 by the planner. Not yet reviewed by the owner. The defaults in section 1.3 are proposals until the owner confirms them. No code for this milestone exists.
+Status: written 2026-12-31 by the planner; revised 2027-01-01 against `main`, which now holds M1 to M4. Not yet reviewed by the owner. The defaults in section 1.3 are proposals until the owner confirms them. No code for this milestone exists.
 
-Base: the M1 and M2 build (`docs/plans/m1-m2/PLAN.md`), which is complete and stopped for owner review at commit `fa38202` on its build branch. This plan was written on a branch cut from `main`, which does not hold that code yet.
+Base: `main` at `e9b45f9`, which holds the M1 to M4 builds (`docs/plans/m1-m2/PLAN.md`, `docs/plans/m3-m4/PLAN.md`). This milestone uses the M1 and M2 code. It touches nothing that belongs to the ground controls or the bench page.
 
 ## Bottom line
 
@@ -22,12 +22,12 @@ Ref A (conventions) of `docs/plans/m1-m2/PLAN.md` applies unchanged: `None` mean
 
 | # | Step | Check |
 |---|---|---|
-| P0 | The integration branch contains the M1 and M2 build and this plan. Cut it from `main` if the M1 and M2 pull request has merged; otherwise from the M1 and M2 build branch, and merge the branch that holds this plan into it | `test -f src/gcspanel/engine.py && grep -q "telemetry: TelemetrySnapshot" src/gcspanel/engine.py && test -f docs/plans/mt-thermal/PLAN.md` |
+| P0 | The integration branch is cut from `main` and contains this plan | `grep -q "bench: BenchSnapshot" src/gcspanel/engine.py && test -f docs/plans/mt-thermal/PLAN.md` |
 | P1 | `apt-get update && apt-get install -y --no-install-recommends libegl1` | PySide6 imports offscreen (same as the M1 and M2 plan, P0) |
 | P2 | `uv sync --locked` succeeds | Exit code 0 |
-| P3 | Record in PROGRESS.md which base was used and its SHA | Decisions section |
+| P3 | Record the base SHA in PROGRESS.md | Decisions section |
 
-If the owner's review of M1 and M2 changes a signature listed in Ref T-A, the orchestrator stops before wave 1 and asks for this plan to be revised.
+If `main` has moved past `e9b45f9` and a signature listed in Ref T-A has changed, the orchestrator stops before wave 1 and asks for this plan to be revised.
 
 ### 1.2 Source of the requirements
 
@@ -39,8 +39,8 @@ All are [PROPOSED] defaults. The build may start on them; S11 records them in `d
 
 | # | Item | Default used |
 |---|---|---|
-| OT1 | Milestone name and sequence | "MT". It needs M2 only and is independent of M3 and M4. Its bench stage (stage T) is read-only and may run before M5. It needs the ground-side MAVLink mirror, which is the first step of M5 stage 2, so the owner does that step first |
-| OT2 | Reading temperature on the air unit itself | The panel has no SSH and holds no credential in this milestone (that is M4 scope). The owner runs one logging script on the air unit by hand. Its output reaches the panel either live, as a file the panel reads, or after the run, by a merge command. See Ref T-E |
+| OT1 | Milestone name and sequence | "MT". It is built after M4 and before M5. It uses M2 only and is independent of M3 and M4. Its bench stage (stage T) is read-only and may run before M5. It needs the ground-side MAVLink mirror, which is the first step of M5 stage 2, so the owner does that step first |
+| OT2 | Reading temperature on the air unit itself | The panel does not use its M4 SSH transport for this. That transport is locked until M5 stage 4, needs a key set up on the air unit first, starts one `ssh` process per command, and is read on demand by decision (m3-m4 O14), not polled. The owner runs one logging script on the air unit by hand. Its output reaches the panel either live, as a file the panel reads, or after the run, by a merge command. See Ref T-E |
 | OT3 | "Heartbeat" of the air unit | The forwarder sends no heartbeat of its own [SOURCE]. The log uses two substitutes: packets received on the primary WFB-ng stream per interval (the radio is alive), and the age of the newest message from the air unit's MAVLink source (the forwarder is alive and the flight controller is talking) |
 | OT4 | "Seconds since the air unit came up" | Taken from the flight controller's boot time in its MAVLink messages, because the flight controller powers the air unit and both start together. Fallback: the first packet received from the air unit. The source used is logged in every row |
 | OT5 | What counts as a dropout | No flight-controller heartbeat for more than 2.5 s (two missed in a row at 1 Hz). It is a configuration value, and the raw heartbeat age is logged so that another threshold can be applied afterward |
@@ -52,7 +52,7 @@ All are [PROPOSED] defaults. The build may start on them; S11 records them in `d
 
 - Edit `pyproject.toml`, `uv.lock`, `tools/check.sh`, `src/gcspanel/defaults.toml`, `src/gcspanel/config.py`, or `tests/core/test_repo_rules.py`. Only S1 owns them here. A slice that needs a change reports it; the orchestrator files it under Deferred.
 - Add a dependency. None is needed.
-- Add any send path, subprocess, listening socket, or SSH or network client to `src/`. `tests/core/test_repo_rules.py` enforces most of this.
+- Add any send path, subprocess, listening socket, or network client to `src/`, or any use of `gcspanel.airunit` or `gcspanel.control`. `tests/core/test_repo_rules.py` enforces most of this.
 - Add a temperature warning, limit, color threshold, or automatic action of any kind.
 - Write a real hostname, user name, home path, non-loopback address, device model, or coordinate anywhere, including test data. Temperatures and voltages in tests are synthetic.
 - Change the meaning of an existing M1 or M2 column, snapshot field, or state.
@@ -95,17 +95,18 @@ Limit that the owner must know: temperature messages ride on flight-controller t
 
 ## 3. Reference sections
 
-### Ref T-A: what the M1 and M2 build provides
+### Ref T-A: what `main` provides
 
-[CONFIRMED by reading the build at `fa38202`.] Signatures that this plan consumes. Everything else is in the code.
+[CONFIRMED by reading `main` at `e9b45f9`.] Signatures that this plan consumes. Everything else is in the code.
 
 ```python
 # gcspanel.config
-load_config(...) -> LoadedConfig          # .config: Config with sections wfb, plots, preflight, ui, paths, sim, mavlink, validation
+load_config(...) -> LoadedConfig          # .config: Config with sections wfb, plots, preflight, ui, paths, sim, mavlink,
+                                          #   controls, launch, air_unit, validation
 data_dir(cfg) -> Path
 # A new section needs: a frozen dataclass, a field on Config, a call in _build, and its keys in defaults.toml.
 # _merge rejects unknown sections and keys with a warning. Numbers must be above zero unless listed in _ANY_NUMBER.
-# _GROUPS lists the validation groups as (name, locks_when_empty).
+# Validation groups are tied to numbered M5 stages (_GROUPS, _STAGES). This milestone adds none.
 
 # gcspanel.mavlink.types
 MavMessage(t_mono, t_utc, sysid, compid, seq, msg_id, name, fields: Mapping[str, object])
@@ -120,15 +121,20 @@ StreamView: .state: str  .age_s  .rx: RxRecord | None  .metrics: RxMetrics | Non
 LinkMonitor.record(write: Callable[[SessionRecorder], None]) -> None      # no-op when not recording
 
 # gcspanel.engine
-EngineSnapshot(link, preflight, preflight_active, manual, host, telemetry: TelemetrySnapshot | None = None)
-Command = Mark | SetNote | SetWindow | SetPreflightActive | SetManual
-Engine(cfg, *, clock, client, recorder, readers, listener=None, armed_store=None)   # .post(command) .step(timeout_s) .close()
-build_engine(cfg, *, clock=None, record=True) -> Engine
+EngineSnapshot(link, preflight, preflight_active, manual, host, telemetry=None, controls=None, bench=None)
+Command = Mark | SetNote | SetWindow | SetPreflightActive | SetManual | RunControl | SetControlsActive | LaunchApp
+          | RunBench | SetBenchActive
+Engine(cfg, *, clock, client, recorder, readers, listener=None, armed_store=None, controls=None, apps=None, bench=None)
+                                          # .post(command) .step(timeout_s) .close(); _apply(command, posted) handles one command
+build_engine(cfg, *, clock=None, record=True, demo=False) -> Engine
 # Engine has a private class _Telemetry whose _handle(msg) sees every decoded MavMessage.
+# Engine.step order: commands, client poll, telemetry receive, monitor tick, preflight, telemetry snapshot,
+#   then armed = telemetry.armed, then the controls and bench steps. That order is a safety rule; keep it.
 
 # gcspanel.wfb.history
 Series, StreamHistory(capacity).add(name, t_mono, value) / .add_gap(t_mono) / .series(name), capacity_for(max_window_s, interval_s)
 Series.window(now, window_s) -> (x relative to now, oldest first; y with None for a gap)
+# A Series takes all its memory when it is created.
 
 # gcspanel.sim.mavlink_sender
 MAV_SCENARIOS, mav_scenario(name, *, vehicle=(1, 1), radio=(3, 68), cycles=None) -> Iterator[MavStep]
@@ -141,13 +147,14 @@ PlotPanel(title, y_label): set_series, remove_missing, set_markers, set_window, 
 Tile, StateBadge, TouchButton, Pager, BarMeter; theme.state_style(text); theme.NO_VALUE
 Session(engine, cfg, *, threaded=True): snapshot, exportFinished, failed signals; a file worker thread fed by a queue
 MainWindow._show(snap) dispatches to pages by isinstance; MainWindow._aged(snap, silent_s) ages a snapshot when the engine is silent
-app.build_window(cfg, session) creates pages and connects signals
-# Space: at 1280 x 800 the shell leaves 581 px of height for a page, with 11 px to spare.
+app.build_window(cfg, session) creates pages and connects signals. Page bar today: Link, Preflight, Telemetry, Controls, Bench, Settings
+# Space: a page has about 1264 x 560 logical px at the minimum window size (1280 x 800). CI fonts are wider than
+#   the build container's; the M3 and M4 build needed a layout fix for that, so leave margin.
 ```
 
-Rule tests in `tests/core/test_repo_rules.py`: `WRITE_ALLOWED = ("gcspanel/recorder.py", "gcspanel/mavlink/armed.py", "gcspanel/sim/")`; sends only under `sim/`; subprocess only in `system/readers.py`; binds only under `sim/` and in `mavlink/listener.py`; the GUI package imports no `socket`, `subprocess`, or `pymavlink`.
+Rule tests in `tests/core/test_repo_rules.py`: `WRITE_ALLOWED` is `gcspanel/recorder.py`, `gcspanel/mavlink/armed.py`, `gcspanel/control/actionlog.py`, and `gcspanel/sim/`; sends only under `sim/`; processes only in `system/readers.py`, three `control/` modules, and `airunit/transport.py`; binds only under `sim/` and in `mavlink/listener.py`; the GUI package imports no `socket`, `subprocess`, or `pymavlink`.
 
-Open on the base and not addressed here: the M1 soak result (A4), deferred items D1, D2, D6, and the OPEN entries in the M1 and M2 PROGRESS file.
+Open on the base and not addressed here: the M1 soak criterion A4 (re-run and tracking decided by the owner, 2026-12-31).
 
 ### Ref T-B: MAVLink facts
 
@@ -166,7 +173,7 @@ Signatures are binding. Private helpers are free.
 
 #### C.1 Configuration (S1)
 
-New section `thermal`, dataclass `ThermalConfig`, field `Config.thermal`. New validation group `thermal_log`, which does not lock anything.
+New section `thermal`, dataclass `ThermalConfig`, field `Config.thermal`, placed before `validation`. No validation group is added: the groups are tied to numbered M5 stages, and this milestone is read-only with nothing to lock.
 
 | Key | Default | Note |
 |---|---|---|
@@ -182,7 +189,6 @@ New section `thermal`, dataclass `ThermalConfig`, field `Config.thermal`. New va
 | `max_run_minutes` | `60` | F-T05, F-T15 |
 | `overlay_max_runs` | `4` | |
 | `feed_enabled` | `true` | Read `<data_dir>/thermal/device-feed.csv` when it exists |
-| `validation.thermal_log` | `""` | Same format as the other groups |
 
 #### C.2 `thermal/types.py` (S1)
 
@@ -387,12 +393,12 @@ class StartRun:
     label: str
 @dataclass(frozen=True)
 class StopRun: ...
-Command = Mark | SetNote | SetWindow | SetPreflightActive | SetManual | StartRun | StopRun
+Command = <the existing members> | StartRun | StopRun
 EngineSnapshot.thermal: ThermalSnapshot | None = None                 # None when thermal.enabled is false
 Engine.__init__(..., run_dir: Path | None = None, device_feed: DeviceFeed | None = None)
 ```
 
-`build_engine` passes `run_dir=<data_dir>/thermal` when recording is on, and a `DeviceFeed` on `<data_dir>/thermal/device-feed.csv` when `thermal.feed_enabled`.
+`build_engine` passes `run_dir=<data_dir>/thermal` when recording is on, and a `DeviceFeed` on `<data_dir>/thermal/device-feed.csv` when `thermal.feed_enabled`, with and without `demo`.
 
 ### Ref T-D: GUI API
 
@@ -462,10 +468,10 @@ Merge order inside a wave is ascending slice ID.
 - Read first: Ref T-A (configuration part), Ref T-C.1, Ref T-C.2.
 - Files: create `src/gcspanel/thermal/__init__.py` (empty), `src/gcspanel/thermal/types.py`, `tests/core/thermal/test_types_contract.py`. Modify `src/gcspanel/config.py`, `src/gcspanel/defaults.toml`, `tests/core/test_config.py`, `tests/core/test_repo_rules.py`, `.gitignore`.
 - Interfaces exposed: Ref T-C.1, Ref T-C.2.
-- Details: `WRITE_ALLOWED` gains exactly `"gcspanel/thermal/runlog.py"` and nothing else. `_GROUPS` gains `("thermal_log", False)` after `telemetry`. `sample_interval_s` below 1.0 is refused in `_problem`. `.gitignore` gains `device-feed*.csv` and `gcs_templog*.csv`.
+- Details: `WRITE_ALLOWED` gains exactly `"gcspanel/thermal/runlog.py"` and nothing else. `_GROUPS` and `_STAGES` are not changed. `sample_interval_s` below 1.0 is refused in `_problem`. `.gitignore` gains `device-feed*.csv` and `gcs_templog*.csv`.
 - Depends on: none. Wave: 1. Model: opus. Review tier: R1.
 - Test targets: `uv run pytest tests/core/test_config.py tests/core/test_repo_rules.py tests/core/thermal/test_types_contract.py -q`
-- Contract tests: `tests/core/thermal/test_types_contract.py` constructs every dataclass in Ref T-C.2 with the listed field names, checks the three constant tuples, and checks that `types.py` imports nothing from `gcspanel.monitor`, `gcspanel.engine`, or `pymavlink`. `tests/core/test_config.py` gains every default in Ref T-C.1, the 1.0 floor, and `thermal_log` in `validation_status` as not locked.
+- Contract tests: `tests/core/thermal/test_types_contract.py` constructs every dataclass in Ref T-C.2 with the listed field names, checks the three constant tuples, and checks that `types.py` imports nothing from `gcspanel.monitor`, `gcspanel.engine`, or `pymavlink`. `tests/core/test_config.py` gains every default in Ref T-C.1 and the 1.0 floor; its validation tests are unchanged.
 - Acceptance: test targets pass; `uv run ruff check src/gcspanel tests/core && uv run ruff format --check src/gcspanel tests/core && uv run mypy src/gcspanel tests/core` exit 0; `uv run gcspanel --version` exits 0.
 - Out of scope: any behavior; any file not listed.
 
@@ -567,9 +573,9 @@ Merge order inside a wave is ascending slice ID.
   - A run that reaches `max_run_minutes` is stopped the same way with `run_max_length`. The run's samples are kept in memory for live statistics; the maximum length bounds that list.
   - Run start and stop are also written to the session log through `record` as events `thermal_run_start` and `thermal_run_stop` with the label and the file name.
   - A write error during a run stops the run, sets `RunView.error`, and never raises out of `step`.
-  - Engine: `_Telemetry` gets an optional per-message callback that the engine points at `ThermalService.on_message`. `Engine.step` builds the telemetry snapshot first, then calls the service with its `ArmedView` (or `None`), and puts the result in `EngineSnapshot.thermal`. With telemetry off the service still runs, on link and feed data only. `StartRun` and `StopRun` are applied in `_apply`. `Engine.close` stops an active run. Every existing snapshot field and test is unchanged.
+  - Engine: `_Telemetry` gets an optional per-message callback that the engine points at `ThermalService.on_message`. `Engine.step` calls the service after the controls and bench steps, with the `ArmedView` of that step (or `None`), and puts the result in `EngineSnapshot.thermal`; the existing order of the step is not changed. With telemetry off the service still runs, on link and feed data only. `StartRun` and `StopRun` are applied in `_apply`; they are not control commands and do not expire. `Engine.close` stops an active run. In demo mode the thermal service is the real one. Every existing snapshot field and test is unchanged.
 - Depends on: S3, S4, S5, S6. Wave: 3. Model: opus. Review tier: R2 (shared snapshot contract).
-- Test targets: `uv run pytest tests/core/thermal/test_service.py tests/core/test_engine_thermal.py tests/core/test_engine_contract.py tests/core/test_engine.py tests/core/test_engine_telemetry.py -q`
+- Test targets: `uv run pytest tests/core/thermal/test_service.py tests/core/test_engine_thermal.py tests/core/test_engine_contract.py tests/core/test_engine.py tests/core/test_engine_telemetry.py tests/core/test_engine_controls.py tests/core/test_engine_bench.py -q`
 - Contract tests: `tests/core/test_engine_contract.py`, extended: `thermal` is a `ThermalSnapshot` with the series names of Ref T-C.2 when enabled and `None` when disabled; `StartRun` and `StopRun` change `run.active`; every existing assertion is unchanged.
 - Tests, with `FakeClock`, a temporary directory, and a fake listener fed from `mav_scenario`:
   - `thermal`: after 30 cycles the newest sample has the air temperature of that cycle and the vehicle IMU temperature of 35, in separate fields; `since_up_s` follows the boot time; one row per second in the file.
@@ -580,7 +586,7 @@ Merge order inside a wave is ascending slice ID.
   - `data_seq` and the plot object are unchanged between samples; history length never exceeds its capacity after 10 times capacity samples; a run stops at the maximum length; start with no run directory gives an error text and no exception; a write failure (the directory removed mid-run) stops the run without an exception; the session log holds the two run events and no directory name.
   - `thermal.enabled = false` gives `thermal=None` and no file.
 - Acceptance: test targets pass; lint and types pass for the listed paths; `tests/core/test_repo_rules.py` passes.
-- Out of scope: `monitor.py`, `recorder.py`, `cli.py`, any GUI file.
+- Out of scope: `monitor.py`, `recorder.py`, `cli.py`, `control/`, `airunit/`, any GUI file.
 
 ### S8: Thermal page
 
@@ -588,7 +594,7 @@ Merge order inside a wave is ascending slice ID.
 - Read first: Ref T-A (GUI part), Ref T-C.1, Ref T-C.2, Ref T-D.
 - Files: create `src/gcspanel_app/pages/thermal.py`, `tests/gui/pages/test_thermal.py`.
 - Interfaces exposed: Ref T-D `ThermalPage`. Consumed: `thermal/types.py`, widgets, theme, the S2 additions.
-- Layout, top to bottom, to fit 570 px of height at 1280 px of width with no scrolling:
+- Layout, top to bottom, to fit 1264 x 540 px with no scrolling (Ref T-A, space note):
   1. Control row of `TouchButton`s: one checkable, mutually exclusive button per `cfg.thermal.run_labels` (the first five; the first is selected); one Start run / Stop run button; a Live / Compare toggle. Beside them a run status text: "not recording", or the label, elapsed time, and row count, or the error text.
   2. Tile row: Air temperature (value, then its source as text; an em dash when there is none), Since power-on (with how it was determined), FC heartbeat (age, and the word DROPOUT with a `StateBadge` when `dropout` is true), Air-unit messages (age), 5 V rail, Battery, Link (state and loss after FEC).
   3. Live view: plot A "Temperature" with `air_temp`, `fc_imu_temp`, and `fc_mcu_temp`, y by `set_y_auto(temp_axis_floor_c)`; plot B "Link" with `fc_hb_age` and `air_msg_age` on the left axis and `loss_after` on the right. The two are linked on x, show `window_min`, and both show the dropout spans. A line under them gives the live run statistics: peak, rise per minute, temperature at the first dropout.
@@ -597,7 +603,7 @@ Merge order inside a wave is ascending slice ID.
 - Depends on: S1, S2. Wave: 3. Model: opus. Review tier: R1.
 - Test targets: `uv run pytest tests/gui/pages/test_thermal.py -q`
 - Contract tests: none.
-- Tests (hand-built snapshots through a small factory in the test file): builds; a `None` temperature shows the em dash and never "0"; the source text for each source; DROPOUT shown only when true; spans reach both plots (`span_count`); an unchanged `data_seq` does not call `set_series` (spy); stale dimming; the `None` case; Start emits the selected label and Stop emits `stopRequested`; label buttons disabled in a run; Compare emits `runsRequested`; selecting a run emits its name; a fifth selection is refused; `set_overlay` with two series gives two plot series, the x range, and two table rows; `set_overlay("text")` shows the text; every button is at least 48 x 48; at 1280 x 570 no child geometry extends outside the page in either view.
+- Tests (hand-built snapshots through a small factory in the test file): builds; a `None` temperature shows the em dash and never "0"; the source text for each source; DROPOUT shown only when true; spans reach both plots (`span_count`); an unchanged `data_seq` does not call `set_series` (spy); stale dimming; the `None` case; Start emits the selected label and Stop emits `stopRequested`; label buttons disabled in a run; Compare emits `runsRequested`; selecting a run emits its name; a fifth selection is refused; `set_overlay` with two series gives two plot series, the x range, and two table rows; `set_overlay("text")` shows the text; every button is at least 48 x 48; at 1264 x 540 no child geometry extends outside the page in either view.
 - Acceptance: test target passes offscreen; lint and types pass for the two paths.
 - Out of scope: `session.py`, the shell, `theme.py`, `widgets/`.
 
@@ -624,13 +630,13 @@ Merge order inside a wave is ascending slice ID.
 - Read first: Ref T-A (GUI part), Ref T-C.2, Ref T-C.6, Ref T-D.
 - Files: modify `src/gcspanel_app/session.py`, `src/gcspanel_app/app.py`, `src/gcspanel_app/shell/window.py`, `tests/gui/test_session.py`, `tests/gui/shell/test_window.py`. Create `tests/gui/test_app_e2e_thermal.py`.
 - Interfaces exposed: Ref T-D session additions. Consumed: `ThermalPage`, engine commands, `list_runs`, `load_run`, `overlay`.
-- Behavior: `start_run` and `stop_run` post the commands. `request_runs` and `request_overlay` are served by the existing file worker (generalize its queue; export behavior is unchanged), read from `<data_dir>/thermal`, and answer through `runsListed` and `overlayReady`; a failure answers with an error text that holds no path. `build_window` adds `PageSpec("Thermal", ThermalPage(cfg))` after Telemetry when `cfg.thermal.enabled`, and connects the four page signals and two session signals. `MainWindow._show` passes `snap.thermal` to the page. `MainWindow._aged` adds the silent time to `thermal.sample_age_s`, so that a stopped engine leaves no live value. The GUI thread never reads a file.
+- Behavior: `start_run` and `stop_run` post the commands. `request_runs` and `request_overlay` are served by the existing file worker (generalize its queue; export behavior is unchanged), read from `<data_dir>/thermal`, and answer through `runsListed` and `overlayReady`; a failure answers with an error text that holds no path. `build_window` adds `PageSpec("Thermal", ThermalPage(cfg))` after Telemetry (or after Preflight when telemetry is off) and before Controls when `cfg.thermal.enabled`, and connects the four page signals and two session signals. `MainWindow._show` passes `snap.thermal` to the page. `MainWindow._aged` adds the silent time to `thermal.sample_age_s`, so that a stopped engine leaves no live value. The GUI thread never reads a file.
 - Depends on: S7, S8. Wave: 4. Model: opus. Review tier: R1.
-- Test targets: `uv run pytest tests/gui/test_session.py tests/gui/shell tests/gui/test_app_e2e_thermal.py -q`
+- Test targets: `uv run pytest tests/gui/test_session.py tests/gui/shell tests/gui/test_app_e2e_thermal.py tests/gui/test_app_e2e_controls.py tests/gui/test_app_e2e_bench.py -q`
 - Contract tests: none.
-- Tests: session methods post the commands; `request_runs` and `request_overlay` answer for a fixture directory and for a missing one; the window has the Thermal page when enabled and not when disabled; aging makes the page stale; at 1280 x 800 nothing is clipped with the page shown, in both views, with data. End to end, with `SimServer`, a fake listener fed from `mav_scenario("thermal_dropout")`, a real `Engine` with `FakeClock`, a temporary data directory, and `Session(threaded=False)`: the temperature tile shows a value; after the dropout cycle the page shows DROPOUT and a span on both plots; Start then Stop leaves one run file whose rows include a dropout; Compare lists that run and plots it.
+- Tests: session methods post the commands; `request_runs` and `request_overlay` answer for a fixture directory and for a missing one; the window has the Thermal page when enabled and not when disabled; aging makes the page stale; at 1280 x 800 nothing is clipped with the page shown, in both views, with data, and the page bar with its seven buttons fits with every button at least 48 px high; `--demo` still builds. End to end, with `SimServer`, a fake listener fed from `mav_scenario("thermal_dropout")`, a real `Engine` with `FakeClock`, a temporary data directory, and `Session(threaded=False)`: the temperature tile shows a value; after the dropout cycle the page shows DROPOUT and a span on both plots; Start then Stop leaves one run file whose rows include a dropout; Compare lists that run and plots it.
 - Acceptance: test targets pass offscreen; lint and types pass for the listed paths; `QT_QPA_PLATFORM=offscreen uv run gcspanel-gui --windowed --exit-after 2` exits 0.
-- Out of scope: `engine.py`, `pages/thermal.py`, the status strip, the footer.
+- Out of scope: `engine.py`, `pages/thermal.py`, the status strip, the footer, the Controls and Bench pages.
 
 ### S11: Requirement, plan, and validation documents
 
@@ -638,9 +644,9 @@ Merge order inside a wave is ascending slice ID.
 - Read first: sections 1.3, 2, 7, and 8 of this plan; Ref T-B; Ref T-E; the "Public repository" section of `CLAUDE.md`.
 - Files: modify `docs/prd.md`, `docs/build-plan.md`, `docs/decisions.md`, `docs/validation/README.md`, `README.md`. Create `docs/mt-acceptance.md`, `docs/validation/stageT-discovery-sheet.md`, `docs/validation/stageT-bench-sheet.md`.
 - Content:
-  - `docs/prd.md`: a new section after M2's, "MT: air-unit temperature log", holding the table of section 2 and the table of 2.1 with its limit. One sentence in the goals. No other edit.
+  - `docs/prd.md`: a new section after M4's and before M5's, "MT: air-unit temperature log", holding the table of section 2 and the table of 2.1 with its limit. One sentence in the goals. No other edit.
   - `docs/build-plan.md`: a milestone row for MT; the gaps of section 8 added to the register; a stage T subsection from section 7; one row in the risks table for "the installed forwarder does not send temperature".
-  - `docs/decisions.md`: one appended row per item OT1 to OT8, source "coding agent (owner to confirm)", plus one row stating that MT has a read-only bench stage before M5. No old row is edited.
+  - `docs/decisions.md`: one appended row per item OT1 to OT8, source "coding agent (owner to confirm)", plus one row stating that MT has a read-only bench stage (stage T) that may run before M5 and carries no validation stamp. No old row is edited.
   - `docs/mt-acceptance.md`: the table of section 6.3 with blank Result and SHA columns and the sentence "Accepted against the simulator only; the bench stage is stage T."
   - `stageT-discovery-sheet.md`: a read-only checklist with a result box per step, for the owner on the air unit: list the telemetry processes and their options and confirm that exactly one forwarder runs and whether its temperature option is set; read the processor temperature file and note its text and unit; list the loaded WiFi driver and note whether it offers a thermal file, without writing to it; on the ground, open the Telemetry page and note the system and component ids of every `RAW_IMU` source and whether `POWER_STATUS`, `SYS_STATUS`, `MCU_STATUS`, and `SYSTEM_TIME` arrive. It states that nothing is changed on the air unit, that a second forwarder must never be started, and that any change to the air unit's configuration needs the owner's own decision and a backup first.
   - `stageT-bench-sheet.md`: prerequisites (panel installed, MAVLink mirror step of stage 2 done, QGroundControl still connected); safety (props off, let the unit cool fully between runs, stop early if it is too hot to touch); the runs (still air for three minutes, a fan for three minutes, then both again with heatsinks fitted), each with its label and boxes for peak, rise, first dropout time, and temperature at first dropout; the optional on-device log by both delivery paths of Ref T-E with placeholders `<air-unit-user>`, `<air-unit-ip>`, `<soc-temp-file>`, `<wifi-thermal-file>`, `<data-dir>`; the reading aid of 2.1; a sanitizing reminder before any file leaves the machine.
@@ -666,13 +672,13 @@ Merge order inside a wave is ascending slice ID.
 | # | Touchpoint | Slices | What the integrator checks |
 |---|---|---|---|
 | IT-1 | `config.py`, `defaults.toml`, `tests/core/test_config.py` | S1 only | No other slice changed them. Every key of Ref T-C.1 is present with its default |
-| IT-2 | `tests/core/test_repo_rules.py` | S1 only | `WRITE_ALLOWED` has exactly one new entry, `gcspanel/thermal/runlog.py`. The send, bind, and process lists are as they were |
+| IT-2 | `tests/core/test_repo_rules.py` | S1 only | `WRITE_ALLOWED` has exactly one new entry, `gcspanel/thermal/runlog.py`. The send, bind, and process lists are as they are on `main` |
 | IT-3 | `thermal/types.py` | S1; S4 to S10 | `test_types_contract.py` passes unchanged after every later wave |
 | IT-4 | `sim/mavlink_sender.py` | S3; S7, S9, S10 tests | Consumers import the scenarios and constants; none re-implements a scenario. The seven earlier scenarios produce the same datagrams as before |
-| IT-5 | `EngineSnapshot` and `Command` | S7; S8, S9, S10 | `thermal` defaults to `None`; M1 and M2 assertions in `test_engine_contract.py` are unchanged; `tests/gui` passes without edits other than those S10 lists |
+| IT-5 | `EngineSnapshot` and `Command` | S7; S8, S9, S10 | `thermal` defaults to `None`; the step order of Ref T-A is unchanged; every earlier assertion in `test_engine_contract.py` and the M3 and M4 engine tests pass unchanged; `tests/gui` passes without edits other than those S10 lists |
 | IT-6 | `widgets/plot.py` | S2; S8 | The Link page tests pass unchanged. `PlotPanel` is still the only pyqtgraph importer |
 | IT-7 | `cli.py` | S9 only | `uv run gcspanel --help` lists `thermal`; the M1 and M2 commands behave as before |
-| IT-8 | `session.py`, `app.py`, `shell/window.py` | S10 only | Export still works after the file-worker change; five page buttons fit at 1280 px |
+| IT-8 | `session.py`, `app.py`, `shell/window.py` | S10 only | Export still works after the file-worker change; seven page buttons fit at 1280 px under the CI fonts; the control and bench methods of `Session` are untouched |
 | IT-9 | Run file format | S5; S7, S9, S10 | A file written by the engine in an end-to-end test loads with `skipped_lines == 0` and equal samples |
 | IT-10 | Documents | S11 | `docs/decisions.md` has appended rows only. Nothing private: read the diff for product names, device paths, and addresses, not only the scanner's rules |
 
@@ -706,8 +712,8 @@ MT is accepted on AT1 to AT9. AT10 is the owner's.
 
 - Any hardware observation. Every statement about the air unit is [SOURCE] or [PROPOSED] until stage T.
 - A temperature limit, a warning in the panel or in QGroundControl, or any automatic change of power or frame rate. These wait for measured data and an owner decision.
-- SSH from the panel, or any way for the panel to start the script. That belongs with M4.
-- A fix for the open M1 soak result. This milestone adds bounded buffers only.
+- Any way for the panel to reach the air unit for temperature or to start the script. A fixed read-only temperature command on the M4 transport is a possible later step, after M5 stage 4 and an owner decision.
+- Anything for the M1 soak criterion. This milestone adds bounded buffers only.
 - A soak run with the thermal page. `tools/soak.py` is not changed.
 
 ## 7. Stage T: bench validation (owner)

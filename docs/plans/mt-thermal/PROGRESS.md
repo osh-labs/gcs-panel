@@ -1,8 +1,8 @@
 # PROGRESS: mt-thermal
 
 Plan: docs/plans/mt-thermal/PLAN.md
-Integration branch: <set by the orchestrator>   Base: <main, or the M1 and M2 build branch; see PLAN.md P0>
-Updated: 2026-12-31 by planner (skeleton)
+Integration branch: <set by the orchestrator>   Base: main
+Updated: 2027-01-01 by planner (skeleton)
 Current wave: 0 of 4   Max parallel: 3
 
 ## Next step
