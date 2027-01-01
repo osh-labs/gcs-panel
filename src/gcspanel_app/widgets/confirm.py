@@ -107,4 +107,3 @@ class ConfirmHoldDialog(QDialog):
         # Close first: a receiver may open the dialog again for another action.
         self.accept()
         self.confirmed.emit()
-
