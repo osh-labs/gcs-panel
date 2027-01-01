@@ -58,10 +58,7 @@ def _wfb_text(channel: int, power_index: int) -> str:
 
 
 _TELEMETRY_TEXT = (
-    "# synthetic telemetry configuration for tests\n"
-    "router=mavfwd\n"
-    "channels=8\n"
-    "speed=115200\n"
+    "# synthetic telemetry configuration for tests\nrouter=mavfwd\nchannels=8\nspeed=115200\n"
 )
 
 
