@@ -200,7 +200,7 @@ def test_sizes_and_no_clipping(page: PreflightPage, cfg: Config, shell_px: int) 
         assert parent_widget is not None
         assert parent_widget.rect().contains(child.geometry())
         if isinstance(child, QLabel):
-            assert child.font().pointSize() >= theme.BODY_PT
+            assert child.font().pixelSize() >= theme.BODY_PX
             if child.wordWrap():
                 assert child.height() >= child.heightForWidth(child.width())
             else:
