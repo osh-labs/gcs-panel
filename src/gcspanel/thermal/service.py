@@ -16,7 +16,8 @@ from pathlib import Path
 from gcspanel import __version__
 from gcspanel.config import Config
 from gcspanel.mavlink.types import ArmedView, MavMessage
-from gcspanel.monitor import LinkSnapshot, SessionRecorder
+from gcspanel.monitor import LinkSnapshot
+from gcspanel.recorder import SessionRecorder
 from gcspanel.thermal.page import TemperaturePage
 from gcspanel.thermal.runlog import RunWriter, clean_label
 from gcspanel.thermal.sampler import ThermalSampler
@@ -298,8 +299,10 @@ class ThermalService:
         series: dict[str, tuple[tuple[float, ...], tuple[float | None, ...]]] = {}
         for name in SERIES:
             found = None if now_mono is None else self._history.series(name)
-            series[name] = ((), ()) if found is None or now_mono is None else (
-                found.window(now_mono, self._window_s)
+            series[name] = (
+                ((), ())
+                if found is None or now_mono is None
+                else (found.window(now_mono, self._window_s))
             )
         spans: list[tuple[float, float]] = []
         if now_mono is not None:
