@@ -22,7 +22,7 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 | S5 | Run log and statistics | 2 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S5 | | | | |
 | S6 | Temperature page reader and simulated page | 2 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S6 | 4026306 | 4026306 | pass | 122 passed; R2 running |
 | S7 | Thermal service | 3 | opus | R2 | todo | | | | | |
-| S8 | Thermal page | 3 | opus | R1 | todo | | | | | |
+| S8 | Thermal page | 3 | opus | R1 | dispatched | claude/keen-davinci-bt3bgt--S8 | | | | |
 | S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | merged | claude/keen-davinci-bt3bgt--S11 | e0e61e3 | e0e61e3 | pass | started early: no dependencies, no shared files |
 | S12 | Engine | 4 | opus | R2 | todo | | | | | |
 | S9 | CLI | 5 | opus | R1 | todo | | | | | |
