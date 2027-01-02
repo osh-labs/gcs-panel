@@ -37,6 +37,12 @@ Result is PASS, FAIL, or NOT RUN. Write what was seen, not what was expected.
 | 7 | Vehicle disarmed: power off the air unit. | UNKNOWN after 5 s, with the last known state and its age | [ ] | |
 | 8 | Power on the air unit again. | The armed state returns without a restart of the panel | [ ] | |
 | 9 | With full telemetry, note the panel's CPU use. (G9) | Recorded. For comparison, the M1 limit is 5 % of one core (N-5) | [ ] | |
+| 10 | MT: set `thermal.page_url` (`<temperature-page-url>`) in local configuration and restart the panel. (GT3) | AIR TEMP and RADIO TEMP appear, and the hotter one agrees with the QGroundControl panel within 2 degrees | [ ] | |
+| 11 | MT: look at QGroundControl with the panel's temperature reads on and off. (GT4) | It still shows telemetry and its own temperature. Note the link loss in both cases | [ ] | |
+| 12 | MT: on the Telemetry page, note the system and component ids of every `RAW_IMU` source, and whether `POWER_STATUS`, `SYS_STATUS`, `MCU_STATUS`, and `SYSTEM_TIME` arrive. (GT1, GT2, GT5) | Recorded | [ ] | |
+| 13 | MT: record one run of 10 minutes with the Thermal page open, and note the panel's CPU use. (GT6, GT7) | Every column with a source has values, and the power-on time is plausible | [ ] | |
+
+Rows 10 to 13 are the hardware check of the MT milestone (`docs/mt-acceptance.md`). They are read-only for the panel. Stage 2 can pass for telemetry when only these rows fail.
 
 If the vehicle's ids are not 1 and 1, the state stays UNKNOWN at step 5. Set `vehicle_sysid` and
 `vehicle_compid` in the local configuration, restart the panel, and repeat from step 3.
@@ -60,6 +66,16 @@ If QGroundControl loses telemetry at step 2, restore the saved configuration and
 
 - CPU, percent of one core: ______
 - Bad bytes shown on the Telemetry page: ______
+
+## Steps 10 to 13: MT gaps
+
+- GT1, forwarder sends a temperature (yes or no): ______
+- GT2, ids of the air unit's MAVLink source: ______
+- GT3, page agrees with QGroundControl within 2 degrees: ______
+- GT4, link loss with reads on and off: ______
+- GT5, messages seen (`POWER_STATUS`, `SYS_STATUS`, `MCU_STATUS`, `SYSTEM_TIME`): ______
+- GT6, mirror ran as in the simulator: ______
+- GT7, seconds from power to first packet: ______
 
 ## Outcome
 
