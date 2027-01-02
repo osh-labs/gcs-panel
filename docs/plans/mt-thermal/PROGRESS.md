@@ -3,11 +3,11 @@
 Plan: docs/plans/mt-thermal/PLAN.md
 Integration branch: claude/keen-davinci-bt3bgt   Base: main (603d173)
 Updated: 2027-01-02 by planner (revised for main at 603d173 and owner decisions OT1 to OT8; branch claude/keen-davinci-bt3bgt)
-Current wave: 3 of 6   Max parallel: 3
+Current wave: 4 of 6   Max parallel: 3
 
 ## Next step
 
-Wait for S7, S8, the S6 fix and the S5 review; then dispatch S12.
+Wait for S12 and the S7 review; then dispatch S9 and S10.
 
 Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree branches; only the integration branch is pushed.
 
@@ -21,10 +21,10 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 | S4 | Sampler | 2 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S4 | 8fe0aca | 8fe0aca | pass | 107 passed; R2 pass |
 | S5 | Run log and statistics | 2 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S5 | 52c519a | 52c519a | pass | 129 passed; R2 pass after one fix |
 | S6 | Temperature page reader and simulated page | 2 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S6 | 6033ce8 | 6033ce8 | pass | 127 passed; R2 pass after one fix |
-| S7 | Thermal service | 3 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S7 | | | | |
+| S7 | Thermal service | 3 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S7 | 35a8630 | 35a8630 | pass | R2 running |
 | S8 | Thermal page | 3 | opus | R1 | verified | claude/keen-davinci-bt3bgt--S8 | 37b77cb | 37b77cb | pass | R1 pass |
 | S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | merged | claude/keen-davinci-bt3bgt--S11 | e0e61e3 | e0e61e3 | pass | started early: no dependencies, no shared files |
-| S12 | Engine | 4 | opus | R2 | todo | | | | | |
+| S12 | Engine | 4 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S12 | | | | |
 | S9 | CLI | 5 | opus | R1 | todo | | | | | |
 | S10 | Window and session | 5 | opus | R1 | todo | | | | | |
 | S13 | End-to-end GUI test | 6 | opus | R1 | todo | | | | | |
