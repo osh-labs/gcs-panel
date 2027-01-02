@@ -171,8 +171,9 @@ class ThermalService:
             return
         last_mono = self._last_mono if self._last_mono is not None else 0.0
         last_utc = self._last_utc if self._last_utc is not None else now_utc
-        now_mono = last_mono + max(0.0, now_utc - last_utc)
-        sample = self._take(now_mono, now_utc, self._last_link, self._last_armed)
+        elapsed = max(0.0, now_utc - last_utc)
+        link = self._aged_link(self._last_link, elapsed)
+        sample = self._take(last_mono + elapsed, now_utc, link, self._last_armed)
         self._write_row(sample, now_utc, stop_events=("run_stop",))
 
     def close(self) -> None:
@@ -227,6 +228,16 @@ class ThermalService:
         self._last_utc = now_utc
         self._last_link = link_in
         self._last_armed = armed
+
+    def _aged_link(self, link: LinkInput | None, elapsed: float) -> LinkInput | None:
+        """The last link input as seen `elapsed` seconds later: older, and stale past the limit."""
+        if link is None or elapsed <= 0.0:
+            return link
+        age = None if link.age_s is None else link.age_s + elapsed
+        state = link.state
+        if (age if age is not None else elapsed) > self._thermal.value_max_age_s:
+            state = "STALE"  # the sampler then reports no link values
+        return dataclasses.replace(link, state=state, age_s=age)
 
     def _advance_due(self, now_mono: float) -> None:
         if self._due is None:

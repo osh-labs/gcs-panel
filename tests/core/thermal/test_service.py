@@ -357,3 +357,24 @@ def test_record_events_and_close_during_run(tmp_path: Path) -> None:
     for _, fields in rig.events:
         assert fields == {"label": LABEL, "file": file}
         assert all(str(tmp_path) not in str(value) for value in fields.values())
+
+
+def test_stop_row_ages_the_last_link_values(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    rig.start()
+    rig.step()
+    rig.service.stop_run(rig.clock.utc() + 1.0)
+    last = rig.rows()[-1]
+    assert "run_stop" in last.events
+    assert last.link_age_s == pytest.approx(1.5)  # 0.5 at the last step, one second later
+    assert last.rssi_dbm is not None and last.link_state == "OK"
+
+
+def test_stop_row_long_after_the_last_step_has_no_link_values(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, value_max_age_s=3.0)
+    rig.start()
+    rig.step()
+    rig.service.stop_run(rig.clock.utc() + 10.0)
+    last = rig.rows()[-1]
+    assert "run_stop" in last.events and last.link_state == "STALE"
+    assert last.link_age_s is None and last.rx_packets is None and last.rssi_dbm is None
