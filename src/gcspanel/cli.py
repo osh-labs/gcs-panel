@@ -1,4 +1,7 @@
-"""Command-line entry point: `monitor`, `preflight`, `sim`, and `export`.
+"""Command-line entry point: `monitor`, `preflight`, `thermal`, `sim`, and `export`.
+
+`thermal log` records one thermal run and prints its samples, `thermal runs` lists the saved runs,
+and `thermal stats` prints their statistics. `sim temperature` serves a simulated temperature page.
 
 Results go to standard output, and notices and errors to standard error. Exit codes: 0 for success,
 1 when a preflight check is FAIL, 2 when a command cannot run.
@@ -22,15 +25,27 @@ from typing import TextIO
 from gcspanel import __version__
 from gcspanel.clock import Clock, SystemClock
 from gcspanel.config import Config, data_dir, load_config
-from gcspanel.engine import CheckView, Engine, SetPreflightActive, build_engine
+from gcspanel.engine import (
+    CheckView,
+    Engine,
+    EngineSnapshot,
+    SetPreflightActive,
+    StartRun,
+    StopRun,
+    build_engine,
+)
 from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import LinkSnapshot
 from gcspanel.recorder import export_csv, list_sessions
-from gcspanel.sim import mavlink_sender
+from gcspanel.sim import mavlink_sender, temperature_page
 from gcspanel.sim.mavlink_sender import MAV_SCENARIOS, MavSender, mav_scenario
 from gcspanel.sim.scenarios import SCENARIOS, scenario
+from gcspanel.sim.temperature_page import TemperaturePageServer, ramp
 from gcspanel.sim.wfb_server import HOST, SimServer
 from gcspanel.system.checks import CHECK_IDS, Status
+from gcspanel.thermal.runlog import list_runs, load_run
+from gcspanel.thermal.stats import run_stats
+from gcspanel.thermal.types import Run, RunStats, ThermalSample, ThermalSnapshot
 from gcspanel.wfb.model import RxState
 
 _LINE_INTERVAL_S = 1.0
@@ -84,6 +99,19 @@ def _parser() -> argparse.ArgumentParser:
     preflight.add_argument("--json", action="store_true", help="print one JSON object")
     preflight.set_defaults(run=_preflight)
 
+    thermal = commands.add_parser("thermal", help="record and read thermal runs")
+    thermal_commands = thermal.add_subparsers(required=True, metavar="ACTION")
+    log = thermal_commands.add_parser("log", help="record a run and print one line per sample")
+    log.add_argument("--label", default="", metavar="TEXT", help="label of the run")
+    log.add_argument("--duration", type=_positive, metavar="S", help="stop after S seconds")
+    log.set_defaults(run=_thermal_log)
+    runs = thermal_commands.add_parser("runs", help="list the saved runs")
+    runs.set_defaults(run=_thermal_runs)
+    stats = thermal_commands.add_parser("stats", help="print the statistics of saved runs")
+    stats.add_argument("names", nargs="*", metavar="NAME", help="file name of a run")
+    stats.add_argument("--latest", action="store_true", help="newest run (the default)")
+    stats.set_defaults(run=_thermal_stats)
+
     sim = commands.add_parser("sim", help="run a simulator")
     simulators = sim.add_subparsers(required=True, metavar="SIMULATOR")
     wfb = simulators.add_parser("wfb", help="serve simulated WFB-ng statistics on loopback")
@@ -97,6 +125,13 @@ def _parser() -> argparse.ArgumentParser:
     mavlink.add_argument("--port", type=_port, metavar="N", help="UDP port to send to")
     mavlink.add_argument("--speed", type=_positive, default=1.0, metavar="X", help="time factor")
     mavlink.set_defaults(run=_sim_mavlink)
+    temperature = simulators.add_parser(
+        "temperature", help="serve a simulated temperature page on loopback"
+    )
+    temperature.add_argument(
+        "--port", type=_port, default=0, metavar="N", help="0 picks a free port"
+    )
+    temperature.set_defaults(run=_sim_temperature)
 
     export = commands.add_parser("export", help="write a session log as CSV")
     source = export.add_mutually_exclusive_group()
@@ -142,6 +177,7 @@ def _engine(cfg: Config, clock: Clock, *, record: bool) -> Engine:
 
 
 def _monitor(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
+    cfg = _without_thermal(cfg)  # it shows no thermal value, so it makes no request to the page
     recording = not args.no_record
     engine = _engine(cfg, clock, record=recording)
     try:
@@ -232,7 +268,8 @@ def _plain(text: str) -> str:
 
 def _preflight(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
     # No check uses telemetry, and a running panel needs the port.
-    cfg = replace(cfg, mavlink=replace(cfg.mavlink, enabled=False))
+    # No check uses the temperature page either.
+    cfg = _without_thermal(replace(cfg, mavlink=replace(cfg.mavlink, enabled=False)))
     engine = _engine(cfg, clock, record=False)
     try:
         views = _run_checks_once(engine, cfg, clock)
@@ -271,6 +308,10 @@ def _preflight(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO)
         summary = ", ".join(f"{counts[status]} {status.value}" for status in Status)
         print(f"{counts[Status.PASS]} of {len(views)} checks passed: {summary}", file=out)
     return 1 if counts[Status.FAIL] else 0
+
+
+def _without_thermal(cfg: Config) -> Config:
+    return replace(cfg, thermal=replace(cfg.thermal, enabled=False))
 
 
 def _run_checks_once(engine: Engine, cfg: Config, clock: Clock) -> tuple[CheckView, ...]:
@@ -339,6 +380,7 @@ def _sim_mavlink(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextI
         args.scenario,
         vehicle=(cfg.mavlink.vehicle_sysid, cfg.mavlink.vehicle_compid),
         radio=(cfg.mavlink.radio_sysid, cfg.mavlink.radio_compid),
+        air=(cfg.thermal.air_sysid, cfg.thermal.air_compid),
     )
     target = f"{mavlink_sender.HOST}:{port}"
     try:
@@ -355,6 +397,180 @@ def _sim_mavlink(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextI
         raise _CommandError(str(err)) from err
     except OSError as err:
         raise _CommandError(f"cannot send to {target}: {_reason(err)}") from err
+    return 0
+
+
+def _sim_temperature(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
+    start = clock.monotonic()
+    server = TemperaturePageServer(args.port, lambda: ramp(clock.monotonic() - start))
+    try:
+        server.start()
+    except OSError as err:
+        target = f"{temperature_page.HOST}:{args.port}"
+        raise _CommandError(f"cannot listen on {target}: {_reason(err)}") from err
+    try:
+        print(f"simulated temperature page, ramp, on {server.url}", file=out, flush=True)
+        print(f'set thermal.page_url = "{server.url}" to read it', file=out, flush=True)
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.stop()
+    return 0
+
+
+# thermal
+
+
+def _thermal_log(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
+    if not cfg.thermal.enabled:
+        raise _CommandError("thermal.enabled is false in the configuration")
+    if not cfg.mavlink.enabled:
+        _notice("MAVLink is disabled in the configuration; the run has no telemetry values")
+    engine = _engine(cfg, clock, record=True)
+    try:
+        return _record_run(engine, args, cfg, clock, out)
+    finally:
+        engine.close()
+
+
+def _record_run(
+    engine: Engine, args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO
+) -> int:
+    snapshot = engine.step()
+    telemetry = snapshot.telemetry
+    if telemetry is not None and not telemetry.listener_ok:
+        raise _CommandError(
+            f"the MAVLink listener cannot use UDP port {cfg.mavlink.listen_port}"
+            f" ({_plain(telemetry.listener_detail)}); is another panel running?"
+        )
+    engine.post(StartRun(args.label))
+    start = clock.monotonic()
+    seen_seq: int | None = None
+    started = False
+    try:
+        while True:
+            snapshot = engine.step()
+            thermal = _thermal_of(snapshot)
+            if thermal.run.active:
+                started = True
+            if thermal.sample is not None and thermal.plot.data_seq != seen_seq:
+                seen_seq = thermal.plot.data_seq
+                if started:
+                    print(_sample_line(thermal.sample), file=out, flush=True)
+            if thermal.run.error or (started and not thermal.run.active):
+                break  # an error, or the run reached its greatest length
+            if args.duration is not None and clock.monotonic() - start >= args.duration:
+                engine.post(StopRun())
+                snapshot = engine.step()
+                break
+    except KeyboardInterrupt:
+        engine.post(StopRun())
+        snapshot = engine.step()
+    view = _thermal_of(snapshot).run
+    if view.error:
+        raise _CommandError(f"the run failed: {_plain(view.error)}")
+    print(f"run file: {_plain(view.file or _NO_VALUE)}", file=out)
+    print(f"rows: {view.rows}", file=out)
+    if view.stats is not None:
+        for line in _stats_lines(view.stats):
+            print(line, file=out)
+    return 0
+
+
+def _thermal_of(snapshot: EngineSnapshot) -> ThermalSnapshot:
+    thermal = snapshot.thermal
+    if thermal is None:
+        raise _CommandError("thermal.enabled is false in the configuration")
+    return thermal
+
+
+def _sample_line(sample: ThermalSample) -> str:
+    source = f" ({sample.air_temp_src})" if sample.air_temp_src else ""
+    fields = [
+        f"{datetime.fromtimestamp(sample.t_utc, UTC):%Y-%m-%dT%H:%M:%SZ}",
+        f"since power-on {_fixed(sample.since_up_s, 1, ' s')}",
+        f"air {_fixed(sample.air_temp_c, 2, ' C')}{source}",
+        f"radio {_fixed(sample.radio_temp_c, 2, ' C')}",
+        f"heartbeat age {_fixed(sample.fc_hb_age_s, 1, ' s')}",
+        f"loss after FEC {_fixed(sample.loss_after_pct, 2, ' %')}",
+        f"5 V {_fixed(sample.fc_vcc_v, 3, ' V')}",
+    ]
+    if sample.dropout is True:
+        fields.append("DROPOUT")
+    return " | ".join(fields)
+
+
+def _fixed(value: float | None, decimals: int, unit: str = "") -> str:
+    return _NO_VALUE if value is None else f"{value:.{decimals}f}{unit}"
+
+
+def _stats_lines(stats: RunStats) -> list[str]:
+    return [
+        f"samples: {stats.samples}, duration {_fixed(stats.duration_s, 1, ' s')}",
+        f"peak air temperature: {_fixed(stats.peak_temp_c, 2, ' C')}"
+        f" at {_fixed(stats.peak_at_s, 1, ' s')}",
+        f"first dropout: at {_fixed(stats.first_dropout_at_s, 1, ' s')},"
+        f" air temperature {_fixed(stats.temp_at_first_dropout_c, 2, ' C')}",
+        f"dropouts: {stats.dropout_count}, total {stats.dropout_total_s:.1f} s",
+        f"lowest 5 V: {_fixed(stats.min_vcc_v, 3, ' V')}",
+        f"flight controller restarts: {stats.fc_reboots}",
+    ]
+
+
+def _run_dir(cfg: Config) -> Path:
+    return data_dir(cfg) / "thermal"
+
+
+def _load(path: Path) -> Run:
+    try:
+        return load_run(path)
+    except OSError as err:
+        raise _CommandError(f"cannot read the run {path.name}: {_reason(err)}") from err
+
+
+def _thermal_runs(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
+    for found in list_runs(_run_dir(cfg)):
+        run = _load(found.path)
+        stats = run_stats(run.samples, cfg.thermal)
+        started = (
+            _NO_VALUE
+            if found.started_utc is None
+            else f"{datetime.fromtimestamp(found.started_utc, UTC):%Y-%m-%dT%H:%M:%SZ}"
+        )
+        print(
+            f"{_plain(found.name)} | {_plain(found.label)} | {started}"
+            f" | {_fixed(stats.duration_s, 1, ' s')} | peak {_fixed(stats.peak_temp_c, 2, ' C')}",
+            file=out,
+        )
+    return 0
+
+
+def _thermal_stats(args: argparse.Namespace, cfg: Config, clock: Clock, out: TextIO) -> int:
+    directory = _run_dir(cfg)
+    names: list[str] = list(args.names)
+    paths: list[Path] = []
+    for name in names:
+        if not name or name in (".", "..") or "/" in name or "\\" in name:
+            raise _CommandError(f"not a plain file name: {_plain(name)}")
+        path = directory / name
+        if not path.is_file():
+            raise _CommandError(f"there is no run {_plain(name)}")
+        paths.append(path)
+    if args.latest or not names:
+        runs = list_runs(directory)
+        if not runs:
+            raise _CommandError("there is no thermal run")
+        paths.insert(0, runs[0].path)
+    for index, path in enumerate(paths):
+        run = _load(path)
+        if index:
+            print("", file=out)
+        print(f"{_plain(run.file.name)}: {_plain(run.file.label)}", file=out)
+        for line in _stats_lines(run_stats(run.samples, cfg.thermal)):
+            print(f"  {line}", file=out)
+        if run.skipped_lines:
+            print(f"  lines skipped: {run.skipped_lines}", file=out)
     return 0
 
 
