@@ -164,3 +164,10 @@ def test_pass_and_fail_at_the_limit(
     # 10 s at 100 ticks per second: 50 ticks are 5.0 %, the limit.
     assert run(tmp_path, spend, argv=["--pid", str(PID)]) == code
     assert f"N-5: {verdict}" in capsys.readouterr().out
+
+
+def test_help_prints_and_exits_0(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--help"], root=tmp_path, hz=HZ)
+    assert exit_info.value.code == 0
+    assert "% of one core" in capsys.readouterr().out
