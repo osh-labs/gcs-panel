@@ -26,7 +26,7 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 | S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | merged | claude/keen-davinci-bt3bgt--S11 | e0e61e3 | e0e61e3 | pass | started early: no dependencies, no shared files |
 | S12 | Engine | 4 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S12 | 86b00f3 | 86b00f3 | pass | 152 passed; R2 pass |
 | S9 | CLI | 5 | opus | R1 | verified | claude/keen-davinci-bt3bgt--S9 | 8ba7f18 | 8ba7f18 | pass | R1 pass |
-| S10 | Window and session | 5 | opus | R1 | merged | claude/keen-davinci-bt3bgt--S10 | d9ace37 | d9ace37 | pass | 224 passed; R1 running |
+| S10 | Window and session | 5 | opus | R1 | verified | claude/keen-davinci-bt3bgt--S10 | d9ace37 | d9ace37 | pass | 224 passed; R1 pass |
 | S13 | End-to-end GUI test | 6 | opus | R1 | dispatched | claude/keen-davinci-bt3bgt--S13 | | | | |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
