@@ -16,14 +16,14 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Configuration, types, rule tests | 1 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S1 | | | | |
-| S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S2 | | | | |
+| S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S2 | 3bb290d | 3bb290d | pass | 117 passed; R2 running |
 | S3 | MAVLink simulator scenarios | 1 | opus | R1 | dispatched | claude/keen-davinci-bt3bgt--S3 | | | | |
 | S4 | Sampler | 2 | opus | R2 | todo | | | | | |
 | S5 | Run log and statistics | 2 | opus | R2 | todo | | | | | |
 | S6 | Temperature page reader and simulated page | 2 | opus | R2 | todo | | | | | |
 | S7 | Thermal service | 3 | opus | R2 | todo | | | | | |
 | S8 | Thermal page | 3 | opus | R1 | todo | | | | | |
-| S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | todo | | | | | |
+| S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | dispatched | claude/keen-davinci-bt3bgt--S11 | | | | started early: no dependencies, no shared files |
 | S12 | Engine | 4 | opus | R2 | todo | | | | | |
 | S9 | CLI | 5 | opus | R1 | todo | | | | | |
 | S10 | Window and session | 5 | opus | R1 | todo | | | | | |
