@@ -57,6 +57,9 @@ class MainWindow(QMainWindow):
 
     `apply` draws a snapshot at once. `offer` draws at most once per `ui.render_interval_ms`,
     except for the first snapshot and a change of the armed state, which it draws at once.
+
+    A draw updates the status line, the footer, the marker sheet, and the page in view only.
+    A page gets the newest snapshot, aged, when it becomes the page in view (plan gui-cpu O2).
     """
 
     markRequested = Signal()  # from the navigation bar
@@ -152,6 +155,8 @@ class MainWindow(QMainWindow):
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
         self._render_timer.timeout.connect(self.check_feed)
+        # Emitted in the call that switches the page, before it is painted or can take a touch.
+        self.stack.currentChanged.connect(self._on_page_changed)
 
     def apply(self, snap: EngineSnapshot) -> None:
         """Keep the snapshot and draw it at once."""
@@ -227,6 +232,10 @@ class MainWindow(QMainWindow):
         if not self._pending:
             self.check_feed()
 
+    def _on_page_changed(self, _index: int) -> None:
+        # The page in view was not updated while hidden. Before the first snapshot: nothing.
+        self.check_feed()
+
     def _draw(self, snap: EngineSnapshot) -> None:
         self._render_timer.stop()
         self._pending = False
@@ -244,16 +253,16 @@ class MainWindow(QMainWindow):
         self.marker_sheet.apply(snap.link)
         telemetry = telemetry_of(snap)
         armed = None if telemetry is None else telemetry.armed
-        for index in range(self.stack.count()):
-            page = self.stack.widget(index)
-            if isinstance(page, LinkPage | PreflightPage):
-                page.apply(snap)
-            elif isinstance(page, TelemetryPage):
-                page.apply_telemetry(telemetry)
-            elif isinstance(page, ControlsPage):
-                page.apply_controls(snap.controls, armed)
-            elif isinstance(page, BenchPage):
-                page.apply_bench(snap.bench, armed)
+        # Only the page in view: a hidden page is drawn when it is opened (_on_page_changed).
+        page = self.stack.currentWidget()
+        if isinstance(page, LinkPage | PreflightPage):
+            page.apply(snap)
+        elif isinstance(page, TelemetryPage):
+            page.apply_telemetry(telemetry)
+        elif isinstance(page, ControlsPage):
+            page.apply_controls(snap.controls, armed)
+        elif isinstance(page, BenchPage):
+            page.apply_bench(snap.bench, armed)
 
     def _aged(self, snap: EngineSnapshot, silent_s: float) -> EngineSnapshot:
         """The snapshot as it looks `silent_s` later. After a failure everything is stale."""

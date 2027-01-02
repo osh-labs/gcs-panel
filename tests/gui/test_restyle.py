@@ -237,6 +237,8 @@ def test_a_changed_state_is_still_shown(
     window.apply(make_snapshot(cfg, step=1, primary_state="STALE", failed_check=CHECK_IDS[0]))
     assert sheets
     assert window.strip.badge.state_text() == "STALE"
+    # A hidden page gets the newest snapshot when it is opened (plan gui-cpu O2).
+    show_page(window, "PREFLIGHT")
     row = preflight_page(window).rows[CHECK_IDS[0]]
     assert row.badge.state_text() == "FAIL"
     assert row.state == "FAIL"
