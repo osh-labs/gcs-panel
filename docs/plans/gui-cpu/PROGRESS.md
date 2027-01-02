@@ -50,3 +50,4 @@ Contract tests at the end of wave 1: `tests/gui/test_restyle.py` (S1), `tests/gu
 - O1 (render at most every `ui.render_interval_ms`, default 250): yes, 250 (owner, 2027-01-02)
 - O2 (update only the page in view): yes (owner, 2027-01-02)
 - Environment: `uv sync --locked`, `QT_QPA_PLATFORM=offscreen`. main (PR 10, test cleanup only) merged into the integration branch before wave 1.
+- S4 contract conflict (orchestrator, not an owner decision): `test_restyle.py::test_a_changed_state_is_still_shown` reads a Preflight row on a hidden page, which O2 no longer updates. S4 may add one Preflight tab click before that assertion. No assertion is removed.
