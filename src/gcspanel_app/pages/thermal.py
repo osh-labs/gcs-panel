@@ -39,7 +39,7 @@ COLUMNS: tuple[tuple[str, str], ...] = (
     ("loss", "LINK LOSS"),
 )
 
-# Series name, label, plot ("temp" or "link"), style index, right axis.
+# Series name, label, style index.
 _TEMP_SERIES: tuple[tuple[str, str, int], ...] = (
     ("air_temp", "air unit", 0),
     ("radio_temp", "radio", 1),
@@ -327,4 +327,3 @@ def _details(sample: ThermalSample | None) -> dict[str, str]:
         "battery": "flight controller",
         "loss": sample.link_state or "no link",
     }
-
