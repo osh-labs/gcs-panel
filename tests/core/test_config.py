@@ -405,7 +405,11 @@ def override(name: str, toml: str) -> str:
         ("thermal.page_url", "'http://127.0.0.1'", "http://127.0.0.1"),
         ("thermal.page_url", "'http://127.0.0.1/'", "http://127.0.0.1/"),
         ("thermal.page_url", "'http://127.0.0.2:8080/temp'", "http://127.0.0.2:8080/temp"),
-        ("thermal.page_url", "'http://127.1.2.3:65535/a/b_c-1.json'", "http://127.1.2.3:65535/a/b_c-1.json"),
+        (
+            "thermal.page_url",
+            "'http://127.1.2.3:65535/a/b_c-1.json'",
+            "http://127.1.2.3:65535/a/b_c-1.json",
+        ),
         ("thermal.page_url", "''", ""),
     ],
 )

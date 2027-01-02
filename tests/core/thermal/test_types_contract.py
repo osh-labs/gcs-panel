@@ -125,9 +125,7 @@ def make_plot() -> ThermalPlot:
 
 
 def make_view() -> RunView:
-    return RunView(
-        active=False, label="", file=None, elapsed_s=None, rows=0, stats=None, error=""
-    )
+    return RunView(active=False, label="", file=None, elapsed_s=None, rows=0, stats=None, error="")
 
 
 def names(cls: type) -> tuple[str, ...]:
