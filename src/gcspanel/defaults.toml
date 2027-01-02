@@ -120,6 +120,30 @@ reboot_timeout_s = 90.0
 poll_interval_s = 3.0
 link_wait_s = 30.0
 
+[thermal]
+enabled = true
+# Source ids of the air unit's own MAVLink messages. Unverified on the installed build.
+air_sysid = 1
+air_compid = 250
+# Set page_url in local configuration only. Empty: no connection. Otherwise http://, an IPv4
+# address, an optional port, and a plain path. Names, users, and queries are refused.
+page_url = ""
+# Time between requests, at least 1 s, and the time limit of one whole request.
+page_interval_s = 2.0
+page_timeout_s = 1.5
+# Time between samples, at least 1 s.
+sample_interval_s = 1.0
+# A value older than this is not reported.
+value_max_age_s = 3.0
+# A flight-controller heartbeat older than this counts as a dropout.
+dropout_after_s = 2.5
+# Live plot window, 1 to 60 minutes.
+window_min = 10
+# The temperature axis always shows at least 0 to this value.
+temp_axis_floor_c = 60.0
+# Longest run, 1 to 240 minutes.
+max_run_minutes = 60
+
 [validation]
 # Empty: not validated on hardware. Set "stage<N>:YYYY-MM-DD" in local configuration only,
 # after the stage has passed. Each group accepts only its own stage: link_monitor 1, telemetry 2,

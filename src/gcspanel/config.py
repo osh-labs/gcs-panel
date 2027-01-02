@@ -55,6 +55,12 @@ _RANGES: dict[str, tuple[int, int | None]] = {
     "air_unit.channel_allowlist": (1, 177),
     "air_unit.power_allowlist": (1, 63),
     "ui.render_interval_ms": (0, 500),
+    "thermal.air_sysid": (1, 255),
+    "thermal.air_compid": (1, 255),
+    "thermal.page_interval_s": (1, None),
+    "thermal.sample_interval_s": (1, None),
+    "thermal.window_min": (1, 60),
+    "thermal.max_run_minutes": (1, 240),
 }
 # Lists that may be empty, with a sample item that declares the item type. Any other list takes
 # the item type from its first item.
@@ -84,12 +90,23 @@ _PATTERNS = {
     "air_unit.telemetry_file": _REMOTE_FILE,
     "air_unit.display_keys_wfb": _DISPLAY_KEY,
     "air_unit.display_keys_telemetry": _DISPLAY_KEY,
+    # Empty, or http:// with an IPv4 address, an optional port, and a path of plain characters.
+    # The octets and the port are checked in _text_problem.
+    "thermal.page_url": (
+        r"(http://[0-9]{1,3}(\.[0-9]{1,3}){3}(:[0-9]{1,5})?(?!.*\.\.)(/[A-Za-z0-9._/-]*)?)?",
+        "must be empty, or http:// with an IPv4 address, an optional port, and a plain path",
+    ),
 }
 _DISPLAY_KEYS = {"air_unit.display_keys_wfb", "air_unit.display_keys_telemetry"}
 _SECRET_NAME = re.compile(r"key|pass|secret|psk|token|ssid|link_id", re.IGNORECASE)
 
 # Site values that must not appear on the screen.
-_HIDDEN = {"air_unit.host", "air_unit.identity_file", "air_unit.known_hosts_file"}
+_HIDDEN = {
+    "air_unit.host",
+    "air_unit.identity_file",
+    "air_unit.known_hosts_file",
+    "thermal.page_url",
+}
 
 
 @dataclass(frozen=True)
@@ -212,6 +229,22 @@ class AirUnitConfig:
 
 
 @dataclass(frozen=True)
+class ThermalConfig:
+    enabled: bool
+    air_sysid: int
+    air_compid: int
+    page_url: str
+    page_interval_s: float
+    page_timeout_s: float
+    sample_interval_s: float
+    value_max_age_s: float
+    dropout_after_s: float
+    window_min: int
+    temp_axis_floor_c: float
+    max_run_minutes: int
+
+
+@dataclass(frozen=True)
 class ValidationConfig:
     link_monitor: str
     telemetry: str
@@ -231,6 +264,7 @@ class Config:
     controls: ControlsConfig
     launch: LaunchConfig
     air_unit: AirUnitConfig
+    thermal: ThermalConfig
     validation: ValidationConfig
 
 
@@ -427,6 +461,8 @@ def _text_problem(name: str, value: str) -> str | None:
         return "must be an IPv4 loopback address"
     if name == "air_unit.host" and value and not _is_ip_address(value):
         return "must be empty or an IP address"
+    if name == "thermal.page_url" and value and not _is_page_url(value):
+        return _PATTERNS[name][1]
     if name in _PATTERNS:
         pattern, problem = _PATTERNS[name]
         if re.fullmatch(pattern, value) is None:
@@ -452,6 +488,19 @@ def _is_ip_address(value: str) -> bool:
     except ValueError:
         return False
     return "%" not in value  # an IPv6 scope names an interface and may hold any character
+
+
+def _is_page_url(value: str) -> bool:
+    """Whether a non-empty `value` has the form of thermal.page_url, with valid octets and port."""
+    match = re.fullmatch(_PATTERNS["thermal.page_url"][0], value)
+    if match is None:
+        return False
+    address, _, port = value.removeprefix("http://").split("/", 1)[0].partition(":")
+    try:
+        ipaddress.IPv4Address(address)
+    except ValueError:
+        return False
+    return not port or 1 <= int(port) <= 65535
 
 
 def _validation_day(group: str, value: str) -> str | None:
@@ -487,6 +536,7 @@ def _build(values: _Sections) -> Config:
         controls=section(ControlsConfig, "controls"),
         launch=section(LaunchConfig, "launch"),
         air_unit=section(AirUnitConfig, "air_unit"),
+        thermal=section(ThermalConfig, "thermal"),
         validation=section(ValidationConfig, "validation"),
     )
 

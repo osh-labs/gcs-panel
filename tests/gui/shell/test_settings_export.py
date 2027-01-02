@@ -155,12 +155,12 @@ def test_a_path_of_300_characters_wraps_and_keeps_every_character(
 def test_a_configuration_with_an_extra_section_shows_it(
     qtbot: QtBot, cfg: LoadedConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    extra = (*config_rows(cfg.config), ("thermal.enabled", "true"), ("thermal.rate_hz", ""))
+    extra = (*config_rows(cfg.config), ("extra.enabled", "true"), ("extra.rate_hz", ""))
     monkeypatch.setattr(settings_view, "config_rows", lambda _config: extra)
     view = shown_view(qtbot, cfg)
-    assert view.section_buttons[-1].text() == "thermal"
+    assert view.section_buttons[-1].text() == "extra"
     rows = shown_rows(view)
-    assert rows[-2:] == [("thermal.enabled", "true"), ("thermal.rate_hz", "(empty)")]
+    assert rows[-2:] == [("extra.enabled", "true"), ("extra.rate_hz", "(empty)")]
     assert len(rows) == len(extra)
 
 

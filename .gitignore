@@ -6,6 +6,7 @@ docs/handoff/
 wfb_capture*.jsonl
 captures/
 sessions/
+run-[0-9]*T[0-9]*Z-*.csv
 
 # Python
 __pycache__/

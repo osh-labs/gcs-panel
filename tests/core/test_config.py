@@ -94,6 +94,18 @@ DEFAULTS: dict[str, object] = {
     "air_unit.reboot_timeout_s": 90.0,
     "air_unit.poll_interval_s": 3.0,
     "air_unit.link_wait_s": 30.0,
+    "thermal.enabled": True,
+    "thermal.air_sysid": 1,
+    "thermal.air_compid": 250,
+    "thermal.page_url": "",
+    "thermal.page_interval_s": 2.0,
+    "thermal.page_timeout_s": 1.5,
+    "thermal.sample_interval_s": 1.0,
+    "thermal.value_max_age_s": 3.0,
+    "thermal.dropout_after_s": 2.5,
+    "thermal.window_min": 10,
+    "thermal.temp_axis_floor_c": 60.0,
+    "thermal.max_run_minutes": 60,
     "validation.link_monitor": "",
     "validation.telemetry": "",
     "validation.ground_controls": "",
@@ -327,6 +339,10 @@ ABOVE_ZERO = [
     "air_unit.reboot_timeout_s",
     "air_unit.poll_interval_s",
     "air_unit.link_wait_s",
+    "thermal.page_timeout_s",
+    "thermal.value_max_age_s",
+    "thermal.dropout_after_s",
+    "thermal.temp_axis_floor_c",
 ]
 MAY_BE_EMPTY = [
     "launch.qgc_command",
@@ -377,6 +393,24 @@ def override(name: str, toml: str) -> str:
         ("air_unit.display_keys_telemetry", "['serial', 'baud_2']", ("serial", "baud_2")),
         ("air_unit.channel_allowlist", "[1, 177]", (1, 177)),
         ("air_unit.power_allowlist", "[1, 63]", (1, 63)),
+        ("thermal.enabled", "false", False),
+        ("thermal.air_sysid", "255", 255),
+        ("thermal.air_compid", "1", 1),
+        ("thermal.page_interval_s", "1", 1.0),
+        ("thermal.sample_interval_s", "1.0", 1.0),
+        ("thermal.window_min", "1", 1),
+        ("thermal.window_min", "60", 60),
+        ("thermal.max_run_minutes", "1", 1),
+        ("thermal.max_run_minutes", "240", 240),
+        ("thermal.page_url", "'http://127.0.0.1'", "http://127.0.0.1"),
+        ("thermal.page_url", "'http://127.0.0.1/'", "http://127.0.0.1/"),
+        ("thermal.page_url", "'http://127.0.0.2:8080/temp'", "http://127.0.0.2:8080/temp"),
+        (
+            "thermal.page_url",
+            "'http://127.1.2.3:65535/a/b_c-1.json'",
+            "http://127.1.2.3:65535/a/b_c-1.json",
+        ),
+        ("thermal.page_url", "''", ""),
     ],
 )
 def test_control_override_is_accepted(
@@ -435,6 +469,29 @@ def test_control_override_is_accepted(
         ("air_unit.power_allowlist", "[64]"),
         ("air_unit.power_allowlist", "['1']"),
         *((name, "[]") for name in NEVER_EMPTY),
+        ("thermal.enabled", "1"),
+        ("thermal.air_sysid", "0"),
+        ("thermal.air_sysid", "256"),
+        ("thermal.air_compid", "0"),
+        ("thermal.air_compid", "256"),
+        ("thermal.page_interval_s", "0.5"),
+        ("thermal.sample_interval_s", "0.9"),
+        ("thermal.window_min", "0"),
+        ("thermal.window_min", "61"),
+        ("thermal.max_run_minutes", "0"),
+        ("thermal.max_run_minutes", "241"),
+        ("thermal.max_run_minutes", "60.0"),
+        ("thermal.page_url", "'http://localhost/temp'"),
+        ("thermal.page_url", "'https://127.0.0.1/temp'"),
+        ("thermal.page_url", "'http://user@127.0.0.1/temp'"),
+        ("thermal.page_url", "'http://127.0.0.1/temp?x=1'"),
+        ("thermal.page_url", "'http://127.0.0.1/a/../b'"),
+        ("thermal.page_url", "'http://127.0.0.256/temp'"),
+        ("thermal.page_url", "'http://127.0.0.1:65536/temp'"),
+        ("thermal.page_url", "'http://127.0.0.1:0/temp'"),
+        ("thermal.page_url", "'http://127.0.0.1/a b'"),
+        ("thermal.page_url", "'127.0.0.1/temp'"),
+        ("thermal.page_url", "'http://[::1]/temp'"),
     ],
 )
 def test_control_override_is_refused(tmp_path: Path, name: str, toml: str) -> None:
@@ -501,3 +558,11 @@ def test_air_unit_needs_all_three_values_and_never_shows_them(tmp_path: Path) ->
     for key, text in site.items():
         assert rows[f"air_unit.{key}"] == "(set)"
         assert not any(text in shown for shown in rows.values())
+
+
+def test_page_url_is_shown_only_as_set(tmp_path: Path) -> None:
+    url = "http://127.0.0.2:8080/temp"
+    assert dict(config_rows(load(tmp_path).config))["thermal.page_url"] == ""
+    rows = dict(config_rows(load_text(tmp_path, override("thermal.page_url", f"'{url}'")).config))
+    assert rows["thermal.page_url"] == "(set)"
+    assert not any("127.0.0.2" in shown for shown in rows.values())
