@@ -26,11 +26,21 @@ MAV_SCENARIOS: tuple[str, ...] = (
     "gaps",
     "multiframe",
     "radio",
+    "thermal",
+    "thermal_dropout",
+    "brownout",
 )
 # The port QGroundControl listens on. Simulated traffic must never reach it.
 REFUSED_UDP_PORTS: frozenset[int] = frozenset({14550})
 
 GAP_MESSAGES = 3  # sequence numbers skipped at each gap of the `gaps` scenario
+
+# The air-source temperature of the thermal scenarios, in whole degrees C.
+THERMAL_START_C = 40
+THERMAL_RISE_C_PER_MIN = 20.0
+THERMAL_MAX_C = 95
+DROPOUT_FROM_CYCLE = 60  # first cycle of the dropout pattern of `thermal_dropout`
+BROWNOUT_AT_CYCLE = 45  # first silent cycle of `brownout`
 
 _PHASE_CYCLES = 5  # length of each phase of `arm_disarm`
 _TALKING_CYCLES = 3  # cycles before the vehicle of `silent` stops
@@ -38,6 +48,17 @@ _SLOTS = 4  # ATTITUDE and GLOBAL_POSITION_INT per cycle
 _FRAMES_PER_DATAGRAM = 3  # in `multiframe`; divides the 9 vehicle messages of a cycle
 _GCS = (255, 190)
 _RADIUS_E7 = 50_000  # 0.005 degrees
+_THERMAL_SCENARIOS = frozenset({"thermal", "thermal_dropout", "brownout"})
+_DROPOUT_PERIOD = 10  # cycles in one repeat of the dropout pattern
+_DROPOUT_TALKING = 6  # cycles with traffic at the start of each repeat
+_BROWNOUT_RAMP_CYCLES = 5
+_BROWNOUT_SILENT_CYCLES = 3
+_VCC_MV = 5000
+_VCC_STEP_MV = 100
+_BATTERY_MV = 16000
+_IMU_CDEG = 3500
+_MCU_CDEG = 4500
+_MCU_MV = 3300
 
 
 @dataclass(frozen=True)
@@ -75,6 +96,7 @@ def mav_scenario(
     vehicle: tuple[int, int] = (1, 1),
     radio: tuple[int, int] = (3, 68),
     cycles: int | None = None,
+    air: tuple[int, int] = (1, 250),
 ) -> Iterator[MavStep]:
     """Yield the steps of a scenario. One cycle is one second; `cycles=None` never ends.
 
@@ -91,24 +113,77 @@ def mav_scenario(
       numbers. `n` cycles hold `n - 1` gap events and `3 * (n - 1)` missing messages.
     - `multiframe`: the same messages, three frames in each datagram.
     - `radio`: one RADIO_STATUS per cycle, with the link-lost flag set in every second one.
+
+    The thermal scenarios also send, in each cycle with traffic, SYSTEM_TIME (boot time equal to
+    the cycle time), RAW_IMU at 35.00 C, POWER_STATUS (Vcc 5000 mV, Vservo 0), SYS_STATUS (battery
+    16000 mV), and MCU_STATUS (45.00 C, 3300 mV) from the vehicle, directly followed by one RAW_IMU
+    from `air` with every field 0 except the temperature. That temperature rises in whole degrees
+    from `THERMAL_START_C` by `THERMAL_RISE_C_PER_MIN` to at most `THERMAL_MAX_C`.
+
+    - `thermal`: nothing else.
+    - `thermal_dropout`: from cycle `DROPOUT_FROM_CYCLE` (60) on, every 10 cycles are 6 with all
+      traffic and 4 with no vehicle and no air-source messages.
+    - `brownout`: Vcc falls by 100 mV per cycle over the 5 cycles before `BROWNOUT_AT_CYCLE`
+      (45); then 3 cycles with no vehicle and no air-source messages; then traffic resumes with
+      Vcc 5000 mV and the boot time restarted from 0. Sequence numbers go on without a gap.
     """
     if name not in MAV_SCENARIOS:
         raise ValueError(f"unknown MAVLink scenario {name!r}")
     if cycles is not None and cycles < 0:
         raise ValueError("cycles must not be negative")
-    return _play(name, _Source(vehicle), _Source(radio), cycles)
+    return _play(name, _Source(vehicle), _Source(radio), _Source(air), cycles)
 
 
-def _play(name: str, vehicle: _Source, radio: _Source, cycles: int | None) -> Iterator[MavStep]:
+def _talking(name: str, cycle: int) -> bool:
+    """Whether the vehicle (and the air source with it) sends in this cycle."""
+    if name == "silent":
+        return cycle < _TALKING_CYCLES
+    if name == "thermal_dropout" and cycle >= DROPOUT_FROM_CYCLE:
+        return (cycle - DROPOUT_FROM_CYCLE) % _DROPOUT_PERIOD < _DROPOUT_TALKING
+    if name == "brownout":
+        return not BROWNOUT_AT_CYCLE <= cycle < BROWNOUT_AT_CYCLE + _BROWNOUT_SILENT_CYCLES
+    return True
+
+
+def _boot_start(name: str, cycle: int) -> int:
+    """The cycle at which the vehicle last booted."""
+    restart = BROWNOUT_AT_CYCLE + _BROWNOUT_SILENT_CYCLES
+    return restart if name == "brownout" and cycle >= restart else 0
+
+
+def _vcc_mv(name: str, cycle: int) -> int:
+    ramp_start = BROWNOUT_AT_CYCLE - _BROWNOUT_RAMP_CYCLES
+    if name == "brownout" and ramp_start <= cycle < BROWNOUT_AT_CYCLE:
+        return _VCC_MV - _VCC_STEP_MV * (cycle - ramp_start + 1)
+    return _VCC_MV
+
+
+def _air_temperature_cdeg(cycle: int) -> int:
+    """The air-source RAW_IMU temperature of a thermal scenario cycle, in cdegC."""
+    rise = math.floor(cycle * THERMAL_RISE_C_PER_MIN / 60)
+    return min(THERMAL_MAX_C, THERMAL_START_C + rise) * 100
+
+
+def _play(
+    name: str, vehicle: _Source, radio: _Source, air: _Source, cycles: int | None
+) -> Iterator[MavStep]:
     cycle = 0
     while cycles is None or cycle < cycles:
-        talking = name != "silent" or cycle < _TALKING_CYCLES
+        talking = _talking(name, cycle)
+        boot_start = _boot_start(name, cycle)
         if name == "gaps" and cycle > 0:
             vehicle.skip(GAP_MESSAGES)
         armed = name == "armed" or (
             name == "arm_disarm" and cycle // _PHASE_CYCLES % 3 == 1  # the middle phase
         )
-        groups = _vehicle_frames(vehicle, cycle, armed) if talking else [[] for _ in range(_SLOTS)]
+        thermal = name in _THERMAL_SCENARIOS
+        if talking:
+            extra = _health(cycle - boot_start, _vcc_mv(name, cycle)) if thermal else []
+            groups = _vehicle_frames(vehicle, cycle, armed, boot_start, extra)
+        else:
+            groups = [[] for _ in range(_SLOTS)]
+        if thermal and talking:
+            groups[0].append(air.frame(_air_imu(cycle)))  # directly after a vehicle frame
         if name == "multiframe":
             frames = [frame for group in groups for frame in group]
             groups = [
@@ -127,14 +202,26 @@ def _play(name: str, vehicle: _Source, radio: _Source, cycles: int | None) -> It
         cycle += 1
 
 
-def _vehicle_frames(vehicle: _Source, cycle: int, armed: bool) -> list[list[bytes]]:
-    """The frames of one cycle, grouped by the time at which they are sent."""
+def _vehicle_frames(
+    vehicle: _Source,
+    cycle: int,
+    armed: bool,
+    boot_start: int = 0,
+    extra: list[Any] | None = None,
+) -> list[list[bytes]]:
+    """The frames of one cycle, grouped by the time at which they are sent.
+
+    `boot_start` is the cycle at which the vehicle booted; it sets the boot time only. `extra`
+    messages go at the end of the first slot, in order of sequence number.
+    """
     groups = []
     for slot in range(_SLOTS):
         seconds = cycle + slot / _SLOTS
-        messages = [_attitude(seconds), _position(seconds)]
+        boot_s = seconds - boot_start
+        messages = [_attitude(seconds, boot_s), _position(seconds, boot_s)]
         if slot == 0:
             messages.insert(0, _heartbeat(armed))
+            messages.extend(extra or [])
         groups.append([vehicle.frame(message) for message in messages])
     return groups
 
@@ -168,9 +255,9 @@ def _boot_ms(seconds: float) -> int:
     return int(seconds * 1000) % 2**32
 
 
-def _attitude(seconds: float) -> Any:
+def _attitude(seconds: float, boot_s: float) -> Any:
     return mav.MAVLink_attitude_message(
-        time_boot_ms=_boot_ms(seconds),
+        time_boot_ms=_boot_ms(boot_s),
         roll=0.1 * math.sin(seconds),
         pitch=0.05 * math.cos(seconds),
         yaw=0.0,
@@ -180,10 +267,10 @@ def _attitude(seconds: float) -> Any:
     )
 
 
-def _position(seconds: float) -> Any:
+def _position(seconds: float, boot_s: float) -> Any:
     angle = seconds * math.tau / 60
     return mav.MAVLink_global_position_int_message(
-        time_boot_ms=_boot_ms(seconds),
+        time_boot_ms=_boot_ms(boot_s),
         lat=round(_RADIUS_E7 * math.sin(angle)),
         lon=round(_RADIUS_E7 * math.cos(angle)),
         alt=10_000,
@@ -192,6 +279,68 @@ def _position(seconds: float) -> Any:
         vy=0,
         vz=0,
         hdg=0,
+    )
+
+
+def _health(boot_s: float, vcc_mv: int) -> list[Any]:
+    """The vehicle's time, IMU temperature, supply, battery, and processor messages."""
+    return [
+        mav.MAVLink_system_time_message(time_unix_usec=0, time_boot_ms=_boot_ms(boot_s)),
+        mav.MAVLink_raw_imu_message(
+            time_usec=int(boot_s * 1_000_000),
+            xacc=0,
+            yacc=0,
+            zacc=-1000,
+            xgyro=0,
+            ygyro=0,
+            zgyro=0,
+            xmag=200,
+            ymag=0,
+            zmag=400,
+            id=0,
+            temperature=_IMU_CDEG,
+        ),
+        mav.MAVLink_power_status_message(Vcc=vcc_mv, Vservo=0, flags=0),
+        mav.MAVLink_sys_status_message(
+            onboard_control_sensors_present=0,
+            onboard_control_sensors_enabled=0,
+            onboard_control_sensors_health=0,
+            load=0,
+            voltage_battery=_BATTERY_MV,
+            current_battery=-1,
+            battery_remaining=-1,
+            drop_rate_comm=0,
+            errors_comm=0,
+            errors_count1=0,
+            errors_count2=0,
+            errors_count3=0,
+            errors_count4=0,
+        ),
+        mav.MAVLink_mcu_status_message(
+            id=0,
+            MCU_temperature=_MCU_CDEG,
+            MCU_voltage=_MCU_MV,
+            MCU_voltage_min=_MCU_MV,
+            MCU_voltage_max=_MCU_MV,
+        ),
+    ]
+
+
+def _air_imu(cycle: int) -> Any:
+    """The forwarder's temperature message: every field 0 except the temperature."""
+    return mav.MAVLink_raw_imu_message(
+        time_usec=0,
+        xacc=0,
+        yacc=0,
+        zacc=0,
+        xgyro=0,
+        ygyro=0,
+        zgyro=0,
+        xmag=0,
+        ymag=0,
+        zmag=0,
+        id=0,
+        temperature=_air_temperature_cdeg(cycle),
     )
 
 
