@@ -63,8 +63,10 @@ def run(
 def test_two_threads_give_the_expected_percentages(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    env = b"HOME=/home/someone\0QT_QPA_PLATFORM=xcb\0XDG_SESSION_TYPE=x11\0"
-    write_process(tmp_path, PID, PANEL_ARGV, {PID: ("gcspanel-gui", 100), 4243: ("QThread", 50)}, 150, env)
+    env = b"HOME=/nowhere\0QT_QPA_PLATFORM=xcb\0XDG_SESSION_TYPE=x11\0"
+    write_process(
+        tmp_path, PID, PANEL_ARGV, {PID: ("gcspanel-gui", 100), 4243: ("QThread", 50)}, 150, env
+    )
     # 10 s at 100 ticks per second: 1000 ticks are one core.
     after = {PID: ("gcspanel-gui", 130), 4243: ("QThread", 60)}
     assert run(tmp_path, lambda: write_process(tmp_path, PID, PANEL_ARGV, after, 190, env)) == 0

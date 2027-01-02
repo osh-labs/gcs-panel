@@ -47,9 +47,7 @@ def test_the_page_option_shows_that_page_at_start(qtbot: QtBot, home: Path) -> N
     assert seen == [(True, "PREFLIGHT")]
 
 
-def test_an_unknown_page_title_exits_with_2(
-    home: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_an_unknown_page_title_exits_with_2(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as raised:
         main(["--windowed", "--page", "nowhere", "--exit-after", "0.2"])
     assert raised.value.code == 2
