@@ -16,7 +16,7 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Configuration, types, rule tests | 1 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S1 | | | | |
-| S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S2 | 3bb290d | 3bb290d | pass | 117 passed; R2 running |
+| S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S2 | 3bb290d | 3bb290d | pass | 117 passed; R2 pass |
 | S3 | MAVLink simulator scenarios | 1 | opus | R1 | dispatched | claude/keen-davinci-bt3bgt--S3 | | | | |
 | S4 | Sampler | 2 | opus | R2 | todo | | | | | |
 | S5 | Run log and statistics | 2 | opus | R2 | todo | | | | | |
