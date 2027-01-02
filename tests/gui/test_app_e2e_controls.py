@@ -118,6 +118,8 @@ class Panel:
             base,
             wfb=replace(base.wfb, port=self.server.port),
             paths=replace(base.paths, data_dir=str(tmp_path / "data")),
+            # Each pump is checked at once; pacing has its own tests (plan gui-cpu S2).
+            ui=replace(base.ui, render_interval_ms=0),
             preflight=replace(
                 base.preflight,
                 worker_service=WORKER_SERVICE,
