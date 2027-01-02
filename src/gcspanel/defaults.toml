@@ -44,6 +44,9 @@ min_width = 1280
 min_height = 800
 touch_target_px = 48
 marker_notes = ["flicker", "freeze", "artifact", "other"]
+# Least time between two draws of a snapshot, 0 to 500 ms. 0 draws every snapshot. A change of
+# the armed state, the first snapshot, and an engine failure are drawn at once.
+render_interval_ms = 250
 
 [paths]
 # Empty: $XDG_DATA_HOME/gcspanel or ~/.local/share/gcspanel.

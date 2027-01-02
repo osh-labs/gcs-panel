@@ -8,6 +8,7 @@
 | `stage2-operator-sheet.md` | Draft checklist for the owner's check of telemetry, M5 stage 2 |
 | `stage3-operator-sheet.md` | Draft checklist for the owner's check of the ground controls, M5 stage 3 |
 | `stage4-operator-sheet.md` | Draft checklist for the owner's check of the air unit bench page, M5 stage 4 |
+| `n5-cpu-operator-sheet.md` | Draft checklist for the owner's reading of the panel's CPU use, N-5 |
 
 ## Demo mode
 
@@ -61,3 +62,24 @@ every parent directory of `<out dir>`.
 
 A run shorter than 60 minutes, or with a warm-up shorter than 10, says so in its log. Its result is
 not evidence for N-4. The CPU line describes the machine that ran the soak, not the target machine.
+
+## Measuring CPU use
+
+```
+uv run python tools/cpu_probe.py [--pid PID] [--seconds 60] [--limit 5.0]
+```
+
+The probe reads the panel's CPU time from `/proc` at the start and after `--seconds`, and prints
+the total and the largest threads in % of one core, three display variables of the panel's
+environment, and `N-5: PASS` or `N-5: FAIL`. Without `--pid` it finds the one running panel
+(`gcspanel-gui` or `python -m gcspanel_app.app`, not the `uv` process that started it). It uses
+the standard library only, changes nothing, and needs no root access. Its output names no host,
+user, path, or process id, so it may be published after a look; readings from real hardware still
+stay in `docs/private/` until the owner approves them. The figure describes the machine that ran
+the probe. Use `n5-cpu-operator-sheet.md` for the owner's readings.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The total is under the limit |
+| 1 | The total is at or over the limit |
+| 2 | No measurement: no panel process, more than one, the process ended, or a bad argument |

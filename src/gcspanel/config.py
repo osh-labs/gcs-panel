@@ -37,6 +37,7 @@ _ANY_NUMBER = {
     "plots.rssi_max_dbm",
     "preflight.battery_warn_pct",
     "preflight.disk_warn_mb",
+    "ui.render_interval_ms",
 }
 _PORTS = {
     "wfb.port",
@@ -53,6 +54,7 @@ _RANGES: dict[str, tuple[int, int | None]] = {
     "controls.override_hold_ms": (500, None),
     "air_unit.channel_allowlist": (1, 177),
     "air_unit.power_allowlist": (1, 63),
+    "ui.render_interval_ms": (0, 500),
 }
 # Lists that may be empty, with a sample item that declares the item type. Any other list takes
 # the item type from its first item.
@@ -136,6 +138,8 @@ class UiConfig:
     min_height: int
     touch_target_px: int
     marker_notes: tuple[str, ...]
+    # Least time between two draws of a snapshot; 0 draws every snapshot.
+    render_interval_ms: int
 
 
 @dataclass(frozen=True)

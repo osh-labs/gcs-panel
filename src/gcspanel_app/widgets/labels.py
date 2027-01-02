@@ -6,7 +6,7 @@ import math
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QResizeEvent
-from PySide6.QtWidgets import QLabel, QSizePolicy
+from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
 from gcspanel_app import theme
 
@@ -34,7 +34,7 @@ class ElidedLabel(QLabel):
         self._elide()
 
     def set_color(self, color: str) -> None:
-        self.setStyleSheet(f"color: {color};")
+        set_sheet(self, f"color: {color};")
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -56,8 +56,18 @@ def text_label(
     return label
 
 
+def set_sheet(widget: QWidget, sheet: str) -> None:
+    """Set the style sheet only when it differs from the one the widget has.
+
+    Qt restyles a widget on every setStyleSheet call, even with the sheet it already has, and
+    the pages are drawn ten times a second.
+    """
+    if widget.styleSheet() != sheet:
+        widget.setStyleSheet(sheet)
+
+
 def set_dim(label: QLabel, dim: bool) -> None:
-    label.setStyleSheet(f"color: {theme.TEXT_DIM if dim else theme.TEXT};")
+    set_sheet(label, f"color: {theme.TEXT_DIM if dim else theme.TEXT};")
 
 
 def age_text(age_s: float) -> str:

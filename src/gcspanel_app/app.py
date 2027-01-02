@@ -21,6 +21,9 @@ from gcspanel_app.pages.telemetry import TelemetryPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow, PageSpec
 
+# Every page title the window can have; Telemetry only when MAVLink is on.
+PAGE_TITLES = ("Link", "Preflight", "Telemetry", "Controls", "Bench", "Settings")
+
 
 def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     """Create the pages and the window, and connect them to the session."""
@@ -52,10 +55,28 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
 
     # The name of the current session file is known from the first snapshot on.
     link.export_button.setEnabled(False)
-    session.snapshot.connect(window.apply)
+    session.snapshot.connect(window.offer)
     session.snapshot.connect(lambda _snap: link.export_button.setEnabled(True))
     session.failed.connect(window.show_failure)
     return window
+
+
+def _page_title(text: str) -> str:
+    for title in PAGE_TITLES:
+        if title.lower() == text.lower():
+            return title
+    raise argparse.ArgumentTypeError(
+        f"unknown page {text!r}; choose from {', '.join(t.lower() for t in PAGE_TITLES)}"
+    )
+
+
+def show_page(window: MainWindow, title: str) -> bool:
+    """Select a page through its button, as a tap would. False when the window has no such page."""
+    for button in window.page_buttons.buttons():
+        if button.text().lower() == title.lower():
+            button.click()
+            return True
+    return False
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -69,12 +90,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="run the ground controls against a simulated system; nothing is changed",
     )
+    parser.add_argument(
+        "--page",
+        type=_page_title,
+        metavar="TITLE",
+        help="the page shown at start, by its title (letter case ignored)",
+    )
     args = parser.parse_args(argv)
     if os.geteuid() == 0:
         print("gcspanel-gui: refusing to run as root", file=sys.stderr)
         return 2
 
     loaded = load_config()
+    if args.page == "Telemetry" and not loaded.config.mavlink.enabled:
+        parser.error("page 'telemetry' is not shown: MAVLink is off in the configuration")
     app = QApplication.instance()
     if not isinstance(app, QApplication):
         app = QApplication(sys.argv[:1])
@@ -90,6 +119,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         window = build_window(loaded, session)
         if args.demo:
             window.setWindowTitle("GCS Panel (DEMO)")
+        if args.page is not None and not show_page(window, args.page):
+            window.close()
+            parser.error(f"page {args.page.lower()!r} is not shown in this window")
         session.start()
         if args.windowed:
             window.show()

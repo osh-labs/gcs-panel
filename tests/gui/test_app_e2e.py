@@ -48,6 +48,8 @@ class Panel:
             loaded.config,
             wfb=replace(loaded.config.wfb, port=self.server.port),
             paths=replace(loaded.config.paths, data_dir=str(tmp_path / "data")),
+            # Each pump is checked at once; pacing has its own tests (plan gui-cpu S2).
+            ui=replace(loaded.config.ui, render_interval_ms=0),
         )
         self.data = tmp_path / "data"
         self.session = Session(build_engine(config, clock=self.clock), config, threaded=False)

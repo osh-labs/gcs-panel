@@ -53,7 +53,14 @@ class PageSpec:
 
 
 class MainWindow(QMainWindow):
-    """Shows snapshots. When they stop coming, the values in the last one age until stale."""
+    """Shows snapshots. When they stop coming, the values in the last one age until stale.
+
+    `apply` draws a snapshot at once. `offer` draws at most once per `ui.render_interval_ms`,
+    except for the first snapshot and a change of the armed state, which it draws at once.
+
+    A draw updates the status line, the footer, the marker sheet, and the page in view only.
+    A page gets the newest snapshot, aged, when it becomes the page in view (plan gui-cpu O2).
+    """
 
     markRequested = Signal()  # from the navigation bar
     noteChosen = Signal(int, str)  # from the marker sheet
@@ -70,6 +77,11 @@ class MainWindow(QMainWindow):
         self._last: EngineSnapshot | None = None
         self._rec_file: str | None = None  # kept when the recording ends early
         self._failed = False
+        self._render_interval_ms = ui.render_interval_ms
+        self.renders = 0  # number of times the window has drawn a snapshot
+        self._since_render = QElapsedTimer()  # invalid until the first draw
+        self._drawn_armed: ArmedState | None = None
+        self._pending = False  # a kept snapshot waits for its draw
 
         self.strip = StatusStrip(
             stale_after_s=self._stale_after_s, show_armed=cfg.config.mavlink.enabled
@@ -138,14 +150,38 @@ class MainWindow(QMainWindow):
 
         self._since_snapshot = QElapsedTimer()
         self._feed_timer = QTimer(self)
-        self._feed_timer.timeout.connect(self.check_feed)
+        self._feed_timer.timeout.connect(self._on_feed_timer)
         self._feed_timer.start(_FEED_CHECK_MS)
+        self._render_timer = QTimer(self)
+        self._render_timer.setSingleShot(True)
+        self._render_timer.timeout.connect(self.check_feed)
+        # Emitted in the call that switches the page, before it is painted or can take a touch.
+        self.stack.currentChanged.connect(self._on_page_changed)
 
     def apply(self, snap: EngineSnapshot) -> None:
-        self._last = snap
-        self._since_snapshot.start()
-        self._rec_file = snap.link.rec_file or self._rec_file
-        self._show(snap)
+        """Keep the snapshot and draw it at once."""
+        self._keep(snap)
+        self._draw(snap)
+
+    def offer(self, snap: EngineSnapshot) -> None:
+        """Keep the snapshot and draw it when due (plan gui-cpu O1).
+
+        It is drawn at once when nothing was drawn yet, when the interval is 0, when one
+        interval has passed since the last draw, or when its armed state differs from the one
+        drawn last. Otherwise the newest kept snapshot is drawn one interval after the last draw.
+        """
+        self._keep(snap)
+        interval_ms = self._render_interval_ms
+        if (
+            not self._since_render.isValid()
+            or interval_ms <= 0
+            or self._since_render.elapsed() >= interval_ms
+            or _armed_of(snap) != self._drawn_armed
+        ):
+            self._draw(snap)
+        elif not self._pending:
+            self._pending = True
+            self._render_timer.start(max(0, interval_ms - self._since_render.elapsed()))
 
     def show_failure(self, reason: str) -> None:
         """The engine has stopped and no snapshot will follow."""
@@ -157,7 +193,7 @@ class MainWindow(QMainWindow):
         """Age the last snapshot, so that a stopped or hung engine leaves no live value (rule 5)."""
         if self._last is not None:
             silent_s = self._since_snapshot.elapsed() / 1000
-            self._show(self._aged(self._last, silent_s))
+            self._draw(self._aged(self._last, silent_s))
 
     def open_export(self) -> None:
         self.export_dialog.open_for(self._rec_file)
@@ -186,22 +222,47 @@ class MainWindow(QMainWindow):
         self._marked_timer.start()
         self.markRequested.emit()
 
+    def _keep(self, snap: EngineSnapshot) -> None:
+        self._last = snap
+        self._since_snapshot.start()
+        self._rec_file = snap.link.rec_file or self._rec_file
+
+    def _on_feed_timer(self) -> None:
+        # A kept snapshot that waits for its draw is newer than anything aging would show.
+        if not self._pending:
+            self.check_feed()
+
+    def _on_page_changed(self, _index: int) -> None:
+        # The page in view was not updated while hidden. Before the first snapshot: nothing.
+        self.check_feed()
+
+    def _draw(self, snap: EngineSnapshot) -> None:
+        self._render_timer.stop()
+        self._pending = False
+        self._show(snap)
+        self.renders += 1
+        self._since_render.start()
+        self._drawn_armed = _armed_of(snap)
+        # A test may stop the feed check; a draw does not start it again.
+        if self._feed_timer.isActive():
+            self._feed_timer.start(_FEED_CHECK_MS)
+
     def _show(self, snap: EngineSnapshot) -> None:
         self.strip.apply(snap)
         self.footer.apply(snap)
         self.marker_sheet.apply(snap.link)
         telemetry = telemetry_of(snap)
         armed = None if telemetry is None else telemetry.armed
-        for index in range(self.stack.count()):
-            page = self.stack.widget(index)
-            if isinstance(page, LinkPage | PreflightPage):
-                page.apply(snap)
-            elif isinstance(page, TelemetryPage):
-                page.apply_telemetry(telemetry)
-            elif isinstance(page, ControlsPage):
-                page.apply_controls(snap.controls, armed)
-            elif isinstance(page, BenchPage):
-                page.apply_bench(snap.bench, armed)
+        # Only the page in view: a hidden page is drawn when it is opened (_on_page_changed).
+        page = self.stack.currentWidget()
+        if isinstance(page, LinkPage | PreflightPage):
+            page.apply(snap)
+        elif isinstance(page, TelemetryPage):
+            page.apply_telemetry(telemetry)
+        elif isinstance(page, ControlsPage):
+            page.apply_controls(snap.controls, armed)
+        elif isinstance(page, BenchPage):
+            page.apply_bench(snap.bench, armed)
 
     def _aged(self, snap: EngineSnapshot, silent_s: float) -> EngineSnapshot:
         """The snapshot as it looks `silent_s` later. After a failure everything is stale."""
@@ -300,3 +361,9 @@ class MainWindow(QMainWindow):
                 radio=None if radio is None else replace(radio, age_s=radio.age_s + silent_s),
             ),
         )
+
+
+def _armed_of(snap: EngineSnapshot) -> ArmedState | None:
+    """The armed state in the snapshot; None without telemetry."""
+    telemetry = telemetry_of(snap)
+    return None if telemetry is None else telemetry.armed.state
