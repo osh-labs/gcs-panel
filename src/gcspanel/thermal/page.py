@@ -36,7 +36,12 @@ def _temperature(value: object) -> float | None:
     # bool is a subclass of int, and `true` is not a temperature.
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    number = float(value)
+    if isinstance(value, int) and not _LOW_C < value < _HIGH_C:
+        return None  # a huge integer would overflow float()
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
     if not math.isfinite(number) or number == 0 or not _LOW_C < number < _HIGH_C:
         return None
     return number
@@ -46,15 +51,18 @@ def parse_page(body: bytes, t_mono: float) -> PageReading | None:
     """A reading from one answer, or `None` when it is not a JSON object. Never raises."""
     try:
         data = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError, RecursionError):
+    except Exception:  # not UTF-8, not JSON, too deep, or not bytes at all
         return None
     if not isinstance(data, dict):
         return None
-    return PageReading(
-        t_mono=t_mono,
-        soc_temp_c=_temperature(data.get("soc")),
-        radio_temp_c=_temperature(data.get("radio")),
-    )
+    try:
+        return PageReading(
+            t_mono=t_mono,
+            soc_temp_c=_temperature(data.get("soc")),
+            radio_temp_c=_temperature(data.get("radio")),
+        )
+    except Exception:
+        return None
 
 
 def http_fetch(url: str, timeout_s: float) -> bytes:
@@ -196,7 +204,10 @@ class TemperaturePage:
                 self._wake.wait(wait_s)
                 continue
             started = self._clock.monotonic()
-            self._request()
+            try:
+                self._request()
+            except Exception:  # no fault may end the thread; only `close` does
+                self._store(None, DETAIL_NO_ANSWER)
             due = started + self._interval_s
 
     def _request_if_due(self) -> None:
@@ -217,7 +228,10 @@ class TemperaturePage:
         except Exception:
             self._store(None, DETAIL_NO_ANSWER)
             return
-        reading = parse_page(body, self._clock.monotonic())
+        try:
+            reading = parse_page(body, self._clock.monotonic())
+        except Exception:
+            reading = None
         self._store(reading, DETAIL_ANSWERING if reading is not None else DETAIL_UNREADABLE)
 
     def _store(self, reading: PageReading | None, detail: str) -> None:
