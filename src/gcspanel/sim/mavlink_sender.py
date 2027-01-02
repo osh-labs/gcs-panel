@@ -176,14 +176,14 @@ def _play(
         armed = name == "armed" or (
             name == "arm_disarm" and cycle // _PHASE_CYCLES % 3 == 1  # the middle phase
         )
+        thermal = name in _THERMAL_SCENARIOS
         if talking:
-            groups = _vehicle_frames(vehicle, cycle, armed, boot_start)
+            extra = _health(cycle - boot_start, _vcc_mv(name, cycle)) if thermal else []
+            groups = _vehicle_frames(vehicle, cycle, armed, boot_start, extra)
         else:
             groups = [[] for _ in range(_SLOTS)]
-        if name in _THERMAL_SCENARIOS and talking:
-            boot_s = cycle - boot_start
-            groups[0].extend(vehicle.frame(m) for m in _health(boot_s, _vcc_mv(name, cycle)))
-            groups[0].append(air.frame(_air_imu(cycle)))
+        if thermal and talking:
+            groups[0].append(air.frame(_air_imu(cycle)))  # directly after a vehicle frame
         if name == "multiframe":
             frames = [frame for group in groups for frame in group]
             groups = [
@@ -203,11 +203,16 @@ def _play(
 
 
 def _vehicle_frames(
-    vehicle: _Source, cycle: int, armed: bool, boot_start: int = 0
+    vehicle: _Source,
+    cycle: int,
+    armed: bool,
+    boot_start: int = 0,
+    extra: list[Any] | None = None,
 ) -> list[list[bytes]]:
     """The frames of one cycle, grouped by the time at which they are sent.
 
-    `boot_start` is the cycle at which the vehicle booted; it sets the boot time only.
+    `boot_start` is the cycle at which the vehicle booted; it sets the boot time only. `extra`
+    messages go at the end of the first slot, in order of sequence number.
     """
     groups = []
     for slot in range(_SLOTS):
@@ -216,6 +221,7 @@ def _vehicle_frames(
         messages = [_attitude(seconds, boot_s), _position(seconds, boot_s)]
         if slot == 0:
             messages.insert(0, _heartbeat(armed))
+            messages.extend(extra or [])
         groups.append([vehicle.frame(message) for message in messages])
     return groups
 
