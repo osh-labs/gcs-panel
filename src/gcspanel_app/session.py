@@ -27,6 +27,8 @@ from gcspanel.engine import (
     SetNote,
     SetPreflightActive,
     SetWindow,
+    StartRun,
+    StopRun,
 )
 from gcspanel.recorder import ExportResult, SessionFile, export_csv, list_sessions
 
@@ -156,6 +158,12 @@ class Session(QObject):
 
     def set_bench_active(self, active: bool) -> None:
         self._post(SetBenchActive(active))
+
+    def start_run(self) -> None:
+        self._post(StartRun())
+
+    def stop_run(self) -> None:
+        self._post(StopRun())
 
     def request_export(self, session: Path | None) -> None:
         """Export a session file, or the current session for `None`, to `exports/` as CSV."""

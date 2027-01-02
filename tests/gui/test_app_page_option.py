@@ -13,6 +13,7 @@ from pytestqt.qtbot import QtBot
 import gcspanel_app.app as app_module
 from gcspanel_app.app import main
 from gcspanel_app.pages.preflight import PreflightPage
+from gcspanel_app.pages.thermal import ThermalPage
 from gcspanel_app.shell import MainWindow
 
 
@@ -63,3 +64,28 @@ def test_a_page_the_window_cannot_show_exits_with_2(
         main(["--windowed", "--page", "bench", "--exit-after", "0.2"])
     assert raised.value.code == 2
     assert "page 'bench' is not shown" in capsys.readouterr().err
+
+
+def test_the_page_option_shows_the_thermal_page(qtbot: QtBot, home: Path) -> None:
+    seen: list[bool] = []
+
+    def look() -> None:
+        seen.extend(
+            isinstance(widget.stack.currentWidget(), ThermalPage)
+            for widget in QApplication.topLevelWidgets()
+            if isinstance(widget, MainWindow) and widget.isVisible()
+        )
+
+    QTimer.singleShot(100, look)
+    assert main(["--windowed", "--page", "thermal", "--exit-after", "0.2"]) == 0
+    assert seen == [True]
+
+
+def test_the_thermal_page_option_with_thermal_off_exits_with_2(
+    home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (home / "gcspanel.local.toml").write_text("[thermal]\nenabled = false\n")
+    with pytest.raises(SystemExit) as raised:
+        main(["--windowed", "--page", "thermal", "--exit-after", "0.2"])
+    assert raised.value.code == 2
+    assert "page 'thermal' is not shown" in capsys.readouterr().err
