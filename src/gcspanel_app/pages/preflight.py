@@ -22,7 +22,7 @@ from gcspanel.engine import CheckView, EngineSnapshot
 from gcspanel.system.checks import CHECK_IDS
 from gcspanel_app import theme
 from gcspanel_app.widgets import StateBadge, TouchButton
-from gcspanel_app.widgets.labels import age_text, set_dim, text_label
+from gcspanel_app.widgets.labels import age_text, set_dim, set_sheet, text_label
 from gcspanel_app.widgets.panel import Panel
 
 _ANTENNAS = "antennas"
@@ -140,7 +140,9 @@ class CheckRow(QFrame):
         self.detail = WrapLabel(theme.small_font(), 2, dim=True)
         self.ran = text_label(dim=True, font=theme.small_font())
         self.state = ""
-        self._shown: tuple[str, str, str, str, bool] | None = None
+        # What the row shows, without the age text, which changes on every snapshot.
+        self._shown: tuple[str, str, str, bool] | None = None
+        self._ran: str | None = None
 
         header = QHBoxLayout()
         header.setSpacing(theme.SPACING_PX)
@@ -169,17 +171,24 @@ class CheckRow(QFrame):
 
     def set_view(self, view: CheckView | None, *, show_age: bool = False) -> None:
         if view is None:
-            shown = ("UNKNOWN", theme.NO_VALUE, "", "not run yet", True)
+            shown = ("UNKNOWN", theme.NO_VALUE, "", True)
+            ran = "not run yet"
         else:
             result = view.result
             # The old status is left out on purpose: a stale result says nothing about now.
             state = "STALE" if view.stale else result.status.value
             value = result.value or theme.NO_VALUE
-            shown = (state, value, result.detail, f"ran {age_text(view.age_s)}", show_age)
+            shown = (state, value, result.detail, show_age)
+            ran = f"ran {age_text(view.age_s)}"
         if shown == self._shown:
+            # Only the age may have moved: change that one text and restyle nothing.
+            if ran != self._ran:
+                self._ran = ran
+                self.ran.setText(ran)
             return
         self._shown = shown
-        state, value, detail, ran, age_shown = shown
+        self._ran = ran
+        state, value, detail, age_shown = shown
         self.state = state
         self.badge.set_state(state)
         self.value.show_text(value)
@@ -189,7 +198,7 @@ class CheckRow(QFrame):
         self.ran.setText(ran)
         self.ran.setVisible(age_shown)
         tint = _TINTS.get(state)
-        self.setStyleSheet(f"QFrame#check_row {{ background: {tint}; }}" if tint else "")
+        set_sheet(self, f"QFrame#check_row {{ background: {tint}; }}" if tint else "")
 
     def paintEvent(self, event: QPaintEvent) -> None:
         super().paintEvent(event)

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 from gcspanel.engine import EngineSnapshot
 from gcspanel_app import theme
 from gcspanel_app.shell.status_strip import shorten
+from gcspanel_app.widgets.labels import set_sheet
 
 _HOST_CHARS = 24
 _FILE_CHARS = 40
@@ -73,7 +74,7 @@ class Footer(QWidget):
             hours, minutes = divmod(minutes, 60)
             text, color = f"REC {hours}:{minutes:02}:{seconds:02}", theme.RED
         self.rec_label.setText(text)
-        self.rec_label.setStyleSheet(f"color: {color};")
+        set_sheet(self.rec_label, f"color: {color};")
         self.rec_dot.setVisible(elapsed_s is not None)
 
 

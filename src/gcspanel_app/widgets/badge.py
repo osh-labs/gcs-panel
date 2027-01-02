@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen, QPolygonF
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from gcspanel_app import theme
+from gcspanel_app.widgets.labels import set_sheet
 
 _ICON_PX = 18
 
@@ -71,6 +72,7 @@ class StateBadge(QWidget):
             label.setTextFormat(Qt.TextFormat.PlainText)
             layout.addWidget(label)
         layout.addStretch(1)
+        self._state: tuple[str, str] | None = None
         self.set_state("")
 
     def set_small(self, small: bool) -> None:
@@ -84,11 +86,14 @@ class StateBadge(QWidget):
         self.updateGeometry()
 
     def set_state(self, state: str, detail: str = "") -> None:
+        if (state, detail) == self._state:
+            return  # nothing to restyle, and no size change to tell the parent
+        self._state = (state, detail)
         style = theme.state_style(state)
         self._icon.style_ = style
         self._icon.update()
         self._text.setText(style.text)
-        self._text.setStyleSheet(f"color: {style.color};")
+        set_sheet(self._text, f"color: {style.color};")
         self._detail.setText(detail)
         self._detail.setVisible(bool(detail))
         self.setAccessibleName(f"{style.text} {detail}".strip())
