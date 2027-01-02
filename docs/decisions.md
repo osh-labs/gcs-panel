@@ -67,3 +67,4 @@ Append-only. One line per row. A supersession is a new row; the old row gets an 
 | 2027-01-01 | Plan ui-signal O5: The ui-signal plan is built before the mt-thermal plan. The mt-thermal planner then revises its GUI slices against this build. | Owner |
 | 2027-01-01 | Plan ui-signal O6: Mark Flicker is on every page, in the navigation bar, and the note prompt appears on every page. | Owner |
 | 2027-01-01 | Plan ui-signal O7: The old appearance is replaced. There is no theme switch. | Owner |
+| 2027-01-02 | Plan gui-cpu O1: The window shows a new snapshot at most every `ui.render_interval_ms` (default 250, range 0 to 500; 0 shows every snapshot). A change of the armed state, the first snapshot, and an engine failure are shown at once. A shown value can be up to one interval older than the newest snapshot, and the stale state can show up to the larger of 200 ms and one interval late. The engine decides the interlock with its own armed view, as before. | Owner |

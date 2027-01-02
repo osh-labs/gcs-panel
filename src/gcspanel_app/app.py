@@ -52,7 +52,7 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
 
     # The name of the current session file is known from the first snapshot on.
     link.export_button.setEnabled(False)
-    session.snapshot.connect(window.apply)
+    session.snapshot.connect(window.offer)
     session.snapshot.connect(lambda _snap: link.export_button.setEnabled(True))
     session.failed.connect(window.show_failure)
     return window
