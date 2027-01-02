@@ -19,8 +19,8 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 | S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S2 | 3bb290d | 3bb290d | pass | 117 passed; R2 pass |
 | S3 | MAVLink simulator scenarios | 1 | opus | R1 | verified | claude/keen-davinci-bt3bgt--S3 | 12c96af | 12c96af | pass | 133 passed; R1 pass |
 | S4 | Sampler | 2 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S4 | 8fe0aca | 8fe0aca | pass | 107 passed; R2 pass |
-| S5 | Run log and statistics | 2 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S5 | | | | |
-| S6 | Temperature page reader and simulated page | 2 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S6 | 4026306 | 4026306 | pass | 122 passed; R2 running |
+| S5 | Run log and statistics | 2 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S5 | 2a51a90 | 2a51a90 | pass | 117 passed; R2 running |
+| S6 | Temperature page reader and simulated page | 2 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S6 | 4026306 | 4026306 | pass | 122 passed; R2 blocking: huge JSON integer kills reader; fix sent to S6 |
 | S7 | Thermal service | 3 | opus | R2 | todo | | | | | |
 | S8 | Thermal page | 3 | opus | R1 | dispatched | claude/keen-davinci-bt3bgt--S8 | | | | |
 | S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | merged | claude/keen-davinci-bt3bgt--S11 | e0e61e3 | e0e61e3 | pass | started early: no dependencies, no shared files |
