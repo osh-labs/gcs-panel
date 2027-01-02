@@ -51,6 +51,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 1. thermal/sampler.py: `_clear_memory` should also reset the dropout state, so a run does not start with an unpaired `dropout_end` event; add a test (S4 review, minor)
 2. thermal/sampler.py: a NaN float should read as no value (S4 review, minor)
+3. Documents from S11 (and PLAN.md 1.4) still call OP1 and OP2 pending: record them as decided
 
 ## Blocked
 
@@ -68,4 +69,5 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - 2027-01-02 OT1 to OT8 decided; rows in `docs/decisions.md` (owner)
 - OP1 (read the temperature page over the radio link, also while armed) and OP2 (defer the overlay) in PLAN.md 1.4 are open; the build starts on their defaults (planner)
+- 2027-01-02 OP1 (a) and OP2 (a) decided by the owner; rows in `docs/decisions.md`
 - P3 base SHA: 603d173. P0 to P2 pass (orchestrator)
