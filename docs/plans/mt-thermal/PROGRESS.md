@@ -51,8 +51,8 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 1. thermal/sampler.py: `_clear_memory` should also reset the dropout state, so a run does not start with an unpaired `dropout_end` event; add a test (S4 review, minor)
 2. thermal/sampler.py: a NaN float should read as no value (S4 review, minor)
-3. Documents from S11 (and PLAN.md 1.4) still call OP1 and OP2 pending: record them as decided
-4. pages/thermal.py: battery and loss details show a fixed or inferred text when the value is blank (S8 review, minor, cosmetic)
+3. (applied, INT-2) Documents from S11 (and PLAN.md 1.4) still call OP1 and OP2 pending: record them as decided
+4. (applied, INT-2) pages/thermal.py: battery and loss details show a fixed or inferred text when the value is blank (S8 review, minor, cosmetic)
 5. thermal/service.py: the stop row reuses the last link values without ageing them, and close can write a zero-length interval (S7 review, minor; check after S12 how the engine calls stop_run)
 6. engine.py: thermal calls are not guarded, so control continuity relies on the service never raising; close the page if Engine construction fails (S12 review, minor)
 7. (closed) S9 stops `preflight` and `monitor` from creating a page; confirmed by the S9 review
@@ -67,7 +67,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Integrator log
 
-- (none)
+- INT-2 (d65a867): deferred 3 and 4 applied; 24 passed
 
 ## Decisions
 
