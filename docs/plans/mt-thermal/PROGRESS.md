@@ -3,11 +3,11 @@
 Plan: docs/plans/mt-thermal/PLAN.md
 Integration branch: claude/keen-davinci-bt3bgt   Base: main (603d173)
 Updated: 2027-01-02 by planner (revised for main at 603d173 and owner decisions OT1 to OT8; branch claude/keen-davinci-bt3bgt)
-Current wave: 1 of 6   Max parallel: 3
+Current wave: 2 of 6   Max parallel: 3
 
 ## Next step
 
-Wait for S1, S2, S3; merge, review, then dispatch wave 2.
+Wait for S4, S5, S6 and the S1, S3 reviews; then dispatch S7 and S8.
 
 Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree branches; only the integration branch is pushed.
 
@@ -15,12 +15,12 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Configuration, types, rule tests | 1 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S1 | | | | |
+| S1 | Configuration, types, rule tests | 1 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S1 | 04ced1e | 04ced1e | pass | 378 passed; R2 running |
 | S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S2 | 3bb290d | 3bb290d | pass | 117 passed; R2 pass |
-| S3 | MAVLink simulator scenarios | 1 | opus | R1 | dispatched | claude/keen-davinci-bt3bgt--S3 | | | | |
-| S4 | Sampler | 2 | opus | R2 | todo | | | | | |
-| S5 | Run log and statistics | 2 | opus | R2 | todo | | | | | |
-| S6 | Temperature page reader and simulated page | 2 | opus | R2 | todo | | | | | |
+| S3 | MAVLink simulator scenarios | 1 | opus | R1 | merged | claude/keen-davinci-bt3bgt--S3 | 12c96af | 12c96af | pass | 133 passed; R1 running |
+| S4 | Sampler | 2 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S4 | | | | |
+| S5 | Run log and statistics | 2 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S5 | | | | |
+| S6 | Temperature page reader and simulated page | 2 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S6 | | | | |
 | S7 | Thermal service | 3 | opus | R2 | todo | | | | | |
 | S8 | Thermal page | 3 | opus | R1 | todo | | | | | |
 | S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | merged | claude/keen-davinci-bt3bgt--S11 | e0e61e3 | e0e61e3 | pass | started early: no dependencies, no shared files |
@@ -35,7 +35,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 | Wave end | Command (targets) | SHA | Result |
 |----------|-------------------|-----|--------|
-| 1 | `tests/core/thermal/test_types_contract.py tests/core/test_config.py tests/core/test_repo_rules.py tests/gui/widgets/test_plot.py` | | |
+| 1 | `tests/core/thermal/test_types_contract.py tests/core/test_config.py tests/core/test_repo_rules.py tests/gui/widgets/test_plot.py` | 12c96af | pass (397) |
 | 4 | `tests/core/test_engine_contract.py` | | |
 
 ## Integration
