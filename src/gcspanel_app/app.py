@@ -119,8 +119,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         window = build_window(loaded, session)
         if args.demo:
             window.setWindowTitle("GCS Panel (DEMO)")
-        if args.page is not None:
-            show_page(window, args.page)
+        if args.page is not None and not show_page(window, args.page):
+            window.close()
+            parser.error(f"page {args.page.lower()!r} is not shown in this window")
         session.start()
         if args.windowed:
             window.show()

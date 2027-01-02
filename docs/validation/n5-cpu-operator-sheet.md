@@ -1,7 +1,8 @@
 # N-5 operator sheet: CPU use of the panel
 
-Status: DRAFT [PROPOSED]. Not yet run on hardware. The probe and the render interval are tested
-against simulator in a container only. A container figure is not evidence for N-5.
+Status: DRAFT [PROPOSED]. Not yet run on hardware. The probe is tested against a fake `/proc`
+tree only, and the render interval by offscreen GUI tests in a container. A container figure is not
+evidence for N-5.
 
 **Sanitize before sharing.** Fill in a copy in `docs/private/`, never this file. This repository is
 public: a completed sheet must not reach it with host names, user names, home paths, addresses,
