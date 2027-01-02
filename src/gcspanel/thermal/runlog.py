@@ -22,7 +22,7 @@ import os
 import re
 import time
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import fields, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -124,7 +124,7 @@ def _parse_iso(text: str) -> float | None:
 
 
 def _float_cell(value: float | None, decimals: int) -> str:
-    if value is None:
+    if value is None or not math.isfinite(value):
         return ""
     return f"{value:.{decimals}f}"
 
@@ -137,16 +137,20 @@ def sample_to_row(sample: ThermalSample) -> dict[str, str]:
     for name in _SAMPLE_FIELDS[1:]:
         value = getattr(sample, name)
         if name == "events":
-            row[name] = ";".join(value)
+            row[name] = _one_line(";".join(value))
         elif name == "dropout":
             row[name] = "" if value is None else ("1" if value else "0")
         elif name in _TEXTS:
-            row[name] = value
+            row[name] = _one_line(value)
         elif name in _INTS or name in _OPT_INTS:
             row[name] = "" if value is None else str(int(value))
         else:
             row[name] = _float_cell(value, _decimals(name))
     return row
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.splitlines()) if ("\n" in text or "\r" in text) else text
 
 
 def _read_float(name: str, cell: str) -> float | None:
@@ -208,6 +212,12 @@ def _header_value(value: str) -> str:
     return value.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
 
 
+def _format_record(cells: Sequence[str]) -> str:
+    buffer = io.StringIO()
+    csv.writer(buffer, lineterminator="\n").writerow(cells)
+    return buffer.getvalue()
+
+
 class RunWriter:
     """Writes one run file. Every row is flushed before `write` returns."""
 
@@ -223,28 +233,40 @@ class RunWriter:
             if not _KEY_FORM.fullmatch(key):
                 raise ValueError("meta keys are letters, digits, and '_'")
         self._label = clean_label(label)
+        try:
+            stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(math.floor(started_utc)))
+            started_iso = iso_utc(started_utc)
+        except (OverflowError, ValueError, OSError) as exc:
+            raise OSError("run start time is out of range") from exc
+        lines = [FORMAT_LINE, f"# label: {self._label}", f"# started_utc: {started_iso}"]
+        for key, value in meta.items():
+            if key in _RESERVED_KEYS:
+                continue
+            lines.append(f"# {key}: {_header_value(str(value))}")
+        header = "\n".join(lines) + "\n" + _format_record(COLUMNS)
+        stem = f"run-{stamp}-{run_slug(self._label)}"
         directory.mkdir(parents=True, exist_ok=True)
-        stem = "run-{}-{}".format(
-            time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(math.floor(started_utc))),
-            run_slug(self._label),
-        )
         self._file, self._name = self._create(directory, stem)
         self._rows = 0
         self._closed = False
         try:
-            lines = [FORMAT_LINE, f"# label: {self._label}"]
-            lines.append(f"# started_utc: {iso_utc(started_utc)}")
-            for key, value in meta.items():
-                if key in _RESERVED_KEYS:
-                    continue
-                lines.append(f"# {key}: {_header_value(str(value))}")
-            self._file.write("\n".join(lines) + "\n")
-            self._csv = csv.DictWriter(self._file, fieldnames=COLUMNS, lineterminator="\n")
-            self._csv.writeheader()
+            self._file.write(header)
             self._file.flush()
-        except BaseException:
-            self._file.close()
-            raise
+        except Exception as exc:
+            # Leave no empty or partial file behind.
+            self._closed = True
+            path = directory / self._name
+            try:
+                self._file.close()
+            except Exception:
+                pass
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            if isinstance(exc, OSError):
+                raise
+            raise OSError("cannot write the run file header") from exc
 
     @staticmethod
     def _create(directory: Path, stem: str) -> tuple[IO[str], str]:
@@ -268,8 +290,19 @@ class RunWriter:
         return self._rows
 
     def write(self, sample: ThermalSample) -> None:
-        self._csv.writerow(sample_to_row(sample))
-        self._file.flush()
+        """Append one row and flush it. OSError for every failure, also after `close`."""
+        if self._closed:
+            raise OSError("the run file is closed")
+        try:
+            row = sample_to_row(sample)
+            line = _format_record([row[name] for name in COLUMNS])
+        except (OverflowError, ValueError, TypeError, OSError) as exc:
+            raise OSError("the sample cannot be written") from exc
+        try:
+            self._file.write(line)
+            self._file.flush()
+        except ValueError as exc:  # a file closed underneath
+            raise OSError("the run file is closed") from exc
         self._rows += 1
 
     def close(self) -> None:
@@ -343,28 +376,32 @@ def load_run(path: Path) -> Run:
         header_lines.append(lines[index].rstrip("\r"))
         index += 1
     header = _parse_header(header_lines)
-    body = "\n".join(lines[index:])
-    complete = body.endswith("\n") or body == ""
-
-    records = list(csv.reader(io.StringIO(body, newline="")))
+    # One line is one row: text cells never hold a line break (see sample_to_row), so each line
+    # is read alone and a stray quote or an overlong field costs only its own line.
+    body = [line.rstrip("\r") for line in lines[index:]]
+    truncated = bool(body) and body[-1] != ""
     samples: list[ThermalSample] = []
     skipped = 0
-    if records:
-        columns = records[0]
-        data = records[1:]
-        for number, record in enumerate(data):
-            if not record:
-                continue
-            if number == len(data) - 1 and not complete:
-                skipped += 1
-                continue
-            if len(record) != len(columns):
-                skipped += 1
-                continue
-            try:
-                samples.append(row_to_sample(dict(zip(columns, record, strict=True))))
-            except ValueError:
-                skipped += 1
+    columns: list[str] | None = None
+    for number, line in enumerate(body):
+        if line == "":
+            continue
+        record = _parse_line(line)
+        if columns is None:
+            columns = record
+            if columns is None:
+                columns = []
+            continue
+        if (number == len(body) - 1 and truncated) or record is None:
+            skipped += 1
+            continue
+        if len(record) != len(columns):
+            skipped += 1
+            continue
+        try:
+            samples.append(row_to_sample(dict(zip(columns, record, strict=True))))
+        except ValueError:
+            skipped += 1
 
     t0_utc, t0_source = _power_on(samples)
     if t0_utc is not None:
@@ -377,6 +414,15 @@ def load_run(path: Path) -> Run:
         t0_source=t0_source,
         skipped_lines=skipped,
     )
+
+
+def _parse_line(line: str) -> list[str] | None:
+    """The cells of one line, or None when the line is not one well-formed CSV record."""
+    try:
+        records = list(csv.reader([line], strict=True))
+    except csv.Error:
+        return None
+    return records[0] if len(records) == 1 else None
 
 
 def _power_on(samples: list[ThermalSample]) -> tuple[float | None, str]:
