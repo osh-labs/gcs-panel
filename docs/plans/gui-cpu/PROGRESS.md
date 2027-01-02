@@ -7,7 +7,7 @@ Current wave: 2 of 2   Max parallel: 3
 
 ## Next step
 
-S4 verified; integrator call INT-1 applies Deferred 1 and 2. Then final integration (PLAN.md section 5).
+Final integration (PLAN.md section 5) is running.
 
 ## Slices
 
@@ -24,8 +24,8 @@ Contract tests at the end of wave 1: `tests/gui/test_restyle.py` (S1), `tests/gu
 
 ## Integration
 
-- [ ] All slices merged
-- [ ] Deferred items applied
+- [x] All slices merged
+- [x] Deferred items applied
 - [ ] Full suite run: SHA ______ result ______
 - [ ] Container reading with `tools/cpu_probe.py` (tested against simulator): Preflight ______ Link ______
 - [ ] Stopped for owner review; N-5 is measured by the owner on the ground station
@@ -42,6 +42,8 @@ Contract tests at the end of wave 1: `tests/gui/test_restyle.py` (S1), `tests/gu
 ## Flaky
 
 ## Integrator log
+
+- INT-1: applied Deferred 1 and 2 (f71f16c, pushed straight to the integration branch), merged at 5ed8b21; 3 passed.
 
 - Wave 1 contract tests (test_restyle, test_window_pacing) passed at d9304ac.
 
