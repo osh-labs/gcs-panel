@@ -1,29 +1,33 @@
 # PROGRESS: mt-thermal
 
 Plan: docs/plans/mt-thermal/PLAN.md
-Integration branch: <set by the orchestrator>   Base: main
-Updated: 2027-01-01 by planner (skeleton)
-Current wave: 0 of 4   Max parallel: 3
+Integration branch: claude/keen-davinci-bt3bgt   Base: main (603d173)
+Updated: 2027-01-02 by planner (revised for main at 603d173 and owner decisions OT1 to OT8; branch claude/keen-davinci-bt3bgt)
+Current wave: 0 of 6   Max parallel: 3
 
 ## Next step
 
 Run preconditions P0 to P3 of PLAN.md section 1.1. Then dispatch S1, S2, S3 (wave 1).
 
+Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree branches; only the integration branch is pushed.
+
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Configuration, types, rule-test allowance | 1 | opus | R1 | todo | | | | | |
-| S2 | Plot panel: absolute x range and shaded spans | 1 | opus | R1 | todo | | | | | |
-| S3 | Simulator scenarios | 1 | opus | R1 | todo | | | | | |
+| S1 | Configuration, types, rule tests | 1 | opus | R2 | todo | | | | | |
+| S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | todo | | | | | |
+| S3 | MAVLink simulator scenarios | 1 | opus | R1 | todo | | | | | |
 | S4 | Sampler | 2 | opus | R2 | todo | | | | | |
 | S5 | Run log and statistics | 2 | opus | R2 | todo | | | | | |
-| S6 | Air-unit script, device feed, merge | 2 | opus | R1 | todo | | | | | |
-| S7 | Thermal service and engine | 3 | opus | R2 | todo | | | | | |
+| S6 | Temperature page reader and simulated page | 2 | opus | R2 | todo | | | | | |
+| S7 | Thermal service | 3 | opus | R2 | todo | | | | | |
 | S8 | Thermal page | 3 | opus | R1 | todo | | | | | |
-| S9 | CLI | 4 | opus | R1 | todo | | | | | |
-| S10 | Session and shell | 4 | opus | R1 | todo | | | | | |
-| S11 | Requirement, plan, and validation documents | 4 | sonnet | R0 | todo | | | | | |
+| S11 | Requirement, plan, and validation documents | 3 | sonnet | R0 | todo | | | | | |
+| S12 | Engine | 4 | opus | R2 | todo | | | | | |
+| S9 | CLI | 5 | opus | R1 | todo | | | | | |
+| S10 | Window and session | 5 | opus | R1 | todo | | | | | |
+| S13 | End-to-end GUI test | 6 | opus | R1 | todo | | | | | |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
 
@@ -31,16 +35,16 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 | Wave end | Command (targets) | SHA | Result |
 |----------|-------------------|-----|--------|
-| 1 | `tests/core/thermal/test_types_contract.py tests/core/test_config.py tests/core/test_repo_rules.py` | | |
-| 3 | `tests/core/test_engine_contract.py` | | |
+| 1 | `tests/core/thermal/test_types_contract.py tests/core/test_config.py tests/core/test_repo_rules.py tests/gui/widgets/test_plot.py` | | |
+| 4 | `tests/core/test_engine_contract.py` | | |
 
 ## Integration
 
 - [ ] All slices merged
 - [ ] Deferred items applied
-- [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______
+- [ ] Full suite run (gui group, then core group without PySide6): SHA ______ result ______ wall time gui ______ core ______
 - [ ] Manual loopback check (PLAN.md 6.4 step 3): result ______
-- [ ] Acceptance document filled (`docs/mt-acceptance.md`); AT10 left open
+- [ ] Acceptance document filled (`docs/mt-acceptance.md`)
 - [ ] Stopped for owner review. Pull request only if the owner asks
 
 ## Deferred
@@ -61,4 +65,6 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Decisions
 
-- 2026-12-31 Defaults OT1 to OT8 in PLAN.md 1.3 are proposals pending owner confirmation (planner)
+- 2027-01-02 OT1 to OT8 decided; rows in `docs/decisions.md` (owner)
+- OP1 (read the temperature page over the radio link, also while armed) and OP2 (defer the overlay) in PLAN.md 1.4 are open; the build starts on their defaults (planner)
+- P3 base SHA: ______ (orchestrator)
