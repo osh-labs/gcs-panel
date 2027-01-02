@@ -346,9 +346,7 @@ def test_span_of_zero_length_is_allowed(panel: PlotPanel) -> None:
     assert panel.span_count() == 1
 
 
-@pytest.mark.parametrize(
-    "bad", [(-5.0, -10.0), (float("nan"), 0.0), (-1.0, float("inf"))]
-)
+@pytest.mark.parametrize("bad", [(-5.0, -10.0), (float("nan"), 0.0), (-1.0, float("inf"))])
 def test_bad_span_is_refused(panel: PlotPanel, bad: tuple[float, float]) -> None:
     panel.set_spans([(-20.0, -15.0)])
     with pytest.raises(ValueError):
