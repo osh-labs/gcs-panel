@@ -25,6 +25,23 @@ The panel has a Controls page (M3) and a Bench page (M4). Both are locked until 
 validate them on hardware. `uv run gcspanel-gui --demo` shows both with simulated data behind a
 DEMO banner; it cannot reach a helper or an air unit.
 
+## Thermal page
+
+The Thermal page records the air unit's temperatures beside link health, one file per run, and marks telemetry dropouts. Commands (tested against simulator only):
+
+```bash
+uv run gcspanel thermal log --label <label> --duration 90   # record a run
+uv run gcspanel thermal stats --latest                      # summarize it
+uv run gcspanel sim temperature                             # simulated temperature page
+```
+
+The panel reads the real temperature page only when `thermal.page_url` is set in local configuration (see below); the tracked default has no address, so nothing connects. Use `<temperature-page-url>` as the placeholder and keep the real value in your local file:
+
+```toml
+[thermal]
+page_url = "<temperature-page-url>"
+```
+
 ## Checks
 
 `tools/check.sh` is the only entry point for checks. It uses the environment as synced, so run

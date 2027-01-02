@@ -38,6 +38,7 @@ P1, P2, P4, and P5 are stated by the owner (handoff and runbook).
 3. Replace the read-only command-line checks with one preflight page.
 4. Later: inspect raw MAVLink (M2), perform a fixed set of ground link operations safely (M3), and manage the air unit's bench configuration over Ethernet (M4).
 5. Reach a release candidate through one staged hardware validation (M5) of everything built before it.
+6. Record the air unit's temperatures beside link health in one file per run (MT), so that a telemetry dropout can be set against heat, supply voltage, and radio state.
 
 ### Non-goals
 
@@ -270,6 +271,39 @@ Until M5, every statement about behavior on the target hardware is tagged [SOURC
 ### 6.9 M6: after the release candidate
 
 Embedded video, a second (thermal) stream, and installer scripts. Owner decision required before any of it is planned.
+
+### 6.10 MT: air-unit temperature log
+
+Requirements [PROPOSED]. MT is built before M5 stage 2 and is accepted against the simulator only (`docs/mt-acceptance.md`). Its open points OP1 (may the panel read the temperature page while armed; pending, default is one small read every 2 s only when the address is set locally) and OP2 (overlay of saved runs; pending, default is to defer) are not decided.
+
+| ID | Requirement | Pri |
+|---|---|---|
+| F-T01 | Read the air unit's processor temperature from the MAVLink copy that M2 already receives, if the forwarder sends it: `RAW_IMU.temperature` (degrees C times 100) from the air unit's source. Keep it separate from the flight controller's own `RAW_IMU`, by system and component id. Never merge the two | S |
+| F-T02 | Read the temperature page: processor and radio temperature in degrees C. Read-only, one request at a time, bounded in time and size, and only when its address is set in local configuration | M |
+| F-T03 | Sample at a configured interval of 1 s or slower. A value older than a configured age is recorded as blank, never as zero and never as the last value | M |
+| F-T04 | One CSV file per run, written as it happens and flushed per row, with: time; seconds since power-on and how that was determined; temperatures and their source; heartbeat age and count for the flight controller, message age and count for the air unit, and the age of the page answer, separately; WFB-ng state, packets, loss before and after FEC, RSSI, SNR; the flight controller's 5 V rail and the battery voltage when reported; armed state | M |
+| F-T05 | A run has an explicit start and stop, from the GUI and from the CLI. A run stops by itself at a configured maximum length. A label is optional and given on the command line only | M |
+| F-T06 | Mark dropouts: detect them from the heartbeat age, write them in the CSV, and draw them on the same time axis as the temperature | M |
+| F-T07 | Live plot of temperature against time with a linked plot of link health | M |
+| F-T08 | Overlay of saved runs. Deferred with the thermal tests (OP2) | - |
+| F-T09 | Per run: peak temperature, temperature at the first dropout, number and total length of dropouts, lowest 5 V reading, and flight-controller restarts | M |
+| F-T11 | Simulator: a temperature rise, a rise followed by dropouts, a supply sag with a flight-controller restart, and a temperature page | M |
+| F-T12 | Monitoring only: no MAVLink transmit, no subprocess, no change of any setting, no warning limit. The one connection is the read of F-T02. In demo mode there is none | M |
+| F-T14 | Stale display: a sample older than 3 s is shown as stale (rule 5) | M |
+| F-T15 | Buffers are bounded: live history by the plot window, a run in memory by the maximum run length | M |
+
+#### What a run can show
+
+A reading aid, [PROPOSED]. It is why the columns in F-T04 exist.
+
+|---|---|
+| WFB-ng packets continue and the temperature page answers; flight-controller heartbeats and air-unit messages stop; 5 V steady until then | The telemetry path on the air unit (forwarder or serial link) |
+| WFB-ng packets and the page stop as well | The air unit's radio or processor: heat or power |
+| The 5 V reading sags first, or the flight controller's boot time restarts | The supply |
+
+Limits: the MAVLink temperature rides on flight-controller traffic (Ref T-B item 3) and goes blank with it. The page keeps answering during such a dropout, but not when the radio link itself is down; nothing records the temperature then.
+
+
 
 ## 7. Derived metrics
 

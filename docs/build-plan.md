@@ -42,6 +42,18 @@ A closed gap is annotated here with its evidence, not deleted. Gaps that need ha
 | G15 | Whether an idle low-rate stream reports `all` = 0 | Only the primary stream drives the status strip | Capture | M5 stage 0 |
 | G16 | Intended screen arrangement with QGC and the minimum window size | Full screen on its own virtual desktop | **Closed 2026-12-27:** owner accepted full screen on its own virtual desktop. The minimum logical size is still to be measured (G4) | Closed |
 
+MT gaps (plan `docs/plans/mt-thermal/PLAN.md` section 8):
+
+| ID | Gap | Assumption until closed | Closes at |
+|---|---|---|---|
+| GT1 | Whether the installed forwarder sends a temperature | Unknown. The page is the main source, and the MAVLink column is blank if not | M5 stage 2, step 12 |
+| GT2 | The system and component ids of the air unit's MAVLink messages | 1 and 250; both are configuration values. Without such messages the air-unit message age is blank | M5 stage 2, step 12 |
+| GT3 | The page has not been read by this panel; form and units come from the owner's script | As described in the MT plan, Ref T-E [SOURCE] | M5 stage 2, step 10 |
+| GT4 | The effect of a second reader on the radio link | Negligible | M5 stage 2, step 11 |
+| GT5 | Whether this flight controller reports `POWER_STATUS`, `MCU_STATUS`, and a boot time at the configured stream rates | It does. Each column is blank if not, and the power-on reference falls back to the first packet | M5 stage 2, step 12 |
+| GT6 | The MAVLink mirror on the ground station has never been run | It works as in the simulator | M5 stage 2, before step 10 |
+| GT7 | How long the air unit takes from power to its first packet, which is the error of the fallback power-on reference | About 20 s (an owner's note) [PROPOSED] | M5 stage 2, step 13 |
+
 ## 3. Architecture
 
 ### 3.1 Layers
@@ -111,6 +123,7 @@ No build milestone has a hardware gate. Each one exits on software acceptance, r
 | M3 Ground controls | PRD F-301 to F-312 | M2 accepted; PRD Q6, Q11 | Every helper command, refusal, and read-back path tested on the fake backend; interlock matrix tested row by row; controls locked in tracked defaults |
 | M4 Air unit bench page | PRD F-401 to F-408 | M3 accepted | Read, backup, apply, read-back, verify, and restore tested against the fake air unit; page locked in tracked defaults |
 | M5 Hardware validation and release candidate | PRD F-501 to F-504 | M1 to M4 accepted; aircraft operational | Stages 0 to 4 passed with saved logs; release candidate tagged |
+| MT Air-unit temperature log | `docs/prd.md` 6.10, F-T01 to F-T15 | Built while M5 is in progress, before stage 2 (owner decision OT1) | Acceptance AT1 to AT9 of `docs/mt-acceptance.md`, tested against simulator; hardware check in M5 stage 2 |
 | M6 After the release candidate | Embedded video, thermal stream, installer scripts | Owner decision | Per item |
 
 M2 to M4 each get a `docs/mN-plan.md` with slices and owner questions when the previous milestone is accepted. M5 gets operator sheets under `docs/validation/`.
@@ -271,6 +284,11 @@ Share `wfb_records.jsonl`, `wfb_settings_keys.json` (key names only, no values),
 2. Confirm the inspector shows the vehicle's messages and the injected `RADIO_STATUS` as a separate source. Record the vehicle's system and component ids.
 3. Props off: arm and disarm. Confirm the panel follows both within one heartbeat.
 4. Power off the air unit. Confirm the state becomes UNKNOWN after 5 s.
+5. MT hardware check, read-only for the panel (`docs/plans/mt-thermal/PLAN.md` section 7):
+   - Set `thermal.page_url` in local configuration and restart the panel. AIR TEMP and RADIO TEMP appear, and the hotter one agrees with the QGroundControl panel within 2 degrees (GT3).
+   - QGroundControl still shows telemetry and its own temperature. Note the link loss with the panel's reads on and off (GT4).
+   - On the Telemetry page, note the system and component ids of every `RAW_IMU` source, and whether `POWER_STATUS`, `SYS_STATUS`, `MCU_STATUS`, and `SYSTEM_TIME` arrive (GT1, GT2, GT5).
+   - Record one run of 10 minutes with the Thermal page open. Every column with a source has values, and the power-on time is plausible. Note the panel's CPU use (GT6, GT7).
 
 ### 6.4 Stage 3: ground controls
 
@@ -306,6 +324,13 @@ None of these is assumed or required. Each would retire a risk early.
 | K2 | pyqtgraph incompatible with PySide6 6.12 | Medium | Low | Plot adapter; custom widget fallback |
 | K3 | Touch input on Plasma Wayland behaves poorly with wheel-bundled Qt | Medium | Medium | Conservative input design; optional early check (6.6) |
 | K4 | The flicker is shorter than the statistics interval and leaves no trace | Medium | Medium | State the limit in the UI and export |
+| KT1 | No temperature is recorded while the radio link is down | Stated in PRD 6.10. The last value before the loss is in the file, never repeated |
+| KT2 | A slow or silent page holds up the engine, and with it the armed state | Own thread; `poll` never waits; tests with a hanging server |
+| KT3 | The page reads add traffic to the radio link in flight | One small request every 2 s, off by default; open point OP1 (pending); stage 2 step 11 |
+| KT4 | The owner changes the script's answer | Tolerant parser: an unknown form gives blank values and "unreadable answer" |
+| KT5 | A run file or sheet with site details is committed | `CLAUDE.md` rules; run files live outside the repository; scanner |
+| KT6 | The simulator and the code share a misunderstanding of the forwarder or the page | Simulator written from the MAVLink definitions and the description of the page; stage 2 compares with the real unit |
+| KT7 | The Thermal page raises the CPU use of a panel whose N-5 reading is still open | It draws only when a sample arrives (1 s or slower) and only while in view; stage 2 step 13 |
 | K5 | Panel load disturbs QGC video decoding and causes flicker itself | Low | High | Redraw at record rate; CPU budget; comparison run with the panel closed |
 | K6 | A control is used in flight and drops the link | Low | High | Interlock, read-back, helper validation, validation lock |
 | K7 | Open-source PySide6 6.12 patch releases stop | High | Low | Pin and freeze; revisit at each milestone |
