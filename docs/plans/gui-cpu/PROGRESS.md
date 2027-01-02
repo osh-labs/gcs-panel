@@ -7,7 +7,7 @@ Current wave: 2 of 2   Max parallel: 3
 
 ## Next step
 
-S4 is running; S3 verified. Then final integration (PLAN.md section 5).
+S4 is in R2 review; integrator call INT-1 applies Deferred 1 and 2. Then final integration (PLAN.md section 5).
 
 ## Slices
 
@@ -16,7 +16,7 @@ S4 is running; S3 verified. Then final integration (PLAN.md section 5).
 | S1 | Skip unchanged style sheets, with the regression test | 1 | opus | R1 | verified | claude/gui-cpu-n5--S1 | 63be240 | 63be240 | pass | 249 passed; R1 pass |
 | S2 | Render pacing | 1 | opus | R2 | verified | claude/gui-cpu-n5--S2 | d9304ac | d9304ac | pass | O1 yes; 231 core, 166 GUI passed; R2 pass |
 | S3 | CPU probe tool and operator sheet | 2 | opus | R1 | verified | claude/gui-cpu-n5--S3 | af38b82 | af38b82 | pass | 104 core, 12 GUI passed, scan clean; R1 pass |
-| S4 | Update only the page in view | 2 | opus | R2 | dispatched | claude/gui-cpu-n5--S4 | | | | O2 yes |
+| S4 | Update only the page in view | 2 | opus | R2 | merged | claude/gui-cpu-n5--S4 | 89ba7ef | 89ba7ef | pass | O2 yes; 175 GUI passed; R2 running |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
 
