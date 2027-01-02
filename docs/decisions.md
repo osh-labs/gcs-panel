@@ -79,3 +79,4 @@ Append-only. One line per row. A supersession is a new row; the old row gets an 
 | 2027-01-02 | Plan mt-thermal OT8: Run files stay in the data directory, outside the repository. One becomes a test fixture only after sanitizing and owner approval. | Owner |
 | 2027-01-02 | Plan mt-thermal OP1: The panel reads the temperature page over the radio link every 2 s, also while armed, and only when its address is set in local configuration. | Owner |
 | 2027-01-02 | Plan mt-thermal OP2: The overlay and comparison of saved runs is deferred with the thermal tests. Run files keep the columns an overlay needs. | Owner |
+| 2027-01-02 | CI time budget: the GUI tests run in parallel with `pytest-xdist` (GUI dependency group only), one worker per CPU and one test file per worker at a time. `GUI_TEST_WORKERS=0` runs them in one process. The core group is unchanged and stays without PySide6. | Coding agent (owner to confirm) |

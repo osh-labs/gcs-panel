@@ -79,6 +79,7 @@ These follow `docs/build-plan.md` section 5.4. The files they use (`pyproject.to
 
 - Targeted tests: `uv run pytest {test paths} -q`
 - Full suite: `tools/check.sh` (runs every stage), or `uv run pytest -q`
+- GUI group: `tools/check.sh gui`. It runs the GUI tests in parallel with pytest-xdist (GUI group only; the core group does not have it). `GUI_TEST_WORKERS=0` runs them in one process. Targeted runs stay serial.
 - Lint and types: `uv run ruff check {paths} && uv run ruff format --check {paths} && uv run mypy {paths}`
 - Source-to-test mapping: `src/gcspanel/<area>/<module>.py -> tests/core/<area>/test_<module>.py`; `src/gcspanel_app/<area>/<module>.py -> tests/gui/<area>/test_<module>.py`
 - GUI tests need `QT_QPA_PLATFORM=offscreen`. Tests under `tests/core` must pass with PySide6 not installed.

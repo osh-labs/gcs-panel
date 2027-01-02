@@ -216,7 +216,7 @@ Two jobs, because they need different environments:
 | Job | Environment | Runs |
 |---|---|---|
 | `core` | `uv sync --locked` without the GUI dependency group, so PySide6 is absent | Private-data scan; `ruff check`; `ruff format --check`; `mypy`; `pytest tests/core` |
-| `gui` | `uv sync --locked` with the GUI group; `QT_QPA_PLATFORM=offscreen`; the few system libraries Qt needs | `pytest tests/gui` |
+| `gui` | `uv sync --locked` with the GUI group; `QT_QPA_PLATFORM=offscreen`; the few system libraries Qt needs | `pytest tests/gui`, in parallel with pytest-xdist (one worker per CPU, one test file per worker at a time) |
 
 The `core` job is what proves the Qt-free rule and acceptance item A5, which is the reason it is a separate job and not a step.
 
