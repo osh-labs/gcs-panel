@@ -7,14 +7,14 @@ Current wave: 2 of 2   Max parallel: 3
 
 ## Next step
 
-S3 and S4 are running; S2 is in R2 review. Then final integration (PLAN.md section 5).
+S3 and S4 are running; S2 verified. Then final integration (PLAN.md section 5).
 
 ## Slices
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
 | S1 | Skip unchanged style sheets, with the regression test | 1 | opus | R1 | verified | claude/gui-cpu-n5--S1 | 63be240 | 63be240 | pass | 249 passed; R1 pass |
-| S2 | Render pacing | 1 | opus | R2 | merged | claude/gui-cpu-n5--S2 | d9304ac | d9304ac | pass | O1 yes; 231 core, 166 GUI passed; R2 running |
+| S2 | Render pacing | 1 | opus | R2 | verified | claude/gui-cpu-n5--S2 | d9304ac | d9304ac | pass | O1 yes; 231 core, 166 GUI passed; R2 pass |
 | S3 | CPU probe tool and operator sheet | 2 | opus | R1 | dispatched | claude/gui-cpu-n5--S3 | | | | |
 | S4 | Update only the page in view | 2 | opus | R2 | dispatched | claude/gui-cpu-n5--S4 | | | | O2 yes |
 
