@@ -367,3 +367,99 @@ def test_fixture_loads_and_normalizes() -> None:
     assert run.samples[0].since_up_s == -0.5
     assert run.samples[3].since_up_s == 2.5
     assert run.samples[29].since_up_s == 28.5
+
+
+# -- damaged files and writer failures ----------------------------------------------------
+
+
+def test_stray_quote_costs_only_its_own_line(tmp_path: Path) -> None:
+    samples = [sample_at(BASE + i) for i in range(6)]
+    path = write_run(tmp_path, "soak", BASE, samples)
+    lines = path.read_text(encoding="utf-8").split("\n")
+    lines.insert(12, '1767225602.500,"unclosed quote,' + "," * (len(COLUMNS) - 3))
+    path.write_text("\n".join(lines), encoding="utf-8")
+    run = load_run(path)
+    assert run.skipped_lines == 1
+    assert [s.t_utc for s in run.samples] == [s.t_utc for s in samples]
+
+
+@pytest.mark.parametrize("line", ['"' + "x" * 200_000, "x" * 200_000, "1,\x00,2"])
+def test_overlong_or_odd_line_is_skipped_without_csv_error(tmp_path: Path, line: str) -> None:
+    path = write_run(tmp_path, "soak", BASE, [FULL])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+        handle.write(",".join(sample_to_row(sample_at(BASE + 9)).values()) + "\n")
+    run = load_run(path)
+    assert run.skipped_lines == 1
+    assert [s.t_utc for s in run.samples] == [FULL.t_utc, BASE + 9]
+
+
+def test_text_cell_line_breaks_become_spaces(tmp_path: Path) -> None:
+    sample = replace(FULL, link_state="OK\nNEXT", armed="DISARMED")
+    assert sample_to_row(sample)["link_state"] == "OK NEXT"
+    run = load_run(write_run(tmp_path, "soak", BASE, [sample, FULL]))
+    assert run.skipped_lines == 0
+    assert [s.link_state for s in run.samples] == ["OK NEXT", "OK"]
+
+
+def test_nan_and_infinity_are_blank_cells() -> None:
+    row = sample_to_row(replace(FULL, air_temp_c=float("nan"), fc_vcc_v=float("inf")))
+    assert row["air_temp_c"] == ""
+    assert row["fc_vcc_v"] == ""
+    assert "nan" not in ",".join(row.values()).lower()
+
+
+def test_write_raises_only_os_error(tmp_path: Path) -> None:
+    writer = RunWriter(tmp_path, "soak", started_utc=BASE, meta=META)
+    writer.write(FULL)
+    for t_utc in (float("nan"), float("inf"), 1e300):
+        with pytest.raises(OSError):
+            writer.write(replace(FULL, t_utc=t_utc))
+    assert writer.rows == 1
+    writer.close()
+    with pytest.raises(OSError):
+        writer.write(FULL)
+    run = load_run(tmp_path / writer.name)
+    assert run.skipped_lines == 0
+    assert run.samples == (FULL,)
+
+
+@pytest.mark.parametrize("started", [float("nan"), float("inf"), 1e300])
+def test_absurd_start_is_os_error_and_leaves_no_file(tmp_path: Path, started: float) -> None:
+    with pytest.raises(OSError):
+        RunWriter(tmp_path, "soak", started_utc=started, meta=META)
+    assert list(tmp_path.iterdir()) == []
+
+
+class _FailingFile:
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+        self.closed = False
+
+    def write(self, text: str) -> int:
+        raise self.error
+
+    def flush(self) -> None:
+        pass
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.mark.parametrize(
+    "error", [OSError(28, "No space left"), UnicodeEncodeError("utf-8", "x", 0, 1, "bad")]
+)
+def test_failed_header_write_leaves_no_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException
+) -> None:
+    failing = _FailingFile(error)
+
+    def create(directory: Path, stem: str) -> tuple[_FailingFile, str]:
+        (directory / f"{stem}.csv").write_text("")
+        return failing, f"{stem}.csv"
+
+    monkeypatch.setattr(RunWriter, "_create", staticmethod(create))
+    with pytest.raises(OSError):
+        RunWriter(tmp_path, "soak", started_utc=BASE, meta=META)
+    assert failing.closed
+    assert list(tmp_path.iterdir()) == []
