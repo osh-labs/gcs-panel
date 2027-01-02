@@ -27,6 +27,8 @@ from gcspanel.engine import (
     SetNote,
     SetPreflightActive,
     SetWindow,
+    StartRun,
+    StopRun,
 )
 from gcspanel.recorder import ExportResult, SessionRecorder
 from gcspanel.system.readers import SystemReaders
@@ -177,6 +179,13 @@ def test_bench_methods_post_commands(engine: FakeEngine, make: MakeSession) -> N
         SetBenchActive(False),
         SetManual("props_off", True),
     ]
+
+
+def test_thermal_methods_post_commands(engine: FakeEngine, make: MakeSession) -> None:
+    session = make(engine, False)
+    session.start_run()
+    session.stop_run()
+    assert engine.posted == [StartRun(), StopRun()]
 
 
 @pytest.mark.parametrize("text", ["", "SET-POWER", "set-power ", "reboot", "read", "restore"])

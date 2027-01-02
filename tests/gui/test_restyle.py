@@ -8,7 +8,7 @@ These tests count the calls. Tested against simulator (offscreen).
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import replace
+from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,13 @@ from gcspanel.mavlink.types import (
 from gcspanel.monitor import LinkMonitor, StreamView
 from gcspanel.system.checks import CHECK_IDS, CheckResult, Status
 from gcspanel.system.readers import SystemReaders
+from gcspanel.thermal.types import (
+    SERIES,
+    RunView,
+    ThermalPlot,
+    ThermalSample,
+    ThermalSnapshot,
+)
 from gcspanel.wfb.client import ClientEvent, StatsClient
 from gcspanel.wfb.model import (
     AntennaEntry,
@@ -145,6 +152,39 @@ def check(check_id: str, age_s: float, status: Status = Status.PASS) -> CheckVie
     return CheckView(result, age_s, False)
 
 
+def thermal(age_s: float) -> ThermalSnapshot:
+    """A snapshot of the thermal page whose plot data does not change between steps."""
+    sample: dict[str, Any] = dict.fromkeys(f.name for f in fields(ThermalSample))
+    sample.update(
+        t_utc=1_800_000_000.0,
+        t0_source="fc_boot",
+        since_up_s=125.0,
+        air_temp_c=52.0,
+        air_temp_src="page",
+        radio_temp_c=61.0,
+        fc_hb_age_s=0.4,
+        fc_hb_count=1,
+        air_msg_age_s=0.6,
+        air_msg_count=3,
+        link_state="CONNECTED",
+        loss_after_pct=0.5,
+        fc_vcc_v=5.02,
+        batt_v=16.2,
+        armed="DISARMED",
+        dropout=False,
+        events=(),
+    )
+    x = (-3.0, -2.0, -1.0)
+    return ThermalSnapshot(
+        sample=ThermalSample(**sample),
+        sample_age_s=age_s,
+        plot=ThermalPlot(600.0, 1, {name: (x, (40.0, None, 41.0)) for name in SERIES}, ()),
+        run=RunView(True, "", "run.csv", 60.0, 60, None, ""),
+        page_ok=True,
+        page_detail="answering",
+    )
+
+
 def make_snapshot(
     cfg: LoadedConfig,
     *,
@@ -175,7 +215,13 @@ def make_snapshot(
         for name in CHECK_IDS
     )
     return EngineSnapshot(
-        replace(empty, **link), checks, True, {}, "test-host", telemetry=telemetry(0.4 + extra)
+        replace(empty, **link),
+        checks,
+        True,
+        {},
+        "test-host",
+        telemetry=telemetry(0.4 + extra),
+        thermal=thermal(0.5 + extra),
     )
 
 
@@ -202,7 +248,7 @@ def test_every_page_is_checked(window: MainWindow) -> None:
     assert len(page_titles(window)) >= 5
 
 
-@pytest.mark.parametrize("index", range(6))
+@pytest.mark.parametrize("index", range(7))
 def test_an_unchanged_snapshot_does_no_style_work(
     window: MainWindow, cfg: LoadedConfig, sheets: list[QWidget], index: int
 ) -> None:
@@ -221,7 +267,7 @@ def test_an_unchanged_snapshot_does_no_style_work(
     assert [type(w).__name__ for w in sheets] == [], "only the ages grew"
 
 
-@pytest.mark.parametrize("index", range(6))
+@pytest.mark.parametrize("index", range(7))
 def test_a_changed_state_is_still_shown(
     window: MainWindow, cfg: LoadedConfig, sheets: list[QWidget], index: int
 ) -> None:

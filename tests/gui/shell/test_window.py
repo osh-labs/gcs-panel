@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 from collections.abc import Callable, Iterator
+from dataclasses import fields as dataclass_fields
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,8 @@ from gcspanel.engine import (
     SetControlsActive,
     SetManual,
     SetNote,
+    StartRun,
+    StopRun,
 )
 from gcspanel.mavlink.types import (
     ArmedState,
@@ -56,6 +59,13 @@ from gcspanel.mavlink.types import (
 from gcspanel.monitor import LinkMonitor, Marker, StreamView
 from gcspanel.system.checks import CHECK_IDS, CheckResult, Status
 from gcspanel.system.readers import SystemReaders
+from gcspanel.thermal.types import (
+    SERIES,
+    RunView,
+    ThermalPlot,
+    ThermalSample,
+    ThermalSnapshot,
+)
 from gcspanel.wfb.client import ClientEvent, StatsClient
 from gcspanel.wfb.model import (
     AntennaEntry,
@@ -74,6 +84,7 @@ from gcspanel_app.pages.controls import NOT_AVAILABLE, ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.pages.telemetry import TelemetryPage
+from gcspanel_app.pages.thermal import ThermalPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow, PageSpec
 from gcspanel_app.shell.marker_sheet import SHEET_PX
@@ -81,7 +92,7 @@ from gcspanel_app.widgets import HoldButton
 
 PAGE_PX = 676  # height of the page at the minimum window size (plan ui-signal, Ref A)
 NAV_PX, STATUS_PX, FOOTER_PX = 56, 36, 32
-TITLES = ["Link", "Preflight", "Telemetry", "Controls", "Bench", "Settings"]
+TITLES = ["Link", "Preflight", "Telemetry", "Thermal", "Controls", "Bench", "Settings"]
 
 
 class SilentClient(StatsClient):
@@ -291,23 +302,26 @@ def assert_fits(window: QWidget) -> None:
             assert child.width() >= 48 and child.height() >= 48, child.text()
 
 
-def test_builds_with_five_pages_and_settings(window: MainWindow) -> None:
+def test_builds_with_six_pages_and_settings(window: MainWindow) -> None:
     window.show()
     # The titles stay in normal case; the navigation bar shows them in capitals.
     assert [button.text() for button in window.page_buttons.buttons()] == [
         "LINK",
         "PREFLIGHT",
         "TELEMETRY",
+        "THERMAL",
         "CONTROLS",
         "BENCH",
         "SETTINGS",
     ]
-    assert window.stack.count() == 6
+    assert window.stack.count() == 7
     assert isinstance(window.stack.currentWidget(), LinkPage)
     click(tab(window, "Preflight"))
     assert isinstance(window.stack.currentWidget(), PreflightPage)
     click(tab(window, "Telemetry"))
     assert isinstance(window.stack.currentWidget(), TelemetryPage)
+    click(tab(window, "Thermal"))
+    assert isinstance(window.stack.currentWidget(), ThermalPage)
     click(tab(window, "Controls"))
     assert isinstance(window.stack.currentWidget(), ControlsPage)
     click(tab(window, "Bench"))
@@ -558,8 +572,8 @@ def test_no_telemetry_page_or_badge_when_mavlink_is_disabled(
     window = build_window(replace(cfg, config=config), session)
     qtbot.addWidget(window)
     titles = [button.text() for button in window.page_buttons.buttons()]
-    assert titles == ["LINK", "PREFLIGHT", "CONTROLS", "BENCH", "SETTINGS"]
-    assert window.stack.count() == 5
+    assert titles == ["LINK", "PREFLIGHT", "THERMAL", "CONTROLS", "BENCH", "SETTINGS"]
+    assert window.stack.count() == 6
     window.apply(replace(snap(), telemetry=telemetry()))
     assert window.strip.armed_badge is None
 
@@ -1010,3 +1024,177 @@ def test_the_marker_sheet_goes_away_while_the_engine_is_silent(
     monkeypatch.setattr(window, "_since_snapshot", SilentFor(1.0))
     window.check_feed()
     assert window.marker_sheet.isHidden()
+
+
+# Thermal page
+
+
+def thermal_sample(**changes: Any) -> ThermalSample:
+    base: dict[str, Any] = dict.fromkeys(f.name for f in dataclass_fields(ThermalSample))
+    base.update(
+        t_utc=1_800_000_000.0,
+        t0_source="fc_boot",
+        since_up_s=125.0,
+        air_temp_c=52.0,
+        air_temp_src="page",
+        air_temp_page_c=52.0,
+        radio_temp_c=61.0,
+        fc_hb_age_s=0.4,
+        fc_hb_count=1,
+        air_msg_age_s=0.6,
+        air_msg_count=3,
+        link_state="CONNECTED",
+        loss_after_pct=0.5,
+        fc_vcc_v=5.02,
+        batt_v=16.2,
+        armed="DISARMED",
+        dropout=False,
+        events=(),
+    )
+    base.update(changes)
+    return ThermalSample(**base)
+
+
+def thermal(
+    air_temp_c: float = 52.0, age_s: float | None = 0.5, *, seq: int = 1, active: bool = False
+) -> ThermalSnapshot:
+    x = (-3.0, -2.0, -1.0)
+    series = {name: (x, (40.0, None, 41.0)) for name in SERIES}
+    return ThermalSnapshot(
+        sample=thermal_sample(air_temp_c=air_temp_c),
+        sample_age_s=age_s,
+        plot=ThermalPlot(window_s=600.0, data_seq=seq, series=series, dropouts=((-2.5, -1.5),)),
+        run=RunView(
+            active=active,
+            label="",
+            file=None,
+            elapsed_s=12.0 if active else None,
+            rows=12 if active else 0,
+            stats=None,
+            error="",
+        ),
+        page_ok=True,
+        page_detail="answering",
+    )
+
+
+def thermal_page(window: MainWindow) -> ThermalPage:
+    (page,) = (
+        window.stack.widget(n)
+        for n in range(window.stack.count())
+        if isinstance(window.stack.widget(n), ThermalPage)
+    )
+    assert isinstance(page, ThermalPage)
+    return page
+
+
+def shows_thermal(page: ThermalPage) -> str | None:
+    """The air temperature the page shows, or None while it shows no data."""
+    if page._unavailable.isVisibleTo(page):
+        return None
+    return page.cells["air_temp"].value_text()
+
+
+def test_the_thermal_page_follows_telemetry_and_is_connected_to_the_session(
+    window: MainWindow, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    posted: list[Command] = []
+    monkeypatch.setattr(session, "_post", posted.append)
+    window.show()
+    titles = [button.text() for button in window.page_buttons.buttons()]
+    assert titles.index("THERMAL") == titles.index("TELEMETRY") + 1
+    assert isinstance(window.stack.widget(2), TelemetryPage)
+    page = thermal_page(window)
+    page.startRequested.emit()
+    page.stopRequested.emit()
+    assert posted == [StartRun(), StopRun()]
+
+
+def test_no_thermal_page_when_thermal_is_disabled(
+    themed: None, qtbot: QtBot, cfg: LoadedConfig, session: Session, snap: MakeSnapshot
+) -> None:
+    config = replace(cfg.config, thermal=replace(cfg.config.thermal, enabled=False))
+    window = build_window(replace(cfg, config=config), session)
+    qtbot.addWidget(window)
+    titles = [button.text() for button in window.page_buttons.buttons()]
+    assert titles == ["LINK", "PREFLIGHT", "TELEMETRY", "CONTROLS", "BENCH", "SETTINGS"]
+    assert not any(
+        isinstance(window.stack.widget(n), ThermalPage) for n in range(window.stack.count())
+    )
+    window.apply(replace(snap(), thermal=thermal()))
+
+
+def test_a_thermal_snapshot_updates_the_page_only_while_it_is_in_view(
+    window: MainWindow, snap: MakeSnapshot
+) -> None:
+    window._feed_timer.stop()
+    open_page(window, "Link")
+    page = thermal_page(window)
+    window.apply(replace(snap(), thermal=thermal(50.0)))
+    assert shows_thermal(page) is None
+    window.apply(replace(snap(), thermal=thermal(51.0)))
+    open_page(window, "Thermal")
+    assert shows_thermal(page) == "51.0 °C"
+    window.apply(replace(snap(), thermal=thermal(53.0)))
+    assert shows_thermal(page) == "53.0 °C"
+    open_page(window, "Link")
+    window.apply(replace(snap(), thermal=thermal(54.0)))
+    assert shows_thermal(page) == "53.0 °C"
+
+
+def test_the_thermal_sample_ages_while_the_engine_is_silent(
+    window: MainWindow, snap: MakeSnapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window._feed_timer.stop()
+    silent = SilentFor(0.0)
+    monkeypatch.setattr(window, "_since_snapshot", silent)
+    open_page(window, "Thermal")
+    page = thermal_page(window)
+    seen: list[ThermalSnapshot | None] = []
+    show = page.apply_thermal
+
+    def apply(value: ThermalSnapshot | None) -> None:
+        seen.append(value)
+        show(value)
+
+    monkeypatch.setattr(page, "apply_thermal", apply)
+    window.apply(replace(snap(), thermal=thermal(age_s=0.5)))
+    silent.seconds = 2.0
+    window.check_feed()
+    assert seen[-1] is not None and seen[-1].sample_age_s == pytest.approx(2.5)
+    assert shows_thermal(page) == "52.0 °C"
+    silent.seconds = 3.5
+    window.check_feed()
+    assert seen[-1] is None
+    assert shows_thermal(page) is None
+    window.apply(replace(snap(), thermal=thermal()))
+    assert shows_thermal(page) == "52.0 °C"
+
+
+def test_engine_failure_leaves_no_thermal_value(
+    window: MainWindow, session: Session, snap: MakeSnapshot
+) -> None:
+    open_page(window, "Thermal")
+    window.apply(replace(snap(), thermal=thermal()))
+    page = thermal_page(window)
+    assert shows_thermal(page) == "52.0 °C"
+    session.failed.emit("RuntimeError")
+    assert shows_thermal(page) is None
+
+
+@pytest.mark.parametrize("active", [False, True])
+def test_the_thermal_page_fits_at_the_minimum_size(
+    window: MainWindow, cfg: LoadedConfig, snap: MakeSnapshot, active: bool
+) -> None:
+    ui = cfg.config.ui
+    window._feed_timer.stop()
+    window.resize(ui.min_width, ui.min_height)
+    window.show()
+    click(tab(window, "Thermal"))
+    value = telemetry(ArmedState.DISARMED)
+    window.apply(replace(snap(), telemetry=value, thermal=thermal(active=active)))
+    assert shows_thermal(thermal_page(window)) == "52.0 °C"
+    assert_fits(window)
+    last = window.page_buttons.buttons()[-1].geometry()
+    assert last.right() < window.mark_button.geometry().left()
+    assert (window.width(), window.height()) == (ui.min_width, ui.min_height)
