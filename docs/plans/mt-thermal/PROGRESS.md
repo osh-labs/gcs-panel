@@ -18,7 +18,7 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 | S1 | Configuration, types, rule tests | 1 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S1 | 04ced1e | 04ced1e | pass | 378 passed; R2 pass |
 | S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S2 | 3bb290d | 3bb290d | pass | 117 passed; R2 pass |
 | S3 | MAVLink simulator scenarios | 1 | opus | R1 | verified | claude/keen-davinci-bt3bgt--S3 | 12c96af | 12c96af | pass | 133 passed; R1 pass |
-| S4 | Sampler | 2 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S4 | 8fe0aca | 8fe0aca | pass | 107 passed; R2 running |
+| S4 | Sampler | 2 | opus | R2 | verified | claude/keen-davinci-bt3bgt--S4 | 8fe0aca | 8fe0aca | pass | 107 passed; R2 pass |
 | S5 | Run log and statistics | 2 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S5 | | | | |
 | S6 | Temperature page reader and simulated page | 2 | opus | R2 | merged | claude/keen-davinci-bt3bgt--S6 | 4026306 | 4026306 | pass | 122 passed; R2 running |
 | S7 | Thermal service | 3 | opus | R2 | todo | | | | | |
@@ -49,7 +49,8 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 ## Deferred
 
-- (none)
+1. thermal/sampler.py: `_clear_memory` should also reset the dropout state, so a run does not start with an unpaired `dropout_end` event; add a test (S4 review, minor)
+2. thermal/sampler.py: a NaN float should read as no value (S4 review, minor)
 
 ## Blocked
 
