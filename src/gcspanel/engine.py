@@ -411,9 +411,7 @@ class Engine:
             self._manual[check_id] = value
             self._monitor.record(lambda rec: rec.write_check(self._clock.utc(), check_id, value))
 
-    def _step_thermal(
-        self, link: LinkSnapshot, armed: ArmedView | None
-    ) -> ThermalSnapshot | None:
+    def _step_thermal(self, link: LinkSnapshot, armed: ArmedView | None) -> ThermalSnapshot | None:
         thermal = self._thermal
         if thermal is None:
             return None

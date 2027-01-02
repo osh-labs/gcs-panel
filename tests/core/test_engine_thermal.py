@@ -275,9 +275,7 @@ def test_build_engine_page(
 ) -> None:
     FakePage.made = []
     monkeypatch.setattr(engine_module, "TemperaturePage", FakePage)
-    engine = build_engine(
-        _offline(cfg, page_url=url), clock=fake_clock, record=False, demo=demo
-    )
+    engine = build_engine(_offline(cfg, page_url=url), clock=fake_clock, record=False, demo=demo)
     thermal = engine.step(0.0).thermal
     engine.close()
     assert thermal is not None
