@@ -4,6 +4,7 @@ temperature page on loopback. Tested against simulator."""
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -33,7 +34,8 @@ from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow
 
 GATE_POLL_S = 0.05
-MAX_PUMPS = 100
+PUMP_DEADLINE_S = 10.0  # wall-clock limit of pump_until, so that a slow runner is not a failure
+PUMP_PAUSE_S = 0.01  # lets the simulator thread run between pumps
 PAGE_SOC_C = 50
 PAGE_RADIO_C = 43
 PAGE_SOC_TEXT = "50.0 °C"
@@ -150,11 +152,12 @@ class Panel:
         return self.snaps[-1]
 
     def pump_until(self, done: Callable[[EngineSnapshot], bool], *, advance_s: float = 0.0) -> None:
-        for _ in range(MAX_PUMPS):
-            if done(self.pump()):
-                return
+        deadline = time.monotonic() + PUMP_DEADLINE_S
+        while not done(self.pump()):
+            if time.monotonic() > deadline:
+                raise AssertionError(f"not reached within {PUMP_DEADLINE_S} s")
             self.clock.advance(advance_s)
-        raise AssertionError("not reached")
+            time.sleep(PUMP_PAUSE_S)
 
     def connect(self) -> None:
         """Connect to the WFB simulator and take in one interval."""
