@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
@@ -120,14 +120,10 @@ def session(qtbot: QtBot, cfg: LoadedConfig, fake_clock: FakeClock) -> Iterator[
 
 
 @pytest.fixture
-def window(themed: None, qtbot: QtBot, cfg: LoadedConfig, session: Session) -> Iterator[MainWindow]:
+def window(themed: None, qtbot: QtBot, cfg: LoadedConfig, session: Session) -> MainWindow:
     window = build_window(cfg, session)
     qtbot.addWidget(window)
-    yield window
-    # qtbot closes the window and calls deleteLater, but no event loop runs between tests, so
-    # the deferred delete never happens. Each leaked window is then repolished by every later
-    # stylesheet change, and the file slows quadratically. Deliver the delete now.
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    return window
 
 
 type MakeSnapshot = Callable[..., EngineSnapshot]
