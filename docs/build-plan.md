@@ -326,7 +326,7 @@ None of these is assumed or required. Each would retire a risk early.
 | K4 | The flicker is shorter than the statistics interval and leaves no trace | Medium | Medium | State the limit in the UI and export |
 | KT1 | No temperature is recorded while the radio link is down | Stated in PRD 6.10. The last value before the loss is in the file, never repeated |
 | KT2 | A slow or silent page holds up the engine, and with it the armed state | Own thread; `poll` never waits; tests with a hanging server |
-| KT3 | The page reads add traffic to the radio link in flight | One small request every 2 s, off by default; open point OP1 (pending); stage 2 step 11 |
+| KT3 | The page reads add traffic to the radio link in flight | One small request every 2 s, off by default; OP1 (decided, see `docs/decisions.md`); stage 2 step 11 |
 | KT4 | The owner changes the script's answer | Tolerant parser: an unknown form gives blank values and "unreadable answer" |
 | KT5 | A run file or sheet with site details is committed | `CLAUDE.md` rules; run files live outside the repository; scanner |
 | KT6 | The simulator and the code share a misunderstanding of the forwarder or the page | Simulator written from the MAVLink definitions and the description of the page; stage 2 compares with the real unit |
