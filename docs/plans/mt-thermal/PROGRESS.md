@@ -7,7 +7,7 @@ Current wave: 6 of 6   Max parallel: 3
 
 ## Next step
 
-Owner review. The gui test group took 301 s here, against a 3 min budget and a 5 min CI job limit; decide before opening a pull request.
+Owner review. GUI group sped up (46 to 48 s here, parallel); CI time is unmeasured until a pull request is opened.
 
 Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree branches; only the integration branch is pushed.
 
@@ -69,6 +69,7 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - INT-1 (e1ebc31): deferred 1, 2, 6 applied, 5 in part. Left open: close() can write a zero-length stop interval, and a stop row repeats the last packet and loss values while the link is fresh (needs a signature change)
 - INT-3 (813383e): final integration, full suite and loopback check pass, no fixes
+- SPEED (ee3acb5, owner request): GUI group 314 s to 46-48 s, 677 tests, adds pytest-xdist to the gui group
 - INT-2 (d65a867): deferred 3 and 4 applied; 24 passed
 
 ## Decisions
