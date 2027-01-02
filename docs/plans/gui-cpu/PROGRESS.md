@@ -7,7 +7,7 @@ Current wave: 2 of 2   Max parallel: 3
 
 ## Next step
 
-S4 is in R2 review; integrator call INT-1 applies Deferred 1 and 2. Then final integration (PLAN.md section 5).
+S4 verified; integrator call INT-1 applies Deferred 1 and 2. Then final integration (PLAN.md section 5).
 
 ## Slices
 
@@ -16,7 +16,7 @@ S4 is in R2 review; integrator call INT-1 applies Deferred 1 and 2. Then final i
 | S1 | Skip unchanged style sheets, with the regression test | 1 | opus | R1 | verified | claude/gui-cpu-n5--S1 | 63be240 | 63be240 | pass | 249 passed; R1 pass |
 | S2 | Render pacing | 1 | opus | R2 | verified | claude/gui-cpu-n5--S2 | d9304ac | d9304ac | pass | O1 yes; 231 core, 166 GUI passed; R2 pass |
 | S3 | CPU probe tool and operator sheet | 2 | opus | R1 | verified | claude/gui-cpu-n5--S3 | af38b82 | af38b82 | pass | 104 core, 12 GUI passed, scan clean; R1 pass |
-| S4 | Update only the page in view | 2 | opus | R2 | merged | claude/gui-cpu-n5--S4 | 89ba7ef | 89ba7ef | pass | O2 yes; 175 GUI passed; R2 running |
+| S4 | Update only the page in view | 2 | opus | R2 | verified | claude/gui-cpu-n5--S4 | 89ba7ef | 89ba7ef | pass | O2 yes; 175 GUI passed; R2 pass |
 
 Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank.
 
@@ -35,7 +35,7 @@ Contract tests at the end of wave 1: `tests/gui/test_restyle.py` (S1), `tests/gu
 
 1. S3 review: `--page` ignores a False return from `show_page` (`settings` is listed but has no page). Make it a parser error. Apply after S4.
 2. S3 review: the operator sheet's header says the probe was tested against the simulator in a container; it was tested against a fake `/proc` tree. Reword.
-3. S2 review (older behavior): check whether a snapshot can reach the window after an engine failure and be drawn as live.
+3. S2 review (older behavior): check whether a snapshot can reach the window after an engine failure and be drawn as live. Closed by the S4 R2 review: it cannot (same-thread signal order; confirmed by reading). An optional `_failed` guard in `offer` is not applied.
 
 ## Blocked
 
