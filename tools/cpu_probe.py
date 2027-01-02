@@ -193,7 +193,7 @@ def main(
     parser = argparse.ArgumentParser(prog="cpu_probe", description="Read the panel's CPU use")
     parser.add_argument("--pid", type=int, help="the panel's process id; found when not given")
     parser.add_argument("--seconds", type=_positive, default=60.0, help="time to measure")
-    parser.add_argument("--limit", type=_positive, default=5.0, help="% of one core (N-5)")
+    parser.add_argument("--limit", type=_positive, default=5.0, help="%% of one core (N-5)")
     args = parser.parse_args(argv)
     ticks = hz if hz is not None else os.sysconf("SC_CLK_TCK")
     try:
