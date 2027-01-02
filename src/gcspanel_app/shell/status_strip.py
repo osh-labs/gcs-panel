@@ -14,6 +14,7 @@ from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
 from gcspanel_app.widgets import StateBadge
+from gcspanel_app.widgets.labels import set_sheet
 
 STATUS_PX = 36
 _GAP_PX = theme.SPACING_PX * 2
@@ -94,7 +95,7 @@ class StatusStrip(QWidget):
             (self.snr_label, f"SNR {_text(None if best is None else best.entry.snr_avg, 'dB')}"),
         ):
             label.setText(text)
-            label.setStyleSheet(f"color: {theme.TEXT_DIM if old else theme.TEXT};")
+            set_sheet(label, f"color: {theme.TEXT_DIM if old else theme.TEXT};")
         self.clock_label.setText(time.strftime("%H:%M:%S UTC", time.gmtime(link.t_utc)))
         self._show_armed(telemetry_of(snap))
         self._fit()

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
 
 from gcspanel_app import theme
 from gcspanel_app.widgets.badge import StateBadge
-from gcspanel_app.widgets.labels import ElidedLabel
+from gcspanel_app.widgets.labels import ElidedLabel, set_sheet
 
 BANNER_PX = 80
 MAX_LINES = 3
@@ -116,11 +116,12 @@ class Banner(QFrame):
             self._border = theme.YELLOW
         else:
             self._border = theme.BORDER
-        self.setStyleSheet(
+        set_sheet(
+            self,
             f"QFrame#banner {{ background: {theme.SURFACE}; border: 2px solid {self._border};"
             f" border-radius: {theme.RADIUS_PX}px; }}"
             f"QFrame#banner_notice {{ border: 2px solid {theme.ORANGE};"
-            f" border-radius: {theme.RADIUS_PX}px; }}"
+            f" border-radius: {theme.RADIUS_PX}px; }}",
         )
 
     def border_color(self) -> str:
