@@ -366,3 +366,80 @@ def test_at_most_16_readings_are_kept(sim: Sim) -> None:
     times = [r.t_mono for r in readings]
     assert times == sorted(times)
     assert page.poll() == []
+
+
+# --- faults that must not end the reader -----------------------------------------------------
+
+HUGE = "9" * 400
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f'{{"soc":{HUGE},"radio":-{HUGE}}}'.encode(),
+        f'{{"soc":{HUGE}.5,"radio":1{"0" * 400}e-398}}'.encode(),
+    ],
+)
+def test_parse_page_huge_numbers_give_no_value(body: bytes) -> None:
+    assert len(body) <= 1024
+    reading = parse_page(body, 5.0)
+    assert reading is not None
+    assert reading.soc_temp_c is None
+
+
+def test_parse_page_never_raises_for_a_body_of_the_wrong_type() -> None:
+    assert parse_page(object(), 5.0) is None  # type: ignore[arg-type]
+
+
+def _wait_for(condition: Callable[[], bool], timeout_s: float = 5.0) -> bool:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.01)
+    return condition()
+
+
+def test_the_reader_thread_survives_a_huge_number(sim: Sim) -> None:
+    srv, answers, hits = sim
+    answers[0] = f'{{"soc":{HUGE},"radio":{HUGE}}}'.encode()
+    page = TemperaturePage(srv.url, clock=SystemClock(), interval_s=0.02, timeout_s=TIMEOUT_S)
+    try:
+        page.poll()
+        assert _wait_for(lambda: hits[0] >= 2)
+        [first, *_] = page.poll()
+        assert (first.soc_temp_c, first.radio_temp_c) == (None, None)
+        answers[0] = page_body(46, 39)
+        assert _wait_for(lambda: any(r.soc_temp_c == 46.0 for r in page.poll()))
+        assert page.ok
+        assert page.detail == "answering"
+    finally:
+        page.close()
+
+
+def test_the_reader_thread_survives_any_fault() -> None:
+    calls: list[int] = []
+    answer: list[object] = [object()]
+
+    def fetch(url: str, timeout_s: float) -> bytes:
+        calls.append(1)
+        if isinstance(answer[0], BaseException):
+            raise answer[0]
+        return answer[0]  # type: ignore[return-value]
+
+    page = TemperaturePage(
+        URL, clock=SystemClock(), interval_s=0.02, timeout_s=TIMEOUT_S, fetch=fetch
+    )
+    try:
+        page.poll()
+        assert _wait_for(lambda: len(calls) >= 2 and page.detail == "unreadable answer")
+        assert not page.ok
+        answer[0] = RuntimeError(URL)
+        assert _wait_for(lambda: page.detail == "no answer")
+        assert not page.ok
+        assert "127.0.0.1" not in page.detail
+        answer[0] = page_body(50, 40)
+        assert _wait_for(lambda: page.ok and page.detail == "answering")
+        assert any(r.soc_temp_c == 50.0 for r in page.poll())
+    finally:
+        page.close()
