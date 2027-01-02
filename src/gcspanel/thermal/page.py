@@ -43,7 +43,7 @@ def _temperature(value: object) -> float | None:
 
 
 def parse_page(body: bytes, t_mono: float) -> PageReading | None:
-    """A reading from one answer, or `None` for an answer that is not a JSON object. Never raises."""
+    """A reading from one answer, or `None` when it is not a JSON object. Never raises."""
     try:
         data = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
@@ -182,9 +182,7 @@ class TemperaturePage:
         with self._lock:
             if self._closed or self._thread is not None:
                 return
-            self._thread = threading.Thread(
-                target=self._run, name="temperature-page", daemon=True
-            )
+            self._thread = threading.Thread(target=self._run, name="temperature-page", daemon=True)
         self._thread.start()
 
     def _run(self) -> None:
