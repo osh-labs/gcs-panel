@@ -33,6 +33,8 @@ from gcspanel.engine import (
     SetNote,
     SetPreflightActive,
     SetWindow,
+    StartRun,
+    StopRun,
 )
 from gcspanel.mavlink.listener import MavListener
 from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
@@ -40,6 +42,7 @@ from gcspanel.monitor import LinkSnapshot, Marker, PlotData, StreamView
 from gcspanel.sim.scenarios import settings_line
 from gcspanel.system.checks import CHECK_IDS, CheckResult
 from gcspanel.system.readers import CommandResult
+from gcspanel.thermal.types import SERIES, RunView, ThermalSnapshot
 from gcspanel.wfb.client import ClientEvent, Connected, Line, StatsClient
 from gcspanel.wfb.history import WindowStats
 
@@ -124,6 +127,7 @@ def test_snapshot_fields_and_types(engine: Engine, fake_clock: FakeClock) -> Non
         "telemetry",
         "controls",
         "bench",
+        "thermal",
     ]
     assert snapshot.telemetry is None
     assert snapshot.controls is None
@@ -317,3 +321,37 @@ def test_bench(tmp_path: Path, fake_clock: FakeClock, client: ScriptedClient) ->
     last = snapshot.bench.last
     assert last is not None and last.outcome is BenchOutcome.REFUSED
     assert RunBench(BenchOp.SET_CHANNEL, 165) == RunBench(BenchOp.SET_CHANNEL, value=165)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_thermal(
+    tmp_path: Path, fake_clock: FakeClock, client: ScriptedClient, enabled: bool
+) -> None:
+    cfg = load_config(env={"HOME": str(tmp_path)}, cwd=tmp_path).config
+    cfg = replace(cfg, thermal=replace(cfg.thermal, enabled=enabled))
+    engine = Engine(
+        cfg,
+        clock=fake_clock,
+        client=client,
+        recorder=None,
+        readers=NoReaders(),
+        run_dir=tmp_path / "runs",
+    )
+    first = engine.step().thermal
+    engine.post(StartRun("bench run"))
+    fake_clock.advance(1.0)
+    started = engine.step().thermal
+    engine.post(StopRun())
+    fake_clock.advance(1.0)
+    stopped = engine.step().thermal
+    engine.close()
+    if not enabled:
+        assert first is started is stopped is None
+        assert not (tmp_path / "runs").exists()
+        return
+    assert isinstance(first, ThermalSnapshot)
+    assert set(first.plot.series) == set(SERIES)
+    assert isinstance(first.run, RunView) and not first.run.active
+    assert started is not None and started.run.active
+    assert stopped is not None and not stopped.run.active
+    assert StartRun() == StartRun(label="") and StopRun() == StopRun()
