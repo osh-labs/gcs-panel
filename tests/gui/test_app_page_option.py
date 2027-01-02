@@ -10,6 +10,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
+import gcspanel_app.app as app_module
 from gcspanel_app.app import main
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.shell import MainWindow
@@ -52,3 +53,13 @@ def test_an_unknown_page_title_exits_with_2(home: Path, capsys: pytest.CaptureFi
         main(["--windowed", "--page", "nowhere", "--exit-after", "0.2"])
     assert raised.value.code == 2
     assert "unknown page" in capsys.readouterr().err
+
+
+def test_a_page_the_window_cannot_show_exits_with_2(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(app_module, "show_page", lambda window, title: False)
+    with pytest.raises(SystemExit) as raised:
+        main(["--windowed", "--page", "bench", "--exit-after", "0.2"])
+    assert raised.value.code == 2
+    assert "page 'bench' is not shown" in capsys.readouterr().err
