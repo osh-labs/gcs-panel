@@ -3,11 +3,11 @@
 Plan: docs/plans/mt-thermal/PLAN.md
 Integration branch: claude/keen-davinci-bt3bgt   Base: main (603d173)
 Updated: 2027-01-02 by planner (revised for main at 603d173 and owner decisions OT1 to OT8; branch claude/keen-davinci-bt3bgt)
-Current wave: 0 of 6   Max parallel: 3
+Current wave: 1 of 6   Max parallel: 3
 
 ## Next step
 
-Run preconditions P0 to P3 of PLAN.md section 1.1. Then dispatch S1, S2, S3 (wave 1).
+Wait for S1, S2, S3; merge, review, then dispatch wave 2.
 
 Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree branches; only the integration branch is pushed.
 
@@ -15,9 +15,9 @@ Slice branches are `claude/keen-davinci-bt3bgt--<ID>`. They are local worktree b
 
 | ID | Title | Wave | Model | Review | Status | Slice branch | Merge SHA | Tested SHA | Tests | Notes |
 |----|-------|------|-------|--------|--------|--------------|-----------|------------|-------|-------|
-| S1 | Configuration, types, rule tests | 1 | opus | R2 | todo | | | | | |
-| S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | todo | | | | | |
-| S3 | MAVLink simulator scenarios | 1 | opus | R1 | todo | | | | | |
+| S1 | Configuration, types, rule tests | 1 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S1 | | | | |
+| S2 | Plot panel: shaded spans; page icon | 1 | opus | R2 | dispatched | claude/keen-davinci-bt3bgt--S2 | | | | |
+| S3 | MAVLink simulator scenarios | 1 | opus | R1 | dispatched | claude/keen-davinci-bt3bgt--S3 | | | | |
 | S4 | Sampler | 2 | opus | R2 | todo | | | | | |
 | S5 | Run log and statistics | 2 | opus | R2 | todo | | | | | |
 | S6 | Temperature page reader and simulated page | 2 | opus | R2 | todo | | | | | |
@@ -67,4 +67,4 @@ Status: todo, dispatched, merged, verified, blocked. Tests: pass, fail, or blank
 
 - 2027-01-02 OT1 to OT8 decided; rows in `docs/decisions.md` (owner)
 - OP1 (read the temperature page over the radio link, also while armed) and OP2 (defer the overlay) in PLAN.md 1.4 are open; the build starts on their defaults (planner)
-- P3 base SHA: ______ (orchestrator)
+- P3 base SHA: 603d173. P0 to P2 pass (orchestrator)
