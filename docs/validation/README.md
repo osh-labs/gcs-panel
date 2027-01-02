@@ -10,6 +10,19 @@
 | `stage4-operator-sheet.md` | Draft checklist for the owner's check of the air unit bench page, M5 stage 4 |
 | `n5-cpu-operator-sheet.md` | Draft checklist for the owner's reading of the panel's CPU use, N-5 |
 
+The MT milestone has its own acceptance record, `docs/mt-acceptance.md`. Its hardware check is rows 10 to 13 of `stage2-operator-sheet.md`.
+
+## Thermal page
+
+The Thermal page shows the air unit's temperatures beside link health, with dropouts marked. `gcspanel thermal` starts, stops, and summarizes a run, and `gcspanel sim temperature` serves a simulated temperature page. Both are tested against simulator only. The panel reads the real page only when the owner sets its address in local configuration, for example:
+
+```toml
+[thermal]
+page_url = "<temperature-page-url>"
+```
+
+Use the owner's own value; never commit it. A run file is written outside the repository and stays in `docs/private/` until it is sanitized and the owner has approved it. In demo mode the panel reads no page.
+
 ## Demo mode
 
 `gcspanel-gui --demo` runs the Controls page and the Bench page against the fakes, behind a

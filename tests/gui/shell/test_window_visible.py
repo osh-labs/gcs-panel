@@ -36,6 +36,8 @@ from tests.gui.shell.test_window import (
     telemetry,
     telemetry_page,
     themed,
+    thermal,
+    thermal_page,
     window,
 )
 
@@ -205,3 +207,19 @@ def test_opening_a_page_draws_the_newest_snapshot(
     page = telemetry_page(window)
     assert not page._body.isHidden()
     assert page._live is not None and len(page._live.rows) == 3
+
+
+def test_opening_the_thermal_page_draws_the_newest_snapshot(
+    window: MainWindow, snap: MakeSnapshot, cfg: LoadedConfig
+) -> None:
+    open_page(window, "Link")
+    window.apply(replace(snap(), thermal=thermal(50.0)))
+    window.offer(replace(snap(), thermal=thermal(55.0, seq=2)))
+    assert window._pending or cfg.config.ui.render_interval_ms <= 0
+    page = thermal_page(window)
+    assert page._unavailable.isVisibleTo(page)
+    open_page(window, "Thermal")
+    assert not window._pending
+    assert not page._unavailable.isVisibleTo(page)
+    assert page.cells["air_temp"].value_text() == "55.0 °C"
+    assert page._data_seq == 2

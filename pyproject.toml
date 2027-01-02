@@ -17,7 +17,7 @@ gcspanel-gui = "gcspanel_app.app:main"
 
 [dependency-groups]
 dev = ["mypy", "pytest", "ruff"]
-gui = ["PySide6-Essentials==6.12.*", "pyqtgraph", "pytest-qt"]
+gui = ["PySide6-Essentials==6.12.*", "pyqtgraph", "pytest-qt", "pytest-xdist"]
 
 [tool.uv]
 default-groups = ["dev", "gui"]

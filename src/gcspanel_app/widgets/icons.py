@@ -34,6 +34,12 @@ ICONS: Mapping[str, tuple[str, ...]] = MappingProxyType(
             "M16 7 L20 7",
         ),
         "bench": ("M4 20 L20 20", "M6 20 L6 12 L18 12 L18 20", "M9 12 L9 6 L15 6 L15 12"),
+        "thermal": (
+            "M10 14 L10 5 A2 2 0 0 1 14 5 L14 14 A4 4 0 1 1 10 14 Z",
+            "M12 17 L12 9",
+            "M17 6 L19 6",
+            "M17 10 L19 10",
+        ),
         "settings": ("M4 7 L20 7", "M4 17 L20 17", "M9 4 L9 10", "M15 14 L15 20"),
         # Actions.
         "mark": ("M6 21 L6 3", "M6 4 L18 4 L15 8 L18 12 L6 12"),

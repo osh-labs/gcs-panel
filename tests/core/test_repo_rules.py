@@ -33,8 +33,12 @@ WRITE_ALLOWED = (
     "gcspanel/recorder.py",
     "gcspanel/mavlink/armed.py",
     "gcspanel/control/actionlog.py",
+    "gcspanel/thermal/runlog.py",
     SIM,
 )
+# The send rule does not see an HTTP client, so the HTTP modules have their own rule.
+HTTP_ALLOWED = ("gcspanel/thermal/page.py", SIM)
+HTTP_MODULES = ("http.client", "http.server", "urllib.request", "socketserver")
 
 # The root helper runs alone under the system Python, so it uses only these modules.
 HELPER = "gcspanel/control/helper.py"
@@ -175,6 +179,29 @@ def reaches_network_or_mavlink(tree: ast.Module) -> Iterator[int]:
     yield from module_imports(tree, {"socket", "pymavlink"})
 
 
+def uses_http(tree: ast.Module) -> Iterator[int]:
+    """Imports of an HTTP module in any form, including `__import__` and `import_module`."""
+
+    def is_http(name: str) -> bool:
+        return any(f"{name}.".startswith(f"{module}.") for module in HTTP_MODULES)
+
+    for line, _, full in imported_names(tree):
+        if is_http(full):
+            yield line
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and node.args:
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            first = node.args[0]
+            if (
+                name in {"__import__", "import_module"}
+                and isinstance(first, ast.Constant)
+                and isinstance(first.value, str)
+                and is_http(first.value)
+            ):
+                yield node.lineno
+
+
 def gui_reaches_privileged(tree: ast.Module) -> Iterator[int]:
     for line, _, full in imported_names(tree):
         if any(f"{full}.".startswith(f"{module}.") for module in GUI_FORBIDDEN):
@@ -218,6 +245,10 @@ def test_only_simulators_send_on_sockets() -> None:
 
 def test_files_are_written_only_by_listed_modules() -> None:
     assert violations(writes_file, WRITE_ALLOWED) == []
+
+
+def test_http_modules_are_imported_only_by_listed_modules() -> None:
+    assert violations(uses_http, HTTP_ALLOWED) == []
 
 
 def test_gui_does_not_reach_sockets_processes_or_pymavlink() -> None:
@@ -313,6 +344,17 @@ def test_every_core_module_imports_without_qt() -> None:
         (writes_file, "import os\nos.replace(a, b)"),
         (writes_file, "from os import remove\nremove(a)"),
         (writes_file, "import shutil"),
+        (uses_http, "import http.client"),
+        (uses_http, "import http.server as s"),
+        (uses_http, "from http import client"),
+        (uses_http, "from http.client import HTTPConnection"),
+        (uses_http, "def f():\n    from urllib import request"),
+        (uses_http, "import urllib.request"),
+        (uses_http, "from urllib.request import urlopen"),
+        (uses_http, "import socketserver"),
+        (uses_http, "from socketserver import TCPServer"),
+        (uses_http, "__import__('http.client')"),
+        (uses_http, "import importlib\nimportlib.import_module('urllib.request')"),
         (gui_reaches_system, "from socket import socket"),
         (gui_reaches_system, "import pymavlink.dialects"),
         (reaches_network_or_mavlink, "import socket"),
@@ -338,6 +380,9 @@ def test_rule_catches(rule: Rule, source: str) -> None:
         (writes_file, "open('f')\nopen('f', 'rb')\npath.open()\npath.open('rb')"),
         (writes_file, "'a'.replace('a', 'b')"),
         (writes_file, "dialog.open(slot)"),
+        (uses_http, "from http import HTTPStatus\nimport http.cookies"),
+        (uses_http, "from urllib.parse import urlsplit\nimport urllib.error"),
+        (uses_http, "import socket\nimport_module('json')"),
         (gui_reaches_privileged, "from gcspanel.control.types import X"),
         (helper_imports_other, "import os, re\nfrom collections.abc import Mapping"),
     ],

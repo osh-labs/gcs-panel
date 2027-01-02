@@ -18,11 +18,13 @@ from gcspanel_app.pages.controls import ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.pages.telemetry import TelemetryPage
+from gcspanel_app.pages.thermal import ThermalPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell import MainWindow, PageSpec
 
-# Every page title the window can have; Telemetry only when MAVLink is on.
-PAGE_TITLES = ("Link", "Preflight", "Telemetry", "Controls", "Bench", "Settings")
+# Every page title the window can have; Telemetry only when MAVLink is on, Thermal only when
+# thermal is on.
+PAGE_TITLES = ("Link", "Preflight", "Telemetry", "Thermal", "Controls", "Bench", "Settings")
 
 
 def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
@@ -32,6 +34,10 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     pages = [PageSpec("Link", link), PageSpec("Preflight", preflight)]
     if cfg.config.mavlink.enabled:
         pages.append(PageSpec("Telemetry", TelemetryPage(cfg.config)))
+    thermal: ThermalPage | None = None
+    if cfg.config.thermal.enabled:
+        thermal = ThermalPage(cfg.config)
+        pages.append(PageSpec("Thermal", thermal))
     controls = ControlsPage(cfg.config)
     pages.append(PageSpec("Controls", controls))
     bench = BenchPage(cfg.config)
@@ -52,6 +58,9 @@ def build_window(cfg: LoadedConfig, session: Session) -> MainWindow:
     bench.restoreRequested.connect(session.bench_restore)
     bench.propsToggled.connect(lambda value: session.set_manual("props_off", value))
     bench.activeChanged.connect(session.set_bench_active)
+    if thermal is not None:
+        thermal.startRequested.connect(session.start_run)
+        thermal.stopRequested.connect(session.stop_run)
 
     # The name of the current session file is known from the first snapshot on.
     link.export_button.setEnabled(False)

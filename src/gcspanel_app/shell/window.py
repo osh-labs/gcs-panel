@@ -22,6 +22,7 @@ from gcspanel.control.types import ControlsSnapshot
 from gcspanel.engine import EngineSnapshot
 from gcspanel.mavlink.types import ArmedState, TelemetrySnapshot
 from gcspanel.monitor import StreamView
+from gcspanel.thermal.types import ThermalSnapshot
 from gcspanel.wfb.model import RxState
 from gcspanel_app import theme
 from gcspanel_app.pages.bench import BenchPage
@@ -29,6 +30,7 @@ from gcspanel_app.pages.controls import ControlsPage
 from gcspanel_app.pages.link import LinkPage
 from gcspanel_app.pages.preflight import PreflightPage
 from gcspanel_app.pages.telemetry import TelemetryPage
+from gcspanel_app.pages.thermal import ThermalPage
 from gcspanel_app.session import Session
 from gcspanel_app.shell.export_dialog import ExportDialog
 from gcspanel_app.shell.footer import Footer
@@ -263,6 +265,8 @@ class MainWindow(QMainWindow):
             page.apply_controls(snap.controls, armed)
         elif isinstance(page, BenchPage):
             page.apply_bench(snap.bench, armed)
+        elif isinstance(page, ThermalPage):
+            page.apply_thermal(snap.thermal)
 
     def _aged(self, snap: EngineSnapshot, silent_s: float) -> EngineSnapshot:
         """The snapshot as it looks `silent_s` later. After a failure everything is stale."""
@@ -311,7 +315,14 @@ class MainWindow(QMainWindow):
             bench=None
             if snap.bench is None or expired(None, self._stale_after_s)
             else self._aged_bench(snap.bench, silent_s),
+            thermal=None
+            if snap.thermal is None or expired(None, self._stale_after_s)
+            else self._aged_thermal(snap.thermal, silent_s),
         )
+
+    def _aged_thermal(self, thermal: ThermalSnapshot, silent_s: float) -> ThermalSnapshot:
+        age_s = thermal.sample_age_s
+        return replace(thermal, sample_age_s=None if age_s is None else age_s + silent_s)
 
     def _aged_bench(self, bench: BenchSnapshot, silent_s: float) -> BenchSnapshot:
         files_age_s = None if bench.files_age_s is None else bench.files_age_s + silent_s
