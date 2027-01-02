@@ -7,7 +7,7 @@ Current wave: 2 of 2   Max parallel: 3
 
 ## Next step
 
-Final integration (PLAN.md section 5) is running.
+Plan complete. Owner review: run docs/validation/n5-cpu-operator-sheet.md on the ground station. No PR until the owner asks.
 
 ## Slices
 
@@ -26,9 +26,9 @@ Contract tests at the end of wave 1: `tests/gui/test_restyle.py` (S1), `tests/gu
 
 - [x] All slices merged
 - [x] Deferred items applied
-- [ ] Full suite run: SHA ______ result ______
-- [ ] Container reading with `tools/cpu_probe.py` (tested against simulator): Preflight ______ Link ______
-- [ ] Stopped for owner review; N-5 is measured by the owner on the ground station
+- [x] Full suite run: SHA bdb1b90 result pass (all 6 stages of tools/check.sh; the --help fix 2a38b9d came after, and test_cpu_probe passed at 19458dd)
+- [x] Container reading with `tools/cpu_probe.py` (tested against simulator): Preflight 3.7 % Link 3.5 % (offscreen container, unprivileged user; not evidence for N-5)
+- [x] Stopped for owner review; N-5 is measured by the owner on the ground station
 - [ ] PR opened or updated
 
 ## Deferred
@@ -42,6 +42,8 @@ Contract tests at the end of wave 1: `tests/gui/test_restyle.py` (S1), `tests/gu
 ## Flaky
 
 ## Integrator log
+
+- INT-2 (final): full suite pass; fixed `cpu_probe.py --help` (2a38b9d, merged at 19458dd). Ran the simulator on port 18517, because it refuses 8103.
 
 - INT-1: applied Deferred 1 and 2 (f71f16c, pushed straight to the integration branch), merged at 5ed8b21; 3 passed.
 
