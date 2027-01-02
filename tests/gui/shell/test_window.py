@@ -241,6 +241,12 @@ def click(button: QWidget) -> None:
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 
 
+def open_page(window: MainWindow, title: str) -> None:
+    """A snapshot updates the page in view only (plan gui-cpu O2)."""
+    window.show()
+    click(tab(window, title))
+
+
 def spy_streams(
     window: MainWindow, monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[], list[tuple[str, str]]]:
@@ -333,6 +339,7 @@ def test_the_window_has_a_controls_page_connected_to_the_session(
 
 
 def test_a_snapshot_with_controls_reaches_the_page(window: MainWindow, snap: MakeSnapshot) -> None:
+    open_page(window, "Controls")
     page = controls_page(window)
     assert page._unavailable.text() == NOT_AVAILABLE
     assert not offers_controls(page)
@@ -352,6 +359,7 @@ def test_the_ground_view_ages_while_the_engine_is_silent(
     window._feed_timer.stop()
     silent = SilentFor(0.0)
     monkeypatch.setattr(window, "_since_snapshot", silent)
+    open_page(window, "Controls")
     page = controls_page(window)
     value = telemetry(ArmedState.DISARMED)
     window.apply(replace(snap(), telemetry=value, controls=controls(value.armed, 1.2)))
@@ -374,6 +382,7 @@ def test_the_ground_view_ages_while_the_engine_is_silent(
 def test_engine_failure_leaves_no_control(
     window: MainWindow, session: Session, snap: MakeSnapshot
 ) -> None:
+    open_page(window, "Controls")
     value = telemetry(ArmedState.DISARMED)
     window.apply(replace(snap(), telemetry=value, controls=controls(value.armed)))
     page = controls_page(window)
@@ -460,6 +469,7 @@ def test_the_bench_page_follows_controls_and_is_connected_to_the_session(
 def test_a_snapshot_with_bench_data_reaches_the_page(
     window: MainWindow, snap: MakeSnapshot
 ) -> None:
+    open_page(window, "Bench")
     page = bench_page(window)
     assert page._unavailable.text() == bench_module.NOT_AVAILABLE
     value = telemetry(ArmedState.DISARMED)
@@ -479,6 +489,7 @@ def test_the_air_files_age_while_the_engine_is_silent(
     window._feed_timer.stop()
     silent = SilentFor(0.0)
     monkeypatch.setattr(window, "_since_snapshot", silent)
+    open_page(window, "Bench")
     page = bench_page(window)
     value = telemetry(ArmedState.DISARMED)
     window.apply(replace(snap(), telemetry=value, bench=bench(1.5, 1.0)))
@@ -501,6 +512,7 @@ def test_the_air_files_age_while_the_engine_is_silent(
 def test_engine_failure_leaves_no_bench_data(
     window: MainWindow, session: Session, snap: MakeSnapshot
 ) -> None:
+    open_page(window, "Bench")
     window.apply(replace(snap(), telemetry=telemetry(ArmedState.DISARMED), bench=bench()))
     page = bench_page(window)
     assert page._bench is not None
@@ -568,6 +580,7 @@ def test_armed_badge(
     window: MainWindow, snap: MakeSnapshot, value: Any, shown: tuple[str, str]
 ) -> None:
     assert armed_badge(window) == ("UNKNOWN", "no telemetry")
+    open_page(window, "Telemetry")
     window.apply(replace(snap(), telemetry=value))
     assert armed_badge(window) == shown
     unavailable = not isinstance(value, TelemetrySnapshot)
@@ -708,6 +721,7 @@ def test_engine_failure_makes_the_whole_display_stale(
     link, preflight = window.stack.widget(0), window.stack.widget(1)
     assert isinstance(link, LinkPage) and isinstance(preflight, PreflightPage)
     assert link.session_label.text().endswith("s old")
+    open_page(window, "Preflight")  # opened after the failure, it shows no live value
     assert {row.badge.state_text() for row in preflight.rows.values()} == {"STALE"}
 
 
@@ -738,6 +752,7 @@ def test_values_age_while_the_engine_is_silent(
     silent = SilentFor(0.0)
     monkeypatch.setattr(window, "_since_snapshot", silent)
     stream_texts = spy_streams(window, monkeypatch)
+    open_page(window, "Preflight")
     preflight = window.stack.widget(1)
     assert isinstance(preflight, PreflightPage)
     streams = (stream("video rx", age_s=2.9), stream("tunnel rx", age_s=1.0))
@@ -771,6 +786,7 @@ def test_telemetry_ages_while_the_engine_is_silent(
     window._feed_timer.stop()
     silent = SilentFor(0.0)
     monkeypatch.setattr(window, "_since_snapshot", silent)
+    open_page(window, "Telemetry")
     page = telemetry_page(window)
 
     def after(seconds: float) -> tuple[str, str]:
@@ -794,6 +810,7 @@ def test_telemetry_ages_while_the_engine_is_silent(
 def test_engine_failure_leaves_no_armed_state(
     window: MainWindow, session: Session, snap: MakeSnapshot
 ) -> None:
+    open_page(window, "Telemetry")
     window.apply(replace(snap(), telemetry=telemetry(ArmedState.DISARMED)))
     session.failed.emit("RuntimeError")
     assert armed_badge(window) == ("UNKNOWN", "no telemetry")
