@@ -83,7 +83,7 @@ EMPTY = replace(
     fc_hb_count=0,
     air_msg_count=0,
     events=(),
-    **dict.fromkeys(OPTIONAL),
+    **dict.fromkeys(OPTIONAL),  # type: ignore[arg-type]
 )
 
 
