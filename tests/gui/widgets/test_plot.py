@@ -329,3 +329,63 @@ def test_panel_without_reference_is_freed_at_once(qtbot: QtBot) -> None:
     assert ref() is None
     other.set_window(60)
     QApplication.processEvents()
+
+
+def test_spans_shown_and_cleared(panel: PlotPanel) -> None:
+    panel.set_spans([(-40.0, -30.0), (-10.0, -5.0)])
+    assert panel.span_count() == 2
+    shown = [region for region in panel._span_pool if region.isVisible()]
+    assert sorted(region.getRegion() for region in shown) == [(-40.0, -30.0), (-10.0, -5.0)]
+    panel.set_spans([])
+    assert panel.span_count() == 0
+    assert not any(region.isVisible() for region in panel._span_pool)
+
+
+def test_span_of_zero_length_is_allowed(panel: PlotPanel) -> None:
+    panel.set_spans([(-3.0, -3.0)])
+    assert panel.span_count() == 1
+
+
+@pytest.mark.parametrize(
+    "bad", [(-5.0, -10.0), (float("nan"), 0.0), (-1.0, float("inf"))]
+)
+def test_bad_span_is_refused(panel: PlotPanel, bad: tuple[float, float]) -> None:
+    panel.set_spans([(-20.0, -15.0)])
+    with pytest.raises(ValueError):
+        panel.set_spans([(-2.0, -1.0), bad])
+    assert panel.span_count() == 1
+
+
+def test_spans_sit_behind_series(panel: PlotPanel) -> None:
+    panel.set_series("a", [-2, -1, 0], [1, 2, 3], label="A", style_index=0)
+    panel.set_spans([(-2.0, -1.0)])
+    region = panel._span_pool[0]
+    assert region.zValue() < panel._series["a"].line.zValue()
+    assert region.brush.color().alpha() < 128
+
+
+def test_spans_do_not_change_ranges(panel: PlotPanel) -> None:
+    panel.set_series("a", [-20, -10, 0], [1, 5, 3], label="A", style_index=0)
+    x_before, y_before = panel.x_range(), panel.y_range()
+    panel.set_spans([(-1000.0, 500.0), (-30.0, -20.0)])
+    assert panel.x_range() == x_before
+    assert panel.y_range() == y_before
+
+
+def test_spans_replaced_many_times(qtbot: QtBot) -> None:
+    """Replacing spans while the plot paints reuses items, with and without a strip."""
+    panels = [strip(qtbot, 150), PlotPanel("Temp", "C")]
+    qtbot.addWidget(panels[1])
+    panels[1].show()
+    for panel in panels:
+        largest = 0
+        for i in range(100):
+            count = (i * 3) % 7
+            largest = max(largest, count)
+            panel.set_spans([(-20.0 * (k + 1) - i % 5, -20.0 * k - i % 5) for k in range(count)])
+            if i % 10 == 0:
+                assert not panel.grab().isNull()
+            assert panel.span_count() == count
+            shown = [region for region in panel._span_pool if region.isVisible()]
+            assert len(shown) == count
+        assert len(panel._span_pool) <= largest

@@ -33,6 +33,10 @@ _X_TICKS = 5
 _HEADROOM = 1.05
 # Extra room below and above the y range, so that a line at 0 is not cut in half.
 _Y_PADDING = 0.03
+# Opacity of a shaded span: low, so that the series and the grid stay readable through it.
+_SPAN_ALPHA = 56
+# Behind the series, the grid, and the marker lines.
+_SPAN_Z = -20
 
 
 class _Axis(pg.AxisItem):  # type: ignore[misc]  # pyqtgraph has no types
@@ -116,6 +120,9 @@ class PlotPanel(QWidget):
         # reference cycle between linked panels (fixed with weak references) gave the same crash.
         self._marker_pool: list[Any] = []
         self._marker_labels: dict[int, str] = {}
+        # Spans are pooled as marker lines are, for the same reason.
+        self._span_pool: list[Any] = []
+        self._span_shown = 0
         self._window = 300.0
         self._y_fixed: tuple[float, float] | None = None
         self._y_floor = 1.0
@@ -266,6 +273,31 @@ class PlotPanel(QWidget):
                 marker.flag.setText(self._flag_text(marker.number), color=theme.MARKER)
         self._place_flags()
 
+    def set_spans(self, spans: Sequence[tuple[float, float]]) -> None:
+        """Show the given (start, end) x ranges as shaded bands, and no others.
+
+        Bands sit behind the series and do not change the y range. Raises ValueError, and
+        changes nothing, when a start is after its end or a value is not finite.
+        """
+        checked = [(float(start), float(end)) for start, end in spans]
+        for start, end in checked:
+            if not (math.isfinite(start) and math.isfinite(end)):
+                raise ValueError("span ends must be finite")
+            if start > end:
+                raise ValueError("span start must not be after its end")
+        while len(self._span_pool) < len(checked):
+            self._span_pool.append(self._create_span())
+        for (start, end), region in zip(checked, self._span_pool, strict=False):
+            region.setRegion((start, end))
+            region.show()
+        for region in self._span_pool[len(checked) :]:
+            region.hide()
+        self._span_shown = len(checked)
+
+    def span_count(self) -> int:
+        """Number of bands shown."""
+        return self._span_shown
+
     def set_window(self, seconds: float) -> None:
         """Show the last seconds, on this panel and on every linked one."""
         if not (math.isfinite(seconds) and seconds > 0):
@@ -358,6 +390,30 @@ class PlotPanel(QWidget):
             line.label = flag
         self._left.addItem(line, ignoreBounds=True)
         return line
+
+    def _create_span(self) -> Any:
+        color = QColor(theme.RED)
+        color.setAlpha(_SPAN_ALPHA)
+        brush = pg.mkBrush(color)
+        no_pen = pg.mkPen(None)
+        region = pg.LinearRegionItem(
+            values=(0.0, 0.0),
+            orientation="vertical",
+            movable=False,
+            brush=brush,
+            hoverBrush=brush,
+            pen=no_pen,
+            hoverPen=no_pen,
+        )
+        region.setAcceptHoverEvents(False)
+        region.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        for line in region.lines:
+            line.setAcceptHoverEvents(False)
+            line.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        region.setZValue(_SPAN_Z)
+        region.hide()
+        self._left.addItem(region, ignoreBounds=True)
+        return region
 
     def _flag_text(self, number: int) -> str:
         return self._marker_labels.get(number) or f"M{number:02d}"
