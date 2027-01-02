@@ -274,7 +274,7 @@ Embedded video, a second (thermal) stream, and installer scripts. Owner decision
 
 ### 6.10 MT: air-unit temperature log
 
-Requirements [PROPOSED]. MT is built before M5 stage 2 and is accepted against the simulator only (`docs/mt-acceptance.md`). Its open points OP1 (may the panel read the temperature page while armed; pending, default is one small read every 2 s only when the address is set locally) and OP2 (overlay of saved runs; pending, default is to defer) are not decided.
+Requirements [PROPOSED]. MT is built before M5 stage 2 and is accepted against the simulator only (`docs/mt-acceptance.md`). Its points OP1 (the panel reads the temperature page over the radio link, one small read every 2 s, also while armed, only when the address is set locally) and OP2 (overlay of saved runs is deferred with the thermal tests) are decided by the owner; see `docs/decisions.md`.
 
 | ID | Requirement | Pri |
 |---|---|---|

@@ -317,6 +317,8 @@ def _details(sample: ThermalSample | None) -> dict[str, str]:
     else:
         heartbeat = f"{sample.fc_hb_count} in last sample"
     servo = "" if sample.fc_vservo_v is None else f"servo {volts_text(sample.fc_vservo_v)}"
+    battery = "no value" if sample.batt_v is None else "flight controller"
+    loss = "no value" if sample.loss_after_pct is None else (sample.link_state or "no link")
     return {
         "air_temp": _TEMP_SOURCE_TEXT.get(sample.air_temp_src, sample.air_temp_src),
         "radio_temp": "from temperature page" if sample.radio_temp_c is not None else "no value",
@@ -324,6 +326,6 @@ def _details(sample: ThermalSample | None) -> dict[str, str]:
         "fc_hb": heartbeat,
         "air_msg": f"{sample.air_msg_count} in last sample",
         "vcc": servo,
-        "battery": "flight controller",
-        "loss": sample.link_state or "no link",
+        "battery": battery,
+        "loss": loss,
     }

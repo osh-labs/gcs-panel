@@ -9,7 +9,7 @@ Base: `main` at `603d173`. This milestone uses the M1 and M2 code and the appear
 - Purpose: record the air unit's temperatures beside link health, in one CSV per run, and show them live, so that a later telemetry dropout can be set against heat, supply voltage, and radio state.
 - 13 slices in 6 waves, then one final integration. It adds one core package (`gcspanel.thermal`), three MAVLink simulator scenarios, one simulated temperature page, one GUI page, and one CLI command group.
 - The temperature comes from a script that the owner already runs on the air unit. It is not on the MAVLink stream: the script answers HTTP requests over the radio link's tunnel, and a QGroundControl panel reads it every 2 s. This panel reads the same answer (Ref T-E). Nothing new runs on the air unit, so the script, file feed, and merge command of the earlier plan are gone.
-- That read is the first connection the panel opens to the air unit outside the locked bench page. It happens only when the owner sets the address in local configuration (open point OP1).
+- That read is the first connection the panel opens to the air unit outside the locked bench page. It happens only when the owner sets the address in local configuration (OP1, decided (a) by the owner).
 - Monitoring only: no MAVLink transmit, no process, no change of any setting, no warning limit.
 - Not in this build, by owner decision: thermal test runs, the cooling comparison, its labels, and its acceptance. Accepted as "tested against simulator"; the hardware check is part of M5 stage 2.
 
@@ -60,14 +60,14 @@ Decided by the owner on 2027-01-02 and recorded in `docs/decisions.md`.
 | OT7 | Extra flight-controller columns | Its IMU temperature, processor temperature, and processor supply voltage, when it reports them |
 | OT8 | Run files | Stay in the data directory, outside the repository. One becomes a fixture only after sanitizing and owner approval |
 
-### 1.4 Open points
+### 1.4 Open points (decided)
 
-The build may start on the defaults.
+Both points were decided by the owner on 2027-01-02 as option (a); see the OP1 and OP2 rows in `docs/decisions.md`.
 
-| # | Question | Options | Default used |
+| # | Question | Options | Decision |
 |---|---|---|---|
-| OP1 | The panel must open a connection to read the temperature page. May it, including while the vehicle is armed? | (a) Yes, one small read every 2 s, as the QGroundControl panel does, only when the address is set locally. (b) Only while DISARMED. (c) No; use the MAVLink temperature alone, if the forwarder sends it | (a). The tracked default has no address, so nothing connects until the owner sets one. (b) is a small later change in S7; (c) is the state without an address |
-| OP2 | Overlay and comparison of saved runs | (a) Defer with the thermal tests. (b) Build now, about three more slices | (a). Run files hold every column an overlay needs, so it can be added later without losing data |
+| OP1 | The panel must open a connection to read the temperature page. May it, including while the vehicle is armed? | (a) Yes, one small read every 2 s, as the QGroundControl panel does, only when the address is set locally. (b) Only while DISARMED. (c) No; use the MAVLink temperature alone, if the forwarder sends it | (a), decided by the owner. The tracked default has no address, so nothing connects until the owner sets one. (b) is a small later change in S7; (c) is the state without an address |
+| OP2 | Overlay and comparison of saved runs | (a) Defer with the thermal tests. (b) Build now, about three more slices | (a), decided by the owner. Run files hold every column an overlay needs, so it can be added later without losing data |
 
 ### 1.5 Things a slice must not do
 

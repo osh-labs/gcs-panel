@@ -142,6 +142,19 @@ def test_source_text(page: ThermalPage, source: str, text: str) -> None:
     assert page.details["air_temp"].full_text == text
 
 
+def test_blank_battery_and_loss_show_no_value_detail(page: ThermalPage) -> None:
+    page.apply_thermal(snap(sample(batt_v=None, loss_after_pct=None)))
+    assert page.cells["battery"].value_text() == theme.NO_VALUE
+    assert page.cells["loss"].value_text() == theme.NO_VALUE
+    assert page.details["battery"].full_text == "no value"
+    assert page.details["loss"].full_text == "no value"
+
+
+def test_battery_detail_names_source_when_set(page: ThermalPage) -> None:
+    page.apply_thermal(snap())
+    assert page.details["battery"].full_text == "flight controller"
+
+
 @pytest.mark.parametrize("dropout", [None, False, True])
 def test_dropout_only_when_true(page: ThermalPage, dropout: bool | None) -> None:
     page.apply_thermal(snap(sample(dropout=dropout)))
