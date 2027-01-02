@@ -10,7 +10,7 @@ os.environ["PYQTGRAPH_QT_LIB"] = "PySide6"
 
 import pytest  # noqa: E402
 from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMainWindow  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +41,18 @@ def pytest_runtest_teardown(item: pytest.Item) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _delete_closed_widgets(qapp: QApplication) -> Iterator[None]:
-    """Delete the widgets that a fixture teardown gave to deleteLater."""
+def _delete_left_widgets(qapp: QApplication) -> Iterator[None]:
+    """Delete every main window that is still alive after a test.
+
+    A test that calls `main()` leaves the whole main window behind, because nothing deletes it
+    when the event loop ends. A fixture teardown can also give a widget to deleteLater. Every
+    window left alive is repolished by each later change of the application style or style
+    sheet, so a few of them slowed every test after them.
+    """
     yield
+    # Only main windows: pyqtgraph owns the other top-level widgets, and deletes them itself.
+    for widget in QApplication.topLevelWidgets():
+        if isinstance(widget, QMainWindow):
+            widget.close()
+            widget.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
