@@ -7,6 +7,7 @@ always a parameter, so the same inputs give the same rows.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -30,11 +31,13 @@ class _Held:
 
 
 def _number(fields: Mapping[str, object], key: str) -> float | None:
-    """Return a numeric field as a float, or None when it is missing or not a number."""
+    """Return a numeric field as a float, or None when it is missing, not a number, or not finite
+    (NaN or infinity, which a float field can carry)."""
     raw = fields.get(key)
     if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    return float(raw)
+    value = float(raw)
+    return value if math.isfinite(value) else None
 
 
 def _temp(raw: float | None) -> float | None:
@@ -58,7 +61,6 @@ class ThermalSampler:
         self._air = (thermal.air_sysid, thermal.air_compid)
         self._held: dict[str, _Held] = {}
         self._events: list[str] = []
-        self._dropout: bool | None = None
         self._in_run = False
         self._clear_memory()
 
@@ -77,6 +79,8 @@ class ThermalSampler:
         self._ref_utc: float | None = None
         self._ref_source = ""
         self._boot_epoch: float | None = None
+        # Forgotten with the heartbeat, so a fresh run never starts with an unpaired `dropout_end`.
+        self._dropout: bool | None = None
 
     def _hold(self, key: str, value: float | None, t_mono: float) -> None:
         self._held[key] = _Held(value, t_mono)

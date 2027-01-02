@@ -199,6 +199,21 @@ def test_missing_and_text_fields_are_none() -> None:
     assert row.air_msg_count == 1
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_floats_are_none(bad: float) -> None:
+    s = make()
+    s.on_message(msg("RAW_IMU", 1.0, VEH, temperature=bad))
+    s.on_message(msg("RAW_IMU", 1.0, AIR, temperature=bad))
+    s.on_message(msg("POWER_STATUS", 1.0, VEH, Vcc=bad, Vservo=4980))
+    s.on_message(msg("SYS_STATUS", 1.0, VEH, voltage_battery=bad))
+    s.on_message(msg("MCU_STATUS", 1.0, VEH, MCU_temperature=bad, MCU_voltage=bad))
+    row = take(s, 1.1)
+    assert row.fc_imu_temp_c is None and row.air_temp_mav_c is None and row.air_temp_c is None
+    assert row.fc_vcc_v is None and row.batt_v is None
+    assert row.fc_mcu_temp_c is None and row.fc_mcu_v is None
+    assert row.fc_vservo_v == pytest.approx(4.98)
+
+
 def test_newer_message_with_missing_field_replaces_value() -> None:
     s = make()
     s.on_message(msg("POWER_STATUS", 1.0, VEH, Vcc=5000))
@@ -397,6 +412,15 @@ def test_begin_run_with_silent_vehicle_and_no_link_clears() -> None:
     # The gap baseline is cleared: the next message starts a new baseline.
     s.on_message(msg("HEARTBEAT", 11.0, VEH, seq=200))
     assert take(s, 11.0, run=UTC0 + 10.0).fc_gap_messages == 0
+
+
+def test_begin_run_clear_forgets_the_dropout_state() -> None:
+    s = _primed()
+    assert take(s, 10.0).events == ("dropout_start",)
+    s.begin_run(10.0, None)
+    s.on_message(msg("HEARTBEAT", 11.0, VEH, seq=5))
+    row = take(s, 11.0, run=UTC0 + 10.0)
+    assert row.dropout is False and row.events == ()  # no unpaired dropout_end
 
 
 def test_begin_run_with_zero_packets_clears() -> None:

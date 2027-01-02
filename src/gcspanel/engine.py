@@ -248,52 +248,60 @@ class Engine:
         With `thermal.enabled`, a thermal service runs on link, page, and telemetry data; without
         `run_dir` it starts no run.
         """
-        self._cfg = cfg
-        self._clock = clock
-        self._client = client
-        self._readers = readers
-        self._monitor = LinkMonitor(cfg, clock=clock, recorder=recorder)
-        self._thermal: ThermalService | None = None
-        if cfg.thermal.enabled:
-            self._thermal = ThermalService(
-                cfg, run_dir=run_dir, page=temperature_page, record=self._monitor.record
-            )
-        elif temperature_page is not None:
-            temperature_page.close()  # no service polls it
-        # StartRun and StopRun commands of this step, in order, held until its LinkSnapshot exists.
-        self._held_runs: list[StartRun | StopRun] = []
-        self._telemetry: _Telemetry | None = None
-        if cfg.mavlink.enabled and listener is not None:
-            self._telemetry = _Telemetry(
-                cfg,
-                listener=listener,
-                store=armed_store,
-                monitor=self._monitor,
-                on_message=None if self._thermal is None else self._thermal.on_message,
-            )
-        self._host = platform.node()
-        self._data_path = str(data_dir(cfg))
-        # Each command with the monotonic time of its post.
-        self._commands: queue.SimpleQueue[tuple[Command, float]] = queue.SimpleQueue()
-        self._controls = controls
-        self._apps = apps
-        self._controls_active = False
-        self._last_refresh: float | None = None
-        # RunControl commands of this step, held until this step's armed view exists.
-        self._held: list[tuple[RunControl, float]] = []
-        self._reported: int | None = None  # the number of the last action with a `control` event
-        self._bench = bench
-        # RunBench commands of this step, held like RunControl.
-        self._held_bench: list[tuple[RunBench, float]] = []
-        self._bench_reported: int | None = None  # the last operation with a `bench` event
-        self._manual = dict.fromkeys(MANUAL_CHECKS, False)
-        self._active = False
-        self._results: tuple[CheckResult, ...] = ()
-        # Holds one item per finished run, None for a run that failed.
-        self._finished: queue.SimpleQueue[tuple[CheckResult, ...] | None] = queue.SimpleQueue()
-        self._in_flight = False
-        self._last_start: float | None = None
-        self._closed = False
+        try:
+            self._cfg = cfg
+            self._clock = clock
+            self._client = client
+            self._readers = readers
+            self._monitor = LinkMonitor(cfg, clock=clock, recorder=recorder)
+            self._thermal: ThermalService | None = None
+            if cfg.thermal.enabled:
+                self._thermal = ThermalService(
+                    cfg, run_dir=run_dir, page=temperature_page, record=self._monitor.record
+                )
+            elif temperature_page is not None:
+                temperature_page.close()  # no service polls it
+            # StartRun and StopRun commands of this step, in order, held until its LinkSnapshot
+            # exists.
+            self._held_runs: list[StartRun | StopRun] = []
+            self._telemetry: _Telemetry | None = None
+            if cfg.mavlink.enabled and listener is not None:
+                self._telemetry = _Telemetry(
+                    cfg,
+                    listener=listener,
+                    store=armed_store,
+                    monitor=self._monitor,
+                    on_message=None if self._thermal is None else self._thermal_message,
+                )
+            self._host = platform.node()
+            self._data_path = str(data_dir(cfg))
+            # Each command with the monotonic time of its post.
+            self._commands: queue.SimpleQueue[tuple[Command, float]] = queue.SimpleQueue()
+            self._controls = controls
+            self._apps = apps
+            self._controls_active = False
+            self._last_refresh: float | None = None
+            # RunControl commands of this step, held until this step's armed view exists.
+            self._held: list[tuple[RunControl, float]] = []
+            # The number of the last action with a `control` event.
+            self._reported: int | None = None
+            self._bench = bench
+            # RunBench commands of this step, held like RunControl.
+            self._held_bench: list[tuple[RunBench, float]] = []
+            self._bench_reported: int | None = None  # the last operation with a `bench` event
+            self._manual = dict.fromkeys(MANUAL_CHECKS, False)
+            self._active = False
+            self._results: tuple[CheckResult, ...] = ()
+            # Holds one item per finished run, None for a run that failed.
+            self._finished: queue.SimpleQueue[tuple[CheckResult, ...] | None] = queue.SimpleQueue()
+            self._in_flight = False
+            self._last_start: float | None = None
+            self._closed = False
+        except BaseException:
+            # The engine owns the page from the start: a failed construction must not leave it open.
+            if temperature_page is not None:
+                temperature_page.close()
+            raise
 
     def post(self, command: Command) -> None:
         """Queue a command for the next `step`. One with an unknown id or value has no effect."""
@@ -358,7 +366,8 @@ class Engine:
         if self._telemetry is not None:
             self._telemetry.close()
         if self._thermal is not None:
-            self._thermal.close()  # before the monitor: the stop of a run goes to the session log
+            # Before the monitor: the stop of a run goes to the session log.
+            self._guard_thermal(self._thermal.close)
         self._monitor.close()
 
     def _apply_commands(self) -> None:
@@ -416,12 +425,43 @@ class Engine:
         if thermal is None:
             return None
         held, self._held_runs = self._held_runs, []
-        for command in held:
-            if isinstance(command, StartRun):
-                thermal.start_run(command.label, link.t_mono, link.t_utc, link)
-            else:
-                thermal.stop_run(link.t_utc)
-        return thermal.step(link.t_mono, link.t_utc, link, armed)
+
+        def run() -> ThermalSnapshot:
+            for command in held:
+                if isinstance(command, StartRun):
+                    thermal.start_run(command.label, link.t_mono, link.t_utc, link)
+                else:
+                    thermal.stop_run(link.t_utc)
+            return thermal.step(link.t_mono, link.t_utc, link, armed)
+
+        return self._guard_thermal(run)
+
+    def _thermal_message(self, msg: MavMessage) -> None:
+        thermal = self._thermal
+        if thermal is not None:
+            self._guard_thermal(lambda: thermal.on_message(msg))
+
+    def _guard_thermal[T](self, call: Callable[[], T]) -> T | None:
+        """Run a thermal call so that a fault in it cannot stop the link, telemetry, or controls.
+
+        On the first fault the service is dropped: the fault goes to the session log, an active
+        run is closed where possible, and later snapshots have no thermal part.
+        """
+        try:
+            return call()
+        except Exception as exc:
+            thermal, self._thermal = self._thermal, None
+            self._held_runs.clear()
+            error = type(exc).__name__
+            self._monitor.record(
+                lambda rec: rec.write_event(self._clock.utc(), "thermal_error", error=error)
+            )
+            if thermal is not None:
+                try:
+                    thermal.close()
+                except Exception:
+                    pass  # the service is already dropped; closing is best effort
+            return None
 
     def _step_bench(self, armed: ArmedView | None, link: LinkSnapshot) -> BenchSnapshot | None:
         bench = self._bench

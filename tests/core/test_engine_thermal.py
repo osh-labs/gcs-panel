@@ -25,7 +25,7 @@ from gcspanel.sim.mavlink_sender import (
 )
 from gcspanel.system.readers import CommandResult
 from gcspanel.thermal.runlog import list_runs, load_run
-from gcspanel.thermal.service import ERROR_NO_DIR, PAGE_NOT_CONFIGURED
+from gcspanel.thermal.service import ERROR_NO_DIR, PAGE_NOT_CONFIGURED, ThermalService
 from gcspanel.thermal.types import PageReading, ThermalSnapshot
 from gcspanel.wfb.client import ClientEvent, StatsClient
 
@@ -286,3 +286,57 @@ def test_build_engine_page(
     else:
         assert FakePage.made == []
         assert thermal.page_detail == PAGE_NOT_CONFIGURED
+
+
+def _broken(*_args: object, **_kwargs: object) -> Any:
+    raise RuntimeError("thermal fault")
+
+
+def test_a_fault_in_thermal_step_leaves_the_engine_running(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bench.engine.post(StartRun("faulty"))
+    bench.play(mav_scenario("thermal", cycles=2))
+    monkeypatch.setattr(ThermalService, "step", _broken)
+    snapshot = bench.engine.step()
+    assert snapshot.thermal is None and snapshot.link is not None
+    bench.engine.post(StartRun("after"))
+    assert bench.engine.step().thermal is None
+    bench.engine.close()
+    events = [e["event"] for e in bench.events()]
+    assert events.count("thermal_error") == 1
+    assert events.count("thermal_run_start") == 1 and events.count("thermal_run_stop") == 1
+    (run_file,) = list_runs(bench.run_dir)
+    assert "run_stop" in load_run(run_file.path).samples[-1].events
+
+
+def test_a_fault_in_thermal_messages_leaves_telemetry_running(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ThermalService, "on_message", _broken)
+    for item in mav_scenario("thermal", cycles=2):
+        if isinstance(item, SendDatagram):
+            bench.listener.waiting.append(item.data)
+    snapshot = bench.engine.step()
+    bench.engine.close()
+    assert snapshot.thermal is None
+    assert snapshot.telemetry is not None and snapshot.telemetry.armed is not None
+    assert [e["event"] for e in bench.events()].count("thermal_error") == 1
+
+
+def test_a_failed_construction_closes_the_page(
+    cfg: Config, fake_clock: FakeClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = FakePage(PAGE_URL, clock=fake_clock, interval_s=1.0, timeout_s=1.0)
+    monkeypatch.setattr(engine_module, "ThermalService", _broken)
+    with pytest.raises(RuntimeError):
+        Engine(
+            cfg,
+            clock=fake_clock,
+            client=SilentClient(fake_clock),
+            recorder=None,
+            readers=NoReaders(),
+            run_dir=tmp_path / "thermal",
+            temperature_page=page,  # type: ignore[arg-type]
+        )
+    assert page.closed
